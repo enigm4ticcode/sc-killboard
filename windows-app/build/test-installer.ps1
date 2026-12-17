@@ -26,17 +26,88 @@ function Invoke-Program([string] $path, [string[]] $arguments, [int] $seconds) {
     return $process.ExitCode
 }
 
+# The app's own process and every process it started, such as the browser processes that draw its window.
+function Get-Family([int] $id) {
+    $all = Get-CimInstance Win32_Process
+    $ids = @($id)
+    do {
+        $more = @($all | Where-Object { $ids -contains $_.ParentProcessId -and $ids -notcontains $_.ProcessId } | ForEach-Object { [int] $_.ProcessId })
+        $ids += $more
+    } while ($more.Count -gt 0)
+    return @(Get-Process -Id $ids -ErrorAction SilentlyContinue)
+}
+function Show-Cost([string] $when, [object[]] $family) {
+    $memory = [int] (($family | Measure-Object WorkingSet64 -Sum).Sum / 1MB)
+    $own = [int] (($family | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB)
+    $cpu = [math]::Round(($family | Measure-Object CPU -Sum).Sum, 2)
+    Write-Host "COST ${when}: $($family.Count) processes ($(($family.ProcessName | Sort-Object -Unique) -join ', ')), $memory MB in memory, $own MB of it its own, $cpu CPU seconds since the start"
+}
+
+Add-Type -Namespace Native -Name Windows -MemberDefinition @'
+public delegate bool Each(System.IntPtr window, System.IntPtr parameter);
+[DllImport("user32.dll")] public static extern bool EnumWindows(Each each, System.IntPtr parameter);
+[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr window, out uint process);
+[DllImport("user32.dll")] public static extern bool IsWindowVisible(System.IntPtr window);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(System.IntPtr window, System.Text.StringBuilder text, int count);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(System.IntPtr window, System.Text.StringBuilder text, int count);
+'@
+
+# Says what there is when the window is missing, so that the reason can be found from here.
+function Show-Windows([object[]] $family) {
+    $ids = @($family | ForEach-Object { [uint32] $_.Id })
+    $family | ForEach-Object { Write-Host "  process $($_.Id) $($_.ProcessName) in session $($_.SessionId)" }
+    Write-Host "  this script runs in session $((Get-Process -Id $PID).SessionId)"
+    $each = [Native.Windows+Each] {
+        param($window, $parameter)
+        $owner = [uint32] 0
+        $null = [Native.Windows]::GetWindowThreadProcessId($window, [ref] $owner)
+        if ($ids -contains $owner) {
+            $title = [System.Text.StringBuilder]::new(256)
+            $class = [System.Text.StringBuilder]::new(256)
+            $null = [Native.Windows]::GetWindowText($window, $title, 256)
+            $null = [Native.Windows]::GetClassName($window, $class, 256)
+            Write-Host "  window of process ${owner}: title '$title', class '$class', visible: $([Native.Windows]::IsWindowVisible($window))"
+        }
+        return $true
+    }
+    $null = [Native.Windows]::EnumWindows($each, [IntPtr]::Zero)
+}
+
 Assert ((Invoke-Program (Resolve-Path $Installer) '/S' 300) -eq 0) 'the installer reports success'
 Assert (Test-Path "$folder\$name.exe") 'the app is installed'
 Assert (Test-Path "$([Environment]::GetFolderPath('Programs'))\$name.lnk") 'the start menu has an entry'
 Assert (Test-Path $uninstallKey) 'Windows lists the app'
 
-Start-Sleep 20
-$running = @(Get-Process $name -ErrorAction SilentlyContinue)
-Assert ($running.Count -eq 1) 'the app runs 20 seconds after the installation'
+# The first start takes longest: the browser part of Windows sets itself up.
+$running = @()
+foreach ($i in 1..12) {
+    Start-Sleep 5
+    $running = @(Get-Process $name -ErrorAction SilentlyContinue)
+    if ($running.Count -eq 1 -and $running[0].MainWindowTitle -eq $name) { break }
+}
+Assert ($running.Count -eq 1) 'the app runs after the installation'
+if ($running[0].MainWindowTitle -ne $name) {
+    Write-Host 'The window did not appear within a minute. What there is:'
+    Show-Windows (Get-Family $running[0].Id)
+}
 Assert ($running[0].MainWindowTitle -eq $name) 'its window is open'
 Assert (-not (Select-String -Path $log -Pattern 'level=ERROR', 'panic:', 'fatal error:' -Quiet)) 'its log has no errors'
-Write-Host "CPU seconds since the start: $($running[0].CPU), memory in MB: $([int] ($running[0].WorkingSet64 / 1MB))"
+
+# What the app costs the PC: first with its window, then the way it runs while somebody plays, without it.
+Show-Cost 'with the window open' (Get-Family $running[0].Id)
+Assert ($running[0].PriorityClass -eq 'BelowNormal') 'the app gives way to other programs'
+
+Assert ($running[0].CloseMainWindow()) 'the window can be closed'
+Start-Sleep 15
+Assert (@(Get-Process $name -ErrorAction SilentlyContinue).Count -eq 1) 'the app keeps running without its window'
+$family = Get-Family $running[0].Id
+Show-Cost 'without the window' $family
+Assert ($family.Count -eq 1) 'no browser process is left once the window is closed'
+$before = (Get-Process -Id $running[0].Id).CPU
+Start-Sleep 30
+$used = [math]::Round((Get-Process -Id $running[0].Id).CPU - $before, 3)
+Write-Host "COST in 30 quiet seconds without the window: $used CPU seconds"
+Assert ($used -lt 1) 'the app is quiet when nothing happens'
 
 Assert ((Invoke-Program "$folder\$name.exe" '--hidden' 30) -eq 0) 'a second copy gives way to the first'
 Assert (@(Get-Process $name).Count -eq 1) 'one copy runs'

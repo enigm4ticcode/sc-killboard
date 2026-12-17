@@ -66,6 +66,16 @@ var (
 	silence = 5 * time.Second
 )
 
+// SampleEvery is how often a frame is read unless Client.Every says otherwise. The game sends frames many times a
+// second, but what the app wants to know changes with a new ship, place or mode.
+const SampleEvery = 500 * time.Millisecond
+
+// frame is one message of the stream. Only a wanted one is decoded, see codec.
+type frame struct {
+	wanted bool
+	tick   wire.Tick
+}
+
 // Client keeps one stream open and comes back when the game does.
 type Client struct {
 	// Address of the game's server. Only addresses on this computer are accepted.
@@ -74,6 +84,10 @@ type Client struct {
 	// Passphrase is asked before every attempt, because the game can make a new one at any time. It may return
 	// "". The answer is only ever sent to Address.
 	Passphrase func() string
+
+	// Every is the shortest time between two frames that are read; the frames in between are dropped before they
+	// are decoded. Zero means SampleEvery.
+	Every time.Duration
 
 	// OnState and OnSnapshot are called from one goroutine, never at the same time.
 	OnState    func(State)
@@ -155,19 +169,28 @@ func (c *Client) stream(ctx context.Context) (received bool, err error) {
 }
 
 func (c *Client) read(stream grpc.ClientStream) (received bool, err error) {
+	every := c.Every
+	if every <= 0 {
+		every = SampleEvery
+	}
 	ticks := make(chan *wire.Tick)
 	end := make(chan error, 1)
 	stop := make(chan struct{})
 	defer close(stop)
 	go func() {
+		var last time.Time
 		for {
-			tick := &wire.Tick{}
-			if err := stream.RecvMsg(tick); err != nil {
+			next := &frame{wanted: time.Since(last) >= every}
+			if err := stream.RecvMsg(next); err != nil {
 				end <- err
 				return
 			}
+			if !next.wanted {
+				continue
+			}
+			last = time.Now()
 			select {
-			case ticks <- tick:
+			case ticks <- &next.tick:
 			case <-stop:
 				return
 			}
@@ -236,8 +259,19 @@ func (codec) Marshal(v any) (mem.BufferSlice, error) {
 }
 
 func (codec) Unmarshal(data mem.BufferSlice, v any) error {
+	var message proto.Message
+	switch target := v.(type) {
+	case *frame:
+		if !target.wanted {
+			return nil
+		}
+		message = &target.tick
+	case proto.Message:
+		message = target
+	}
+
 	buffer := data.MaterializeToBuffer(mem.DefaultBufferPool())
 	defer buffer.Free()
 
-	return proto.UnmarshalOptions{DiscardUnknown: true}.Unmarshal(buffer.ReadOnlyData(), v.(proto.Message))
+	return proto.UnmarshalOptions{DiscardUnknown: true}.Unmarshal(buffer.ReadOnlyData(), message)
 }

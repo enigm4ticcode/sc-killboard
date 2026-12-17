@@ -60,10 +60,14 @@ jobs:
         working-directory: windows-app/frontend
       - name: Check the format
         run: test -z "$(gofmt -l .)" || { gofmt -d .; exit 1; }
-      # With the tag "server" the window becomes a web page, so that nothing here needs a desktop.
-      - run: go vet -tags server ./...
+      # Everything but the window itself (cmd/sc-killboard): on Linux that needs a desktop's libraries to compile.
+      # The Mac job below checks it with the same commands, and the Windows job runs its tests.
+      - name: Vet and test what needs no window
+        run: |
+          packages=$(go list ./... | grep -v '/cmd/sc-killboard$')
+          go vet $packages
+          go test -race $packages
       - run: GOOS=windows go vet ./...
-      - run: go test -race -tags server ./...
       - name: Look for known vulnerabilities
         run: |
           go install golang.org/x/vuln/cmd/govulncheck@v1.9.0
@@ -159,7 +163,9 @@ jobs:
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: build/mac.sh "$VERSION" "$SITE"
-      - run: go test -tags server ./...
+      # With the tag "server" the window becomes a web page, so that the tests need no desktop.
+      - run: go vet -tags server ./...
+      - run: go test -race -tags server ./...
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: SC-Killboard-Mac

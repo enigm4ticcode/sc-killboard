@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"runtime"
 	"runtime/debug"
 	"slices"
 
@@ -47,6 +48,10 @@ func icon(name string) []byte {
 }
 
 func main() {
+	// The app shares the PC with a demanding game: a low priority, and never more than two cores at once.
+	stayBehind()
+	runtime.GOMAXPROCS(min(2, runtime.NumCPU()))
+
 	allowForeground()
 	logger := openLog()
 
@@ -104,6 +109,7 @@ func main() {
 	}
 
 	s.hidden = slices.Contains(os.Args[1:], argHidden)
+	rest(s.hidden)
 	if err := s.app.Run(); err != nil {
 		logger.Error("the app cannot run", "error", err)
 		showError(frontend.Text("fatal.text"))

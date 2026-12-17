@@ -87,6 +87,8 @@ var (
 	telemetryStartup = 2 * time.Minute
 	sessionEvery     = time.Hour
 	sessionRetry     = time.Minute
+	// How often a frame of the telemetry is read.
+	frameEvery = telemetry.SampleEvery
 )
 
 const (
@@ -455,6 +457,7 @@ func (e *Engine) startTelemetry() context.CancelFunc {
 	}
 	client := &telemetry.Client{
 		Address: e.options.TelemetryAddress,
+		Every:   frameEvery,
 		Passphrase: func() string {
 			e.mu.Lock()
 			folder := e.gameFolder

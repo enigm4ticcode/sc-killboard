@@ -22,7 +22,7 @@ import (
 )
 
 func init() {
-	pollEvery, lookEvery, sessionRetry = 20*time.Millisecond, 60*time.Millisecond, 50*time.Millisecond
+	pollEvery, lookEvery, sessionRetry, frameEvery = 20*time.Millisecond, 60*time.Millisecond, 50*time.Millisecond, 10*time.Millisecond
 }
 
 // board plays the killboard.

@@ -3,8 +3,10 @@ package main
 import (
 	"log/slog"
 	"runtime"
+	"runtime/debug"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -13,7 +15,11 @@ import (
 	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/engine"
 )
 
-const windowName = "main"
+const (
+	windowName = "main"
+	// The window's browser processes need a moment to end.
+	settleAfter = 3 * time.Second
+)
 
 // shell is everything a person sees: the tray icon, the window and the notifications.
 type shell struct {
@@ -115,6 +121,7 @@ func (s *shell) open(settings bool) {
 	s.opening.Lock()
 	defer s.opening.Unlock()
 
+	rest(false)
 	if window, found := s.app.Window.GetByName(windowName); found {
 		window.Show().Focus()
 		if settings {
@@ -144,7 +151,9 @@ func (s *shell) open(settings bool) {
 		options.Height = min(options.Height, screen.WorkArea.Height) // a small screen at 150%
 	}
 
+	s.log.Info("the window opens")
 	window := s.app.Window.NewWithOptions(options)
+	window.OnWindowEvent(events.Common.WindowRuntimeReady, func(*application.WindowEvent) { s.log.Info("the window shows the page") })
 	window.OnWindowEvent(events.Common.WindowClosing, func(*application.WindowEvent) { s.closed() })
 	window.Focus()
 	s.engine.Retry()
@@ -155,6 +164,24 @@ func (s *shell) closed() {
 	if s.app.Context().Err() == nil && s.engine.TellAboutTray() {
 		s.notices <- notice{"tray", frontend.Text("notify.tray"), frontend.Text("notify.tray_text")}
 	}
+	go s.settle()
+}
+
+// settle hands back what the window needed once it is gone: its memory, and the fast cores.
+func (s *shell) settle() {
+	select {
+	case <-s.app.Context().Done():
+		return
+	case <-time.After(settleAfter):
+	}
+
+	s.opening.Lock()
+	defer s.opening.Unlock()
+	if _, open := s.app.Window.GetByName(windowName); open {
+		return
+	}
+	rest(true)
+	debug.FreeOSMemory()
 }
 
 // startedAgain is called when somebody starts the app while it runs. It is also the way back when the tray icon
@@ -175,7 +202,7 @@ func (s *shell) openPage(address string) error {
 		return errNoPage
 	}
 
-	return s.app.Browser.OpenURL(address)
+	return asUsual(func() error { return s.app.Browser.OpenURL(address) })
 }
 
 // startWithWindows registers the app with Windows, or removes it, as the person chose. It waits for the end of

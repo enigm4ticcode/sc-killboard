@@ -198,3 +198,27 @@ func TestTheWalletBalanceIsThrownAway(t *testing.T) {
 		t.Fatalf("the balance is still there: %x, %v", kept, err)
 	}
 }
+
+// The game sends far more frames than the app needs. Most of them must not even be decoded.
+func TestOnlySomeFramesAreRead(t *testing.T) {
+	read := 0
+	for _, wanted := range []bool{true, false, false, true} {
+		next := &frame{wanted: wanted}
+		data, err := codec{}.Marshal(&wire.Tick{Session: &wire.Session{Mode: "SC_Default"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := (codec{}).Unmarshal(data, next); err != nil {
+			t.Fatal(err)
+		}
+		if got := next.tick.GetSession().GetMode() != ""; got != wanted {
+			t.Errorf("a frame that is wanted=%v was decoded=%v", wanted, got)
+		}
+		if wanted {
+			read++
+		}
+	}
+	if read != 2 {
+		t.Fatalf("%d frames read, want 2", read)
+	}
+}
