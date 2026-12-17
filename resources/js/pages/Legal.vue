@@ -1,0 +1,32 @@
+<script setup lang="ts">
+import { usePage } from '@inertiajs/vue3';
+import PageHead from '@/components/PageHead.vue';
+import { useText } from '@/composables/useText';
+
+const page = usePage();
+const { t } = useText();
+const sections: [string, number][] = [
+    ['fansite', 3],
+    ['data', 5],
+    ['kills', 3],
+    ['cookies', 1],
+    ['rights', 2],
+    ['credits', 2],
+];
+</script>
+
+<template>
+    <PageHead :title="t('legal.title')" />
+    <div class="shade pt-10 pb-7 md:pt-14">
+        <h1>{{ t('legal.title') }}</h1>
+        <p class="mt-3">{{ t('legal.updated') }}</p>
+    </div>
+    <div class="panel grid max-w-[50rem] gap-9">
+        <section v-for="[section, paragraphs] in sections" :key="section">
+            <h2 class="mb-3">{{ t(`legal.${section}`) }}</h2>
+            <div class="grid gap-3">
+                <p v-for="number in paragraphs" :key="number">{{ t(`legal.${section}_${number}`, { contact: page.props.links.contact }) }}</p>
+            </div>
+        </section>
+    </div>
+</template>

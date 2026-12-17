@@ -1,0 +1,107 @@
+# SC Killboard on Fly.io: one machine that is always on, and Fly Managed Postgres (Developer plan) beside it.
+# Deployed by .github/workflows/deploy.yml, or by hand with: fly deploy --ha=false
+#
+# Secrets (fly secrets set): APP_KEY, DISCORD_CLIENT_ID, DISCORD_CLIENT_SECRET, and NIGHTWATCH_TOKEN if it is used (the
+# privacy page has to name that service first).
+# DATABASE_URL is set by "fly mpg attach". BACKUP_ENDPOINT, BACKUP_ACCESS_KEY_ID and BACKUP_SECRET_ACCESS_KEY switch the
+# backups on (README, "Backups").
+app = 'sc-killboard'
+primary_region = 'iad'
+
+# Let the queue worker finish its job and requests in flight finish (docker/supervisord.conf).
+kill_signal = 'SIGTERM'
+kill_timeout = 30
+
+# For spikes, such as a large ship picture being resized. A top-level key: below the first [table], TOML would make it
+# part of that table and Fly would ignore it.
+swap_size_mb = 512
+
+[build]
+  dockerfile = 'Dockerfile'
+
+[deploy]
+  # The new machine takes over when all checks below pass on it. For that moment two machines run, each with its own
+  # database connections (config/database.php) and its own scheduler.
+  strategy = 'bluegreen'
+  release_command = "sh -c 'php artisan migrate --force && php artisan db:seed --class=ShipSeeder --force'"
+
+[env]
+  APP_NAME = 'SC Killboard'
+  APP_ENV = 'production'
+  APP_DEBUG = 'false'
+  APP_URL = 'https://sc-killboard.com'
+  # These addresses lead to APP_URL, for good (README, "Domain").
+  KILLBOARD_OTHER_HOSTS = 'www.sc-killboard.com,sc-killboard.fly.dev'
+  LOG_CHANNEL = 'stderr'
+  LOG_LEVEL = 'info'
+
+  DB_CONNECTION = 'pgsql'
+  SESSION_DRIVER = 'database'
+  SESSION_SECURE_COOKIE = 'true'
+  CACHE_STORE = 'database'
+  QUEUE_CONNECTION = 'database'
+  # Page data is cached on the machine itself, so a cached page needs no database query.
+  KILLBOARD_CACHE_STORE = 'file'
+
+  INERTIA_SSR_ENABLED = 'true'
+  # Seconds. If the SSR server stalls, the browser renders the page instead.
+  INERTIA_SSR_TIMEOUT = '2'
+  # The private bucket in Cloudflare R2 for copies of the database.
+  BACKUP_BUCKET = 'sc-killboard-backups'
+
+  # Once the Windows app is released, its version and download address go here (config/killboard.php):
+  # KILLBOARD_APP_VERSION, KILLBOARD_APP_DOWNLOAD_URL, KILLBOARD_APP_MINIMUM_VERSION
+
+  # It would record requests and serve the recordings without a sign-in.
+  INERTIA_DEVTOOLS_ENABLED = 'false'
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = 'off'
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    type = 'requests'
+    soft_limit = 100
+    hard_limit = 250
+
+  # The only check that decides whether the machine gets visitors. It needs neither the database nor the SSR server.
+  [[http_service.checks]]
+    method = 'GET'
+    path = '/up'
+    interval = '15s'
+    timeout = '5s'
+    grace_period = '20s'
+
+# These stop a bad deploy and show in "fly checks list", but never take the running machine out of service.
+[checks]
+  [checks.db]
+    type = 'http'
+    port = 8080
+    method = 'GET'
+    path = '/up/db'
+    interval = '30s'
+    timeout = '8s'
+    grace_period = '20s'
+
+  [checks.ssr]
+    type = 'http'
+    port = 8080
+    method = 'GET'
+    path = '/up/ssr'
+    interval = '30s'
+    timeout = '5s'
+    grace_period = '20s'
+
+# Measured in Docker with 5,000 kills: 210 MB idle, 320 MB after 200 pages, 380 MB after 6,200 pages (peak 407). A large
+# ship picture adds up to 130 MB for a second, Nightwatch's agent about 45 MB, and a deploy needs none: it gets its own
+# machine. 512 MB would leave no room.
+[[vm]]
+  size = 'shared-cpu-1x'
+  memory = '1gb'
+
+# There is only this machine, so it is started again however often it ends.
+[[restart]]
+  policy = 'always'

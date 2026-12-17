@@ -1,0 +1,100 @@
+<script setup lang="ts">
+import { Link, usePage, usePoll } from '@inertiajs/vue3';
+import { computed, onMounted, ref, watch } from 'vue';
+import PageHead from '@/components/PageHead.vue';
+import StepList from '@/components/StepList.vue';
+import { useText } from '@/composables/useText';
+import type { AppRelease } from '@/types/models';
+
+const props = defineProps<{ release: AppRelease; progress: { connected: boolean; firstKillUrl: string | null } | null }>();
+const { t } = useText();
+
+// Known only in the browser. A phone cannot install the app, so it gets the address for the PC instead.
+const onWindows = ref(true);
+onMounted(() => (onWindows.value = /Windows/.test(navigator.userAgent)));
+const address = `${usePage().props.appUrl.replace(/^https?:\/\//, '')}/app`;
+
+const downloaded = ref(false);
+const downloadedAgain = ref(false);
+const connected = computed(() => props.progress?.connected ?? false);
+const current = computed(() => (connected.value ? 2 : downloaded.value ? 1 : 0));
+const steps = computed(() => [
+    { key: 'install', title: t('app.step_install') },
+    { key: 'connect', title: t('app.step_connect') },
+    { key: 'play', title: t('app.step_play') },
+]);
+
+// The page moves on by itself once the app is connected and the first kill has arrived.
+const { start, stop } = usePoll(5000, { only: ['progress'] }, { autoStart: false });
+const waiting = computed(() => (downloaded.value || connected.value) && !props.progress?.firstKillUrl);
+watch(waiting, (now) => (now ? start() : stop()));
+onMounted(() => {
+    // Opened with the app connected already.
+    if (waiting.value) {
+        start();
+    }
+});
+</script>
+
+<template>
+    <PageHead :title="t('app.title')" :description="t('app.intro')" />
+    <div class="shade pt-10 pb-8 md:pt-14">
+        <h1>{{ t('app.title') }}</h1>
+        <p class="mt-4 max-w-[40rem] text-lg">{{ t('app.intro') }}</p>
+    </div>
+
+    <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <p v-if="!release.url && !connected" class="panel text-lg">{{ t('app.not_yet') }}</p>
+
+        <StepList v-else :steps="steps" :current="current">
+            <template #install>
+                <template v-if="onWindows">
+                    <p class="mb-4">{{ t('app.install_text') }}</p>
+                    <a :href="release.url!" class="btn" @click="downloaded = true">{{ t('app.download', { version: release.version ?? '' }) }}</a>
+                    <p class="mt-4 max-w-[36rem] text-ink-2">{{ t('app.smartscreen') }}</p>
+                </template>
+                <template v-else>
+                    <p>{{ t('app.other_device') }}</p>
+                    <p class="cut mt-3 w-fit max-w-full bg-field px-4 py-3 text-lg font-semibold break-all select-all">{{ address }}</p>
+                    <p class="mt-4 text-ink-2">
+                        <a :href="release.url!" class="link" @click="downloaded = true">{{ t('app.download_anyway') }}</a>
+                    </p>
+                </template>
+            </template>
+            <template #connect>
+                <p>{{ t('app.connect_text') }}</p>
+                <p class="mt-3 max-w-[36rem] text-ink-2">
+                    {{ t('app.download_again') }}
+                    <a :href="release.url!" class="link">{{ t('app.download_again_link') }}</a>
+                </p>
+            </template>
+            <template #play>
+                <template v-if="progress?.firstKillUrl">
+                    <p class="mb-4">{{ t('app.first_kill') }}</p>
+                    <Link :href="progress.firstKillUrl" class="btn">{{ t('app.see_kill') }}</Link>
+                </template>
+                <p v-else>{{ t('app.play_text') }}</p>
+                <div v-if="release.url" class="mt-6 max-w-[36rem] border-t border-seam pt-4 text-ink-2">
+                    <p>
+                        {{ t('app.another_pc') }}
+                        <a v-if="onWindows" :href="release.url" class="link" @click="downloadedAgain = true">{{ t('app.another_pc_link') }}</a>
+                        <template v-else
+                            >{{ t('app.other_device') }} <span class="font-semibold break-all select-all">{{ address }}</span></template
+                        >
+                    </p>
+                    <p v-if="downloadedAgain" class="mt-2">{{ t('app.smartscreen') }}</p>
+                </div>
+            </template>
+        </StepList>
+
+        <section class="panel">
+            <h2 class="mb-4">{{ t('app.how_title') }}</h2>
+            <div class="grid gap-4">
+                <p>{{ t('app.how_reads') }}</p>
+                <p>{{ t('app.how_sends') }}</p>
+                <p>{{ t('app.how_counts') }}</p>
+                <p>{{ t('app.how_limits') }}</p>
+            </div>
+        </section>
+    </div>
+</template>

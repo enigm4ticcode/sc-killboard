@@ -1,0 +1,120 @@
+name: CI
+
+# Pull requests and pushes to dev run this directly; pushes to main run it through deploy.yml before releasing. The
+# Windows app has a workflow of its own (windows-app.yml).
+on:
+  pull_request:
+  push:
+    branches: [dev]
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  php:
+    name: PHP (style, tests on SQLite, known vulnerabilities)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.5'
+          extensions: gd, intl, pdo_sqlite, pdo_pgsql
+          coverage: none
+          tools: composer:v2
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.composer/cache/files
+          key: composer-${{ hashFiles('composer.lock') }}
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: cp .env.example .env
+      - run: vendor/bin/pint --test
+      - run: vendor/bin/pest --compact
+      - run: composer audit
+
+  # Production runs Postgres. SQLite accepts what Postgres refuses: text longer than its column, a wrong type, an
+  # ungrouped column.
+  php-postgres:
+    name: PHP (tests on Postgres 17)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: killboard
+          POSTGRES_PASSWORD: killboard
+          POSTGRES_DB: testing
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U killboard -d testing"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.5'
+          extensions: gd, intl, pdo_pgsql
+          coverage: none
+          tools: composer:v2
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.composer/cache/files
+          key: composer-${{ hashFiles('composer.lock') }}
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: cp .env.example .env
+      - run: vendor/bin/pest --compact
+        env:
+          DB_CONNECTION: pgsql
+          DB_URL: postgresql://killboard:killboard@127.0.0.1:5432/testing
+
+  pages:
+    name: Pages (types, build, known vulnerabilities)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm audit --audit-level=high
+
+  # The production image as Fly runs it: release command, then the server, with a real Postgres.
+  image:
+    name: Image (build and smoke test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker build --tag sc-killboard:ci .
+      - name: Start Postgres and the image
+        run: |
+          docker network create smoke
+          docker run --detach --name db --network smoke -e POSTGRES_PASSWORD=smoke postgres:17-alpine
+          for _ in $(seq 1 30); do docker exec db pg_isready -q -h 127.0.0.1 -U postgres && break; sleep 1; done
+          cat > smoke.env <<ENV
+          APP_KEY=base64:$(head -c 32 /dev/urandom | base64)
+          APP_NAME=SC Killboard
+          APP_URL=https://killboard.test
+          DATABASE_URL=postgresql://postgres:smoke@db:5432/postgres
+          INERTIA_SSR_TIMEOUT=2
+          ENV
+          docker run --rm --network smoke --env-file smoke.env sc-killboard:ci \
+            sh -c 'php artisan migrate --force && php artisan db:seed --class=ShipSeeder --force'
+          docker run --detach --name web --network smoke --env-file smoke.env --memory 1g \
+            --publish 127.0.0.1:8080:8080 sc-killboard:ci
+      - run: scripts/smoke.sh http://127.0.0.1:8080
+      - name: Show the container's output
+        if: failure()
+        run: docker logs --tail 200 web

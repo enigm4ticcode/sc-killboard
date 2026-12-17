@@ -1,0 +1,708 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\Kill;
+use App\Models\Organization;
+use App\Models\Player;
+use App\Models\Ship;
+use App\Services\Places\PlaceCatalog;
+use App\Services\Places\PlaceText;
+use App\Support\Present;
+use Closure;
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Contracts\Cache\Repository;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Everything the public pages read. Answers are plain arrays in the shapes of App\Support\Present.
+ *
+ * Feeds hold only kills by players, test servers included (they carry a label). Rankings and totals count
+ * the real servers only. A ship its owner destroyed shows up in that pilot's list of losses and nowhere else.
+ */
+class Board
+{
+    /** Relations Present::kill() reads; loading them up front keeps the number of queries the same for any page size. */
+    private const array KILL_RELATIONS = [
+        'killer.organization', 'victim.organization', 'ship.baseShip', 'killerShip.baseShip',
+    ];
+
+    private const string FRONT_KEY = 'board.front';
+
+    /** Ship types shown next to a pilot in a ranking: one row on a phone. */
+    private const int RANKED_MARKS = 8;
+
+    /** Ship types shown on a pilot's own page; more than anybody can tell apart. */
+    private const int PILOT_MARKS = 60;
+
+    private const int BIGGEST_KILLS = 6;
+
+    private const int MORE_BY_KILLER = 5;
+
+    private const int DANGEROUS_PLACES = 5;
+
+    /** Length of the short lists beside a feed. */
+    private const int SIDE_LIST = 5;
+
+    private const int MORE_BY_KILLER_HOURS = 12;
+
+    /** Many times what the game has; a report can name anything. */
+    private const int SYSTEMS = 100;
+
+    private const int SEARCHED_PLACES = 2000;
+
+    public function __construct(private readonly PlaceCatalog $places) {}
+
+    /**
+     * The newest kills of the whole board, for the home page and the kills page. Only the first page
+     * without filters is cached: it is the one everybody looks at.
+     *
+     * @return array{data: list<array<string, mixed>>, older: string|null}
+     */
+    public function feed(string $url, ?string $cursor = null): array
+    {
+        $page = $this->position($cursor) === null ? $this->front()['page'] : $this->page(Kill::query()->byPlayers(), $cursor);
+
+        return $this->linked($page, $url);
+    }
+
+    /**
+     * @return array{data: list<array<string, mixed>>, older: string|null}
+     */
+    public function filteredFeed(string $url, ?string $cursor, ?string $system, ?string $ship): array
+    {
+        if ($system === null && $ship === null) {
+            return $this->feed($url, $cursor);
+        }
+
+        $kills = Kill::query()->byPlayers()
+            ->when($system !== null, fn (Builder $query) => $query->where('system', $system))
+            // Read first: with the question inside, a name no ship has would make the database go through every kill.
+            ->when($ship !== null, fn (Builder $query) => $query->whereIn(
+                'ship_id', Ship::query()->whereRaw('lower(name) = ?', [mb_strtolower((string) $ship)])->pluck('id'),
+            ));
+
+        return $this->linked($this->page($kills, $cursor), $url, array_filter(['system' => $system, 'ship' => $ship]));
+    }
+
+    /**
+     * Whether this cursor leads to an older page. A damaged one shows the first page, like none at all.
+     */
+    public function isOlderPage(?string $cursor): bool
+    {
+        return $this->position($cursor) !== null;
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function latest(): ?array
+    {
+        return $this->front()['page']['data'][0] ?? null;
+    }
+
+    /**
+     * Changes whenever a kill was added. It is cached together with the first page, so a page that sees a
+     * new number also gets the kill it stands for.
+     */
+    public function latestId(): int
+    {
+        return $this->front()['latestId'];
+    }
+
+    /**
+     * Star systems kills were reported from, for the filter of the kills page. Only those the site knows.
+     *
+     * @return list<string>
+     */
+    public function systems(): array
+    {
+        return $this->keepFresh('board.systems', function (): array {
+            $reported = Kill::query()->byPlayers()->whereNotNull('system')
+                ->groupBy('system')->orderByRaw('count(*) desc')->limit(self::SYSTEMS)->pluck('system');
+            $known = $this->places->known($reported->map(PlaceText::word(...))->all())['systems'];
+
+            return $reported->intersect($known)->sort()->values()->all();
+        });
+    }
+
+    /**
+     * @param  'week'|'month'|'all'  $period
+     * @return array{pilots: list<array<string, mixed>>, organizations: list<array<string, mixed>>, ships: list<array<string, mixed>>, places: list<array<string, mixed>>, biggest: list<array<string, mixed>>}
+     */
+    public function rankings(string $period): array
+    {
+        return $this->keepFresh("board.rankings.{$period}", function () use ($period): array {
+            $kills = fn (): Builder => $this->countedKills($period);
+
+            return [
+                'pilots' => $this->rankedPilots($kills),
+                'organizations' => $this->rankedOrganizations($kills),
+                'ships' => $this->shipCounts($kills(), (int) config('killboard.leaderboards.positions')),
+                'places' => $this->rankedPlaces($kills, (int) config('killboard.leaderboards.positions')),
+                'biggest' => $this->biggestKills($kills),
+            ];
+        });
+    }
+
+    /**
+     * The places with the most kills in the past 24 hours, the deadliest first.
+     *
+     * @return list<array{system: string|null, place: string, url: string|null, kills: int}>
+     */
+    public function dangerousPlaces(): array
+    {
+        return $this->keepFresh('board.dangerous-places', fn (): array => $this->rankedPlaces(
+            fn (): Builder => $this->countedKills('day'), self::DANGEROUS_PLACES,
+        ));
+    }
+
+    /**
+     * How much happened in the past seven days.
+     *
+     * @return array{kills: int, pilots: int, organizations: int, ships: int, places: int}
+     */
+    public function activity(): array
+    {
+        return $this->keepFresh('board.activity', function (): array {
+            $kills = fn (): Builder => $this->countedKills('week');
+            $pilots = $kills()->whereNotNull('killer_id')->select('killer_id')->toBase()
+                ->union($kills()->whereNotNull('victim_id')->select('victim_id')->toBase());
+
+            return [
+                'kills' => $kills()->count(),
+                'pilots' => DB::query()->fromSub($pilots, 'pilots')->count(),
+                'organizations' => Player::query()->whereIn('id', $pilots)->distinct()->count('organization_id'),
+                'ships' => $kills()->distinct()->count('ship_id'),
+                'places' => DB::query()->fromSub($kills()->whereNotNull('place')->select('system', 'place')->distinct()->toBase(), 'places')->count(),
+            ];
+        });
+    }
+
+    /**
+     * Other kills by the same pilot around the same time.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function aroundTheSameTime(Kill $kill): array
+    {
+        if ($kill->killer_id === null) {
+            return [];
+        }
+
+        return $this->present(Kill::query()->byPlayers()
+            ->where('killer_id', $kill->killer_id)
+            ->whereKeyNot($kill->id)
+            ->whereBetween('destroyed_at', [
+                self::storedTime($kill->destroyed_at->copy()->subHours(self::MORE_BY_KILLER_HOURS)),
+                self::storedTime($kill->destroyed_at->copy()->addHours(self::MORE_BY_KILLER_HOURS)),
+            ])
+            ->orderByDesc('destroyed_at')->orderByDesc('id')
+            ->limit(self::MORE_BY_KILLER));
+    }
+
+    public function find(int $id): ?Kill
+    {
+        return Kill::query()->with(self::KILL_RELATIONS)->find($id);
+    }
+
+    /**
+     * A pilot's losses include ships they destroyed themselves, like the list they stand above.
+     *
+     * @return array{kills: int, losses: int}
+     */
+    public function pilotTally(Player $player): array
+    {
+        return [
+            'kills' => $player->kills()->byPlayers()->live()->count(),
+            'losses' => $player->losses()->live()->count(),
+        ];
+    }
+
+    /**
+     * What this pilot destroyed most.
+     *
+     * @return list<array{ship: array<string, mixed>, count: int}>
+     */
+    public function pilotMarks(Player $player): array
+    {
+        return $this->shipCounts($player->kills()->getQuery()->byPlayers()->live(), self::PILOT_MARKS);
+    }
+
+    /**
+     * The ships this pilot got the most kills with.
+     *
+     * @return list<array{ship: array<string, mixed>, count: int}>
+     */
+    public function pilotFlown(Player $player): array
+    {
+        return $this->shipCounts(
+            $player->kills()->getQuery()->byPlayers()->live()->whereNotNull('killer_ship_id'), self::SIDE_LIST, 'killer_ship_id',
+        );
+    }
+
+    /**
+     * Where this pilot got the most kills.
+     *
+     * @return list<array{system: string|null, place: string, url: string|null, kills: int}>
+     */
+    public function pilotPlaces(Player $player): array
+    {
+        return $this->rankedPlaces(fn (): Builder => $player->kills()->getQuery()->byPlayers()->live(), self::SIDE_LIST);
+    }
+
+    /**
+     * @param  'all'|'kills'|'losses'  $show
+     * @return array{data: list<array<string, mixed>>, older: string|null}
+     */
+    public function pilotFeed(Player $player, string $show, string $url, ?string $cursor): array
+    {
+        // An own loss has no killer, so "killer" alone already means a kill.
+        $kills = match ($show) {
+            'kills' => Kill::query()->where('killer_id', $player->id),
+            'losses' => Kill::query()->where('victim_id', $player->id),
+            'all' => Kill::query()->where(fn (Builder $query) => $query->where('killer_id', $player->id)->orWhere('victim_id', $player->id)),
+        };
+
+        return $this->linked($this->page($kills, $cursor), $url, self::shown($show));
+    }
+
+    /**
+     * What is known about one organization: how much its present members did, also before they joined, who they are,
+     * what they destroyed most and where.
+     *
+     * @return array{tally: array{kills: int, losses: int}, pilots: list<array<string, mixed>>, marks: list<array{ship: array<string, mixed>, count: int}>, places: list<array<string, mixed>>}
+     */
+    public function organizationFacts(Organization $organization): array
+    {
+        return $this->keepFresh("board.organization.{$organization->id}", function () use ($organization): array {
+            $members = $this->membersOf($organization);
+            $kills = fn (): Builder => $this->countedKills('all')->whereIn('killer_id', $members);
+
+            return [
+                'tally' => ['kills' => $kills()->count(), 'losses' => $this->countedKills('all')->whereIn('victim_id', $members)->count()],
+                'pilots' => $this->rankedPilots($kills),
+                'marks' => $this->shipCounts($kills(), self::SIDE_LIST),
+                'places' => $this->rankedPlaces($kills, self::SIDE_LIST),
+            ];
+        });
+    }
+
+    /**
+     * @param  'all'|'kills'|'losses'  $show
+     * @return array{data: list<array<string, mixed>>, older: string|null}
+     */
+    public function organizationFeed(Organization $organization, string $show, string $url, ?string $cursor): array
+    {
+        $members = $this->membersOf($organization);
+        $scored = Kill::query()->byPlayers()->whereIn('killer_id', $members);
+        $lost = Kill::query()->byPlayers()->whereIn('victim_id', $members);
+        $kills = match ($show) {
+            'kills' => $scored,
+            'losses' => $lost,
+            'all' => $this->newestOfBoth($scored, $lost, $cursor),
+        };
+
+        return $this->linked($this->page($kills, $cursor), $url, self::shown($show));
+    }
+
+    /**
+     * What is known about one ship type: kills scored with it, how often it was lost, who hunts it and where.
+     *
+     * @return array{tally: array{kills: int, losses: int}, pilots: list<array<string, mixed>>, places: list<array<string, mixed>>}
+     */
+    public function shipFacts(Ship $ship): array
+    {
+        return $this->keepFresh("board.ship.{$ship->id}", function () use ($ship): array {
+            $lost = fn (): Builder => $this->countedKills('all')->where('ship_id', $ship->id);
+
+            return [
+                'tally' => ['kills' => $this->countedKills('all')->where('killer_ship_id', $ship->id)->count(), 'losses' => $lost()->count()],
+                'pilots' => $this->rankedPilots($lost),
+                'places' => $this->rankedPlaces($lost, self::SIDE_LIST),
+            ];
+        });
+    }
+
+    /**
+     * @param  'all'|'kills'|'losses'  $show
+     * @return array{data: list<array<string, mixed>>, older: string|null}
+     */
+    public function shipFeed(Ship $ship, string $show, string $url, ?string $cursor): array
+    {
+        $kills = Kill::query()->byPlayers()->where(fn (Builder $query) => match ($show) {
+            'kills' => $query->where('killer_ship_id', $ship->id),
+            'losses' => $query->where('ship_id', $ship->id),
+            'all' => $query->where('killer_ship_id', $ship->id)->orWhere('ship_id', $ship->id),
+        });
+
+        return $this->linked($this->page($kills, $cursor), $url, self::shown($show));
+    }
+
+    public function hasKillsAt(string $system, ?string $place): bool
+    {
+        // Postgres answers a NUL character with an error instead of "not found".
+        return ! str_contains($system.$place, "\0")
+            && $this->killsAt($system, $place)->exists();
+    }
+
+    /**
+     * What is known about a star system or one place in it. A system also lists its deadliest places.
+     *
+     * @return array{tally: array{day: int, week: int, all: int}, pilots: list<array<string, mixed>>, ships: list<array<string, mixed>>, places: list<array<string, mixed>>}
+     */
+    public function placeFacts(string $system, ?string $place): array
+    {
+        return $this->keepFresh('board.place.'.sha1("{$system}/{$place}"), function () use ($system, $place): array {
+            $kills = fn (string $period = 'all'): Builder => $this->killsAt($system, $place, $this->countedKills($period));
+
+            return [
+                'tally' => ['day' => $kills('day')->count(), 'week' => $kills('week')->count(), 'all' => $kills()->count()],
+                'pilots' => $this->rankedPilots($kills),
+                'ships' => $this->shipCounts($kills(), self::SIDE_LIST),
+                'places' => $place === null ? $this->rankedPlaces($kills, (int) config('killboard.leaderboards.positions')) : [],
+            ];
+        });
+    }
+
+    /**
+     * @return array{data: list<array<string, mixed>>, older: string|null}
+     */
+    public function placeFeed(string $system, ?string $place, string $url, ?string $cursor): array
+    {
+        return $this->linked($this->page($this->killsAt($system, $place), $cursor), $url);
+    }
+
+    /**
+     * Places whose name or system contains the text, the deadliest first.
+     *
+     * @return list<array{system: string|null, place: string, url: string|null, kills: int}>
+     */
+    public function placesNamed(string $text, int $limit): array
+    {
+        $all = $this->keepFresh('board.places', fn (): array => $this->rankedPlaces(
+            fn (): Builder => $this->countedKills('all')->whereNotNull('system'), self::SEARCHED_PLACES,
+        ));
+
+        return array_slice(array_values(array_filter(
+            $all, fn (array $place): bool => mb_stripos("{$place['place']} {$place['system']}", $text) !== false,
+        )), 0, $limit);
+    }
+
+    /**
+     * Shows a kill that was just recorded or changed to the next visitor. Rankings are left alone: they
+     * are expensive and refresh themselves within a minute.
+     */
+    public function refresh(): void
+    {
+        $this->cache()->forget(self::FRONT_KEY);
+    }
+
+    /**
+     * The first page of the feed and the id of the newest kill, built by one visitor at a time.
+     *
+     * @return array{page: array{data: list<array<string, mixed>>, next: string|null}, latestId: int}
+     */
+    private function front(): array
+    {
+        $cached = $this->cache()->get(self::FRONT_KEY);
+
+        if (is_array($cached)) {
+            return $cached;
+        }
+
+        $build = function (): array {
+            // Read before the page: a kill that arrives in between shows up one poll later, never not at all.
+            $latestId = (int) Kill::query()->byPlayers()->max('id');
+
+            return ['page' => $this->page(Kill::query()->byPlayers(), null), 'latestId' => $latestId];
+        };
+
+        try {
+            return $this->cache()->lock(self::FRONT_KEY.'.lock', 10)
+                ->betweenBlockedAttemptsSleepFor(50)
+                ->block(3, fn (): array => $this->cache()->remember(self::FRONT_KEY, (int) config('killboard.feed.cache_seconds'), $build));
+        } catch (LockTimeoutException) {
+            return $build();
+        }
+    }
+
+    /**
+     * One page of kills, newest first. The cursor is the place of the last kill on the page ("milliseconds-id"),
+     * not a page number, so kills that arrive while somebody reads on are neither repeated nor skipped.
+     * Laravel's own cursor drops the milliseconds and would skip kills within the same second.
+     *
+     * @param  Builder<Kill>  $kills
+     * @return array{data: list<array<string, mixed>>, next: string|null}
+     */
+    private function page(Builder $kills, ?string $cursor): array
+    {
+        $perPage = (int) config('killboard.feed.per_page');
+        $found = $this->newest($kills, $cursor)->with(self::KILL_RELATIONS)->get();
+
+        $page = $found->take($perPage);
+        $last = $found->count() > $perPage ? $page->last() : null;
+
+        return [
+            'data' => $page->map(Present::kill(...))->values()->all(),
+            'next' => $last === null ? null : "{$last->destroyed_at->getTimestampMs()}-{$last->id}",
+        ];
+    }
+
+    /**
+     * The kills of one page and one more, which tells whether there is another page.
+     *
+     * @param  Builder<Kill>  $kills
+     * @return Builder<Kill>
+     */
+    private function newest(Builder $kills, ?string $cursor): Builder
+    {
+        $position = $this->position($cursor);
+
+        return $kills
+            ->when($position !== null, fn (Builder $query) => $query->whereRowValues(['destroyed_at', 'id'], '<', $position ?? []))
+            ->orderByDesc('destroyed_at')->orderByDesc('id')
+            ->limit((int) config('killboard.feed.per_page') + 1);
+    }
+
+    /**
+     * The kills in either list that can be on this page. Asked with "or", the database would go through the whole
+     * board to fill the page of an organization that has only a few kills.
+     *
+     * @param  Builder<Kill>  $one
+     * @param  Builder<Kill>  $other
+     * @return Builder<Kill>
+     */
+    private function newestOfBoth(Builder $one, Builder $other, ?string $cursor): Builder
+    {
+        // Each list is wrapped, because SQLite allows no order and limit directly inside a union.
+        $ids = fn (Builder $kills) => DB::query()
+            ->fromSub($this->newest($kills, $cursor)->select('id', 'destroyed_at')->toBase(), 'newest')->select('id');
+
+        return Kill::query()->whereIn('id', $ids($one)->union($ids($other)));
+    }
+
+    /**
+     * @return array{string, int}|null null for a missing or damaged cursor, which means the first page
+     */
+    private function position(?string $cursor): ?array
+    {
+        if ($cursor === null || preg_match('/^(\d{1,13})-(\d{1,18})$/', $cursor, $parts) !== 1) {
+            return null;
+        }
+
+        return [self::storedTime(Carbon::createFromTimestampMs((int) $parts[1])), (int) $parts[2]];
+    }
+
+    /**
+     * @param  array{data: list<array<string, mixed>>, next: string|null}  $page
+     * @param  array<string, string>  $filters
+     * @return array{data: list<array<string, mixed>>, older: string|null}
+     */
+    private function linked(array $page, string $url, array $filters = []): array
+    {
+        return [
+            'data' => $page['data'],
+            'older' => $page['next'] === null ? null : $url.'?'.http_build_query([...$filters, 'cursor' => $page['next']]),
+        ];
+    }
+
+    /**
+     * @param  'all'|'kills'|'losses'  $show
+     * @return array<string, string> the part of the address that keeps the next page on the same list
+     */
+    private static function shown(string $show): array
+    {
+        return $show === 'all' ? [] : ['show' => $show];
+    }
+
+    /**
+     * @param  Builder<Kill>|null  $kills
+     * @return Builder<Kill>
+     */
+    private function killsAt(string $system, ?string $place, ?Builder $kills = null): Builder
+    {
+        return ($kills ?? Kill::query()->byPlayers())->where('system', $system)
+            ->when($place !== null, fn (Builder $query) => $query->where('place', $place));
+    }
+
+    /**
+     * Kills that count: by a player, on a real server, within the period.
+     *
+     * @return Builder<Kill>
+     */
+    private function countedKills(string $period): Builder
+    {
+        $days = match ($period) {
+            'day' => 1,
+            'week' => 7,
+            'month' => 30,
+            'all' => null,
+        };
+
+        return Kill::query()->byPlayers()->live()
+            ->when($days !== null, fn (Builder $query) => $query->where('destroyed_at', '>=', self::storedTime(now()->subDays((int) $days))));
+    }
+
+    /**
+     * @param  Closure(): Builder<Kill>  $kills
+     * @return list<array{pilot: array<string, mixed>, kills: int, marks: list<array<string, mixed>>}>
+     */
+    private function rankedPilots(Closure $kills): array
+    {
+        $counts = $kills()->whereNotNull('killer_id')
+            ->groupBy('killer_id')->selectRaw('killer_id, count(*) as total')
+            ->orderByDesc('total')->orderBy('killer_id')
+            ->limit((int) config('killboard.leaderboards.positions'))
+            ->pluck('total', 'killer_id');
+
+        $players = Player::query()->with('organization')->findMany($counts->keys())->keyBy('id');
+        $marks = $this->marksOf($kills, $counts->keys()->all());
+
+        return $counts->map(fn (int $total, int $playerId): array => [
+            'pilot' => Present::pilot($players[$playerId]),
+            'kills' => $total,
+            'marks' => $marks[$playerId] ?? [],
+        ])->values()->all();
+    }
+
+    /**
+     * What each of these pilots destroyed most, with one query for all of them together.
+     *
+     * @param  Closure(): Builder<Kill>  $kills
+     * @param  list<int>  $playerIds
+     * @return array<int, list<array{ship: array<string, mixed>, count: int}>>
+     */
+    private function marksOf(Closure $kills, array $playerIds): array
+    {
+        $rows = $kills()->whereIn('killer_id', $playerIds)
+            ->groupBy('killer_id', 'ship_id')->selectRaw('killer_id, ship_id, count(*) as total')
+            ->orderByDesc('total')->orderBy('ship_id')
+            ->toBase()->get()
+            ->groupBy('killer_id')
+            ->map(fn ($ofPilot) => $ofPilot->take(self::RANKED_MARKS));
+
+        $ships = Ship::query()->with('baseShip')->findMany($rows->flatten(1)->pluck('ship_id')->unique())->keyBy('id');
+
+        return $rows->map(fn ($ofPilot): array => $ofPilot
+            ->map(fn (object $row): array => Present::shipCount($ships[$row->ship_id], (int) $row->total))
+            ->values()->all())->all();
+    }
+
+    /**
+     * @param  Closure(): Builder<Kill>  $kills
+     * @return list<array{organization: array<string, mixed>, kills: int}>
+     */
+    private function rankedOrganizations(Closure $kills): array
+    {
+        $counts = $kills()->join('players', 'players.id', '=', 'kills.killer_id')
+            ->whereNotNull('players.organization_id')
+            ->groupBy('players.organization_id')->selectRaw('players.organization_id, count(*) as total')
+            ->orderByDesc('total')->orderBy('players.organization_id')
+            ->limit((int) config('killboard.leaderboards.positions'))
+            ->pluck('total', 'organization_id');
+
+        $organizations = Organization::query()->findMany($counts->keys())->keyBy('id');
+
+        return $counts->map(fn (int $total, int $organizationId): array => [
+            'organization' => Present::organization($organizations[$organizationId]),
+            'kills' => $total,
+        ])->values()->all();
+    }
+
+    /**
+     * @param  Closure(): Builder<Kill>  $kills
+     * @return list<array{system: string|null, place: string, url: string|null, kills: int}>
+     */
+    private function rankedPlaces(Closure $kills, int $limit): array
+    {
+        return $kills()->whereNotNull('place')
+            ->groupBy('system', 'place')->selectRaw('system, place, count(*) as total')
+            ->orderByDesc('total')->orderBy('place')
+            ->limit($limit)
+            ->toBase()->get()
+            ->map(fn (object $row): array => Present::rankedPlace($row->system, $row->place, (int) $row->total))
+            ->all();
+    }
+
+    /**
+     * The biggest ship types that were destroyed, each with its latest kill, so that one popular target does
+     * not fill the whole list.
+     *
+     * @param  Closure(): Builder<Kill>  $kills
+     * @return list<array<string, mixed>>
+     */
+    private function biggestKills(Closure $kills): array
+    {
+        return $this->present($kills()->join('ships', 'ships.id', '=', 'kills.ship_id')->select('kills.*')
+            ->whereNotNull('ships.length')
+            ->whereIn('kills.id', $kills()->groupBy('ship_id')->selectRaw('max(id)'))
+            ->orderByDesc('ships.length')->orderByDesc('kills.destroyed_at')->orderByDesc('kills.id')
+            ->limit(self::BIGGEST_KILLS));
+    }
+
+    /**
+     * How often each ship type was destroyed (or flown by the killer), the most frequent first.
+     *
+     * @param  Builder<Kill>  $kills
+     * @param  'ship_id'|'killer_ship_id'  $column
+     * @return list<array{ship: array<string, mixed>, count: int}>
+     */
+    private function shipCounts(Builder $kills, int $limit, string $column = 'ship_id'): array
+    {
+        $counts = $kills->groupBy($column)->selectRaw("{$column}, count(*) as total")
+            ->orderByDesc('total')->orderBy($column)
+            ->limit($limit)->pluck('total', $column);
+
+        $ships = Ship::query()->with('baseShip')->findMany($counts->keys())->keyBy('id');
+
+        return $counts->map(fn (int $total, int $shipId): array => Present::shipCount($ships[$shipId], $total))->values()->all();
+    }
+
+    /**
+     * @param  Builder<Kill>  $kills
+     * @return list<array<string, mixed>>
+     */
+    private function present(Builder $kills): array
+    {
+        return $kills->with(self::KILL_RELATIONS)->get()->map(Present::kill(...))->values()->all();
+    }
+
+    /**
+     * @return Builder<Player>
+     */
+    private function membersOf(Organization $organization): Builder
+    {
+        return Player::query()->select('id')->where('organization_id', $organization->id);
+    }
+
+    /**
+     * Expensive answers: a visitor always gets the stored one at once, and an old one is rebuilt after the
+     * response was sent. The lock has an end, so a worker that dies while rebuilding does not block it for good.
+     *
+     * @template T of array
+     *
+     * @param  Closure(): T  $build
+     * @return T
+     */
+    private function keepFresh(string $key, Closure $build): array
+    {
+        return $this->cache()->flexible($key, config('killboard.leaderboards.cache_seconds'), $build, ['seconds' => 30]);
+    }
+
+    private function cache(): Repository
+    {
+        return Cache::store(config('killboard.cache_store'));
+    }
+
+    /**
+     * The exact text the database compares with. Passing the date itself would drop its milliseconds.
+     */
+    private static function storedTime(Carbon $time): string
+    {
+        return $time->utc()->format('Y-m-d H:i:s.v');
+    }
+}

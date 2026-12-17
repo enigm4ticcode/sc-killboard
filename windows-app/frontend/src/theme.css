@@ -1,0 +1,35 @@
+/*
+ * Every color, font and corner of the app, the same as on the website (resources/css/app.css). Nothing else in the
+ * app names one, except the window's background while it loads (--space again, in cmd/sc-killboard/shell.go) and the
+ * icons (build/icons/mark.go).
+ */
+@import '@fontsource-variable/saira/wght.css';
+
+:root {
+    color-scheme: dark;
+
+    --space: #030b18;
+    --shade: rgb(3 11 24 / 0.55); /* over the picture of space */
+    --panel-top: rgb(12 35 65 / 0.87);
+    --panel-end: rgb(5 17 36 / 0.89);
+    --field: rgb(2 10 23 / 0.82);
+    --quiet: rgb(10 30 57 / 0.72);
+    --quiet-hover: #12315a;
+    --line: rgb(104 168 226 / 0.3);
+    --edge: rgb(111 188 245 / 0.6); /* around what can be pressed */
+    --seam: #6fbcf5; /* the bright line that closes a cut corner */
+
+    --ink: #ebf6ff;
+    --ink-2: #adcbe8;
+
+    --blue: #49b1ff; /* the one thing to do now */
+    --on-blue: #02101f;
+    --ice: #85d0ff; /* links, focus, where you are */
+
+    --kill: #4ff3a3; /* green and red say kill and loss, and red also "this takes something away" */
+    --loss: #ff7378;
+
+    --font: 'Saira Variable', 'Segoe UI', sans-serif;
+
+    --cut: 0.625rem;
+}

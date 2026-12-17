@@ -1,0 +1,83 @@
+import { Call, Events } from '@wailsio/runtime';
+
+/** What the Go side sends: engine.Status (internal/engine/status.go) with the mood and the version of the app. */
+export interface State {
+    mood: 'recording' | 'waiting' | 'attention';
+    version: string;
+    account: { state: 'disconnected' | 'linking' | 'connected'; name: string; killsUrl: string; link: { code: string } | null };
+    pilot: { name: string; verified: boolean } | null;
+    gameLog: { state: 'searching' | 'not_found' | 'waiting' | 'reading' | 'unreadable'; path: string; automatic: boolean; channel: string };
+    telemetry: { state: 'off' | 'waiting' | 'live' | 'locked' | 'not_offered'; switchedOn: boolean; canSwitchOn: boolean; logOnly: boolean; logOnlyForAll: boolean };
+    kills: Kill[];
+    problem: Problem | null;
+    newVersion: { version: string } | null;
+    startWithWindows: boolean;
+    notifications: boolean;
+    setupDone: boolean;
+}
+
+export interface Kill {
+    key: string;
+    at: string;
+    role: 'killer' | 'victim' | 'witness';
+    shipClass: string;
+    killer: string;
+    environment: string;
+    status: 'waiting' | 'recorded' | 'confirmed' | 'duplicate' | 'ignored';
+    url: string;
+    message: string;
+}
+
+export interface Problem {
+    code: string;
+    url: string;
+    optional: boolean;
+}
+
+/** The methods of Bridge in cmd/sc-killboard/bridge.go. None of them returns anything; the state tells the result. */
+export type Method =
+    | 'Connect'
+    | 'Disconnect'
+    | 'ChooseGameLog'
+    | 'FindGame'
+    | 'EnableTelemetry'
+    | 'FinishSetup'
+    | 'SetStartWithWindows'
+    | 'SetNotifications'
+    | 'SetLogOnly'
+    | 'OpenPage'
+    | 'OpenKill';
+
+export interface Bridge {
+    /** Calls back with the current state and after every change. */
+    onState(callback: (state: State) => void): void;
+    /** Calls back when the tray menu asks for the settings. */
+    onSettings(callback: () => void): void;
+    /** Rejects with a code that has a text "error.<code>". */
+    call(method: Method, ...args: unknown[]): Promise<void>;
+}
+
+export const wails: Bridge = {
+    onState(callback) {
+        let changed = false;
+        Events.On('state', (event) => {
+            changed = true;
+            callback(event.data);
+        });
+        void Call.ByName('main.Bridge.State').then((state: State) => {
+            if (!changed) {
+                callback(state);
+            }
+        });
+    },
+    onSettings(callback) {
+        Events.On('settings', callback);
+    },
+    async call(method, ...args) {
+        try {
+            await Call.ByName(`main.Bridge.${method}`, ...args);
+        } catch (error) {
+            throw error instanceof Error ? error.cause : error;
+        }
+    },
+};

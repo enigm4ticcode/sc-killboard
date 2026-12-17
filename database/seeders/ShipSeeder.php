@@ -1,0 +1,27 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\Ship;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\File;
+
+/**
+ * The ships known when the site was built, so a new database recognises them without asking the wiki.
+ * "ships:sync" keeps the list current afterwards and never loses to this file.
+ */
+class ShipSeeder extends Seeder
+{
+    public function run(): void
+    {
+        /** @var list<array<string, mixed>> $ships */
+        $ships = File::json(database_path('data/ships.json'));
+
+        foreach (array_chunk($ships, 100) as $chunk) {
+            Ship::query()->insertOrIgnore(array_map(
+                static fn (array $ship): array => [...$ship, 'created_at' => now(), 'updated_at' => now()],
+                $chunk,
+            ));
+        }
+    }
+}

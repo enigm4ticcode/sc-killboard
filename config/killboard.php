@@ -1,35 +1,97 @@
 <?php
 
+/*
+| Settings of the killboard itself. Nothing in here is secret.
+*/
+
 return [
-    'pagination' => [
-        'kills_per_page' => env('PAGINATION_KILLS_PER_PAGE', 30),
+
+    // Addresses that lead here too, separated by commas. Their visitors are sent to APP_URL, for good: browsers remember
+    // it, so list an address only when APP_URL works.
+    'other_hosts' => array_filter(array_map(trim(...), explode(',', (string) env('KILLBOARD_OTHER_HOSTS')))),
+
+    // How this site introduces itself when it reads ship and player data from other sites.
+    'user_agent' => env('KILLBOARD_USER_AGENT', 'Killboard/2.0'),
+
+    // Pages keep their query results in this cache store. The file store is on the machine itself, so a
+    // cached page costs no database query at all.
+    'cache_store' => env('KILLBOARD_CACHE_STORE', 'file'),
+
+    'feed' => [
+        'per_page' => 25,
+        'cache_seconds' => 15,
     ],
-    'home_page' => [
-        'cache_key' => env('HOME_PAGE_CACHE_KEY', 'home_page_kills'),
-        'most_recent_kills_days' => env('MOST_RECENT_KILLS_DAYS', 3),
-    ],
-    'cache' => [
-        'ttl' => env('CACHE_TTL_TOP_TEN', 60),
-        'vehicle-ttl' => env('VEHICLE_TTL', 86400),
-        'vehicles-cache-key' => env('VEHICLES_CACHE_KEY', 'all-vehicles'),
-        'leaderboards-cache-key' => env('LEADERBOARDS_CACHE_KEY', 'leaderboards'),
-    ],
+
     'leaderboards' => [
-        'timespan-days' => env('LEADERBOARDS_TIMESPAN_DAYS', 7),
-        'number-of-positions' => env('LEADERBOARDS_NUMBER_OF_TOP_POSITIONS', 5),
+        'positions' => 10,
+        // Fresh for the first number of seconds, then refreshed in the background until the second.
+        'cache_seconds' => [60, 600],
     ],
-    'rsi_verification' => [
-        'base_url' => env('RSI_VERIFICATION_BASE_URL', 'https://robertsspaceindustries.com/citizens'),
-        'pattern' => env('RSI_VERIFICATION_PATTERN', '/\[sc-killboard:\s*([a-zA-Z0-9]+)\]/'),
+
+    'app' => [
+        // Shown on the download page; null until the first release is published.
+        'download_url' => env('KILLBOARD_APP_DOWNLOAD_URL'),
+        'version' => env('KILLBOARD_APP_VERSION'),
+        // Reports from older app versions are refused with a plain "please update".
+        'minimum_version' => env('KILLBOARD_APP_MINIMUM_VERSION', '0.1.0'),
+        'link_minutes' => 15,
+        // Every app then uses Game.log alone and leaves the game's telemetry out: for the day CIG takes it away from
+        // players. Kills come from Game.log anyway; telemetry adds the ship flown and a more exact place.
+        'log_only' => (bool) env('KILLBOARD_LOG_ONLY', false),
     ],
-    'rsi_status' => [
-        'base_url' => env('RSI_STATUS_BASE_URL', 'https://status.robertsspaceindustries.com'),
-        'index' => env('RSI_STATUS_INDEX', 'index.json'),
-        'cache_key' => env('RSI_STATUS_CACHE_KEY', 'rsi_status'),
-        'ttl' => env('RSI_STATUS_TTL', 300),
+
+    'ingest' => [
+        'max_reports' => 50,
+        // Kills one person can report in 24 hours.
+        'max_per_day' => 500,
+        // Reports about the same ship this far apart describe the same kill.
+        'merge_minutes' => 10,
+        // How old a kill may be when it arrives (the app keeps kills while the PC is offline).
+        'max_age_days' => 14,
     ],
-    'big_kills' => [
-        'usd_threshold' => env('BIG_KILL_USD_THRESHOLD', 449),
-        'number_to_display' => env('BIG_KILL_NUMBER_TO_DISPLAY', 5),
+
+    'environments' => ['LIVE', 'HOTFIX', 'PTU', 'EPTU', 'TECH-PREVIEW'],
+
+    'rsi' => [
+        'profile_url' => 'https://robertsspaceindustries.com/en/citizens',
+        'status_url' => 'https://status.robertsspaceindustries.com/index.json',
+        'refresh_profile_days' => 7,
+        // Profiles looked up in a day because of one account's reports.
+        'lookups_per_day' => 100,
+        'timeout' => 8,
     ],
+
+    'ships' => [
+        'api_url' => 'https://api.star-citizen.wiki/api/v3/vehicles',
+        'wiki_api_url' => 'https://starcitizen.tools/api.php',
+        'matrix_url' => 'https://robertsspaceindustries.com/ship-matrix/index',
+        // Pictures are only ever downloaded from these hosts.
+        'image_hosts' => [
+            'media.starcitizen.tools', 'starcitizen.tools', 'cstone.space', 'cdn.star-citizen.wiki',
+            'media.robertsspaceindustries.com', 'robertsspaceindustries.com',
+        ],
+        'retry_days' => 1,
+        // Ships nobody has heard of are asked about this often in a day, and this many more every night.
+        'lookups_per_day' => 50,
+    ],
+
+    'places' => [
+        'api_url' => 'https://api.star-citizen.wiki/api/locations',
+    ],
+
+    'contact' => env('KILLBOARD_CONTACT', 'zaedra.eve [at] gmail.com'),
+    'github_url' => 'https://github.com/enigm4ticcode/sc-killboard',
+
+    'locales' => [
+        'en' => 'English',
+        'de' => 'Deutsch',
+        'es' => 'Español',
+        'fr' => 'Français',
+        'ko' => '한국어',
+        'ru' => 'Русский',
+        'uk' => 'Українська',
+        'zh-CN' => '简体中文',
+        'zh-TW' => '繁體中文',
+    ],
+
 ];

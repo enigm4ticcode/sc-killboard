@@ -1,0 +1,488 @@
+/* Colors, fonts and corners come from theme.css. */
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+}
+
+html,
+body {
+    height: 100%;
+}
+
+body {
+    /* Darkened, because the text lies right on it. */
+    background: linear-gradient(var(--shade), var(--shade)), var(--space) url('./assets/space.webp') 70% 0 / cover no-repeat;
+    color: var(--ink);
+    font: 400 1rem/1.5 var(--font);
+    overflow-wrap: break-word;
+}
+
+#app {
+    display: grid;
+    height: 100%;
+    grid-template-rows: auto minmax(0, 1fr);
+}
+
+h1 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    line-height: 1.2;
+    text-wrap: balance;
+}
+
+h2 {
+    font-size: 1.125rem;
+    font-weight: 650;
+    line-height: 1.25;
+}
+
+ol,
+ul {
+    padding: 0;
+    list-style: none;
+}
+
+.hidden {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+}
+
+/* Names and numbers */
+.display {
+    font-weight: 600;
+    line-height: 1.15;
+}
+
+.second {
+    color: var(--ink-2);
+}
+
+.note,
+.failure {
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    border-inline-start: 3px solid var(--ice);
+    background: linear-gradient(var(--panel-top), var(--panel-end));
+}
+
+.failure {
+    font-weight: 600;
+}
+
+:focus-visible {
+    outline: 2px solid var(--ice);
+    outline-offset: 3px;
+}
+
+main:focus {
+    outline: none;
+}
+
+/* The edge of the website: the lower right corner is cut off, and a bright line closes the cut. */
+.main,
+.quiet,
+.path,
+.badge,
+.number {
+    clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%);
+}
+
+.quiet,
+.path,
+.number,
+.badge {
+    border: 1px solid var(--edge);
+    background-color: transparent;
+    background-image:
+        linear-gradient(-45deg, transparent calc(var(--cut) * 0.7071), var(--seam) 0 calc(var(--cut) * 0.7071 + 1.5px), transparent 0),
+        linear-gradient(var(--fill), var(--fill));
+    background-origin: border-box;
+    background-position: right bottom;
+    background-repeat: no-repeat;
+    background-size:
+        calc(var(--cut) * 1.5) calc(var(--cut) * 1.5),
+        auto;
+}
+
+/* Frame */
+
+.top {
+    display: flex;
+    min-height: 3.5rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.5rem 1.25rem;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    font-size: 1.25rem;
+}
+
+.brand .mark {
+    width: 1.125rem;
+    color: var(--ice);
+}
+
+main {
+    overflow-y: auto;
+    padding: 0 1.25rem 1.25rem;
+    scrollbar-color: var(--line) transparent;
+    scrollbar-gutter: stable;
+}
+
+.block {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: 0.75rem;
+    padding-block: 1.25rem;
+}
+
+.block + .block {
+    border-top: 1px solid var(--line);
+}
+
+/* Things to press. A filled button is the one thing to do now. */
+
+button {
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+button:disabled {
+    cursor: progress;
+    opacity: 0.65;
+}
+
+.main,
+.quiet {
+    min-height: 2.75rem;
+    padding: 0.375rem 1.25rem;
+    font-weight: 600;
+    line-height: 1.2;
+}
+
+.main {
+    min-width: 9rem;
+    border: 0;
+    background: var(--blue);
+    color: var(--on-blue);
+    font-weight: 700;
+}
+
+.main:hover:enabled {
+    background: var(--ice);
+}
+
+.quiet {
+    --fill: var(--quiet);
+}
+
+.quiet:hover:enabled {
+    --fill: var(--quiet-hover);
+    border-color: var(--seam);
+}
+
+/* The cut would cut an outline off too, so here it runs inside. */
+.main:focus-visible,
+.quiet:focus-visible {
+    outline-offset: -5px;
+}
+
+.main:focus-visible {
+    outline-color: var(--on-blue);
+}
+
+.quiet.danger {
+    --seam: var(--loss);
+    border-color: var(--loss);
+    color: var(--loss);
+}
+
+.top .quiet {
+    min-height: 2.25rem;
+    padding-inline: 0.875rem;
+}
+
+.wide {
+    width: 100%;
+}
+
+.link {
+    padding: 0.25rem 0;
+    border: 0;
+    background: none;
+    color: var(--ice);
+    text-align: start;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+}
+
+.link:hover {
+    text-decoration-thickness: 2px;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.25rem;
+}
+
+.check {
+    display: flex;
+    min-height: 2.25rem;
+    align-items: center;
+    gap: 0.75rem;
+    cursor: pointer;
+}
+
+.check input {
+    width: 1.25rem;
+    height: 1.25rem;
+    flex: none;
+    margin: 0;
+    accent-color: var(--ice);
+}
+
+/* First start: a route with a waypoint for every step */
+
+.setup h1 {
+    padding-block: 0.75rem;
+}
+
+.setup li {
+    position: relative;
+    display: grid;
+    grid-template-columns: 2.25rem minmax(0, 1fr);
+    gap: 0 1rem;
+    padding-bottom: 1.25rem;
+    color: var(--ink-2);
+}
+
+.setup li:not(:last-child)::before {
+    position: absolute;
+    top: 2.5rem;
+    bottom: 0.25rem;
+    left: 1.0625rem;
+    width: 2px;
+    background: var(--line);
+    content: '';
+}
+
+.setup li.done::before {
+    background: var(--ice);
+}
+
+.setup li.now {
+    color: var(--ink);
+}
+
+.number {
+    display: grid;
+    width: 2.25rem;
+    height: 2.25rem;
+    --cut: 0.5rem;
+    --fill: var(--field);
+    place-items: center;
+}
+
+.done .number {
+    border-color: var(--ice);
+    color: var(--ice);
+}
+
+.now .number {
+    border-color: transparent;
+    background: var(--blue);
+    color: var(--on-blue);
+}
+
+.setup h2 {
+    display: flex;
+    min-height: 2.25rem;
+    align-items: center;
+}
+
+.result {
+    margin-top: -0.25rem;
+}
+
+.open {
+    display: grid;
+    justify-items: start;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+    padding-top: 0.125rem;
+}
+
+.code {
+    font-size: 2.75rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+/* Normal view */
+
+.mood {
+    display: grid;
+    grid-template-columns: 3rem minmax(0, 1fr);
+    align-items: center;
+    gap: 0 1rem;
+}
+
+.mood p {
+    color: var(--ink-2);
+}
+
+/* As in the tray: the mark lies on blue while the app records. */
+.badge {
+    display: grid;
+    width: 3rem;
+    height: 3rem;
+    --cut: 0.75rem;
+    --fill: var(--field);
+    color: var(--ink-2);
+    place-items: center;
+}
+
+.badge.on {
+    border-color: transparent;
+    background: var(--blue);
+    color: var(--on-blue);
+}
+
+.badge .mark {
+    width: 1.875rem;
+}
+
+.mark svg {
+    display: block;
+    fill: currentColor;
+}
+
+.who {
+    gap: 0.125rem;
+}
+
+.who .second {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1rem;
+}
+
+.pilot {
+    max-width: 100%;
+    font-size: 1.75rem;
+    overflow-wrap: anywhere;
+}
+
+.kills {
+    display: grid;
+    width: 100%;
+    gap: 3px;
+}
+
+/* The whole row is green for a kill and red for a loss, and says which of both in words. */
+.kill {
+    --tint: var(--line);
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 0.875rem;
+    padding: 0.5rem 0.75rem 0.5625rem;
+    border-inline-start: 3px solid var(--tint);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--tint) 26%, var(--space)), color-mix(in srgb, var(--tint) 12%, var(--space)));
+}
+
+.kill.won {
+    --tint: var(--kill);
+}
+
+.kill.lost {
+    --tint: var(--loss);
+}
+
+.kill strong {
+    margin-inline-end: 0.125rem;
+    font-weight: 700;
+}
+
+.won strong {
+    color: var(--kill);
+}
+
+.lost strong {
+    color: var(--loss);
+}
+
+.ship {
+    font-size: 1.0625rem;
+}
+
+.ship .link {
+    padding: 0;
+    color: inherit;
+}
+
+/* The whole row opens the kill. */
+.ship .link::after {
+    position: absolute;
+    content: '';
+    inset: 0;
+}
+
+time {
+    color: var(--ink-2);
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Settings */
+
+.settings > h1 {
+    padding-top: 0.75rem;
+}
+
+.path {
+    width: 100%;
+    padding: 0.5rem 0.75rem;
+    --fill: var(--field);
+    overflow-wrap: anywhere;
+    user-select: text;
+}
+
+/* At least 10 pt and 72 pixels: section 2 and 3 of the fankit's guidelines. */
+.fan {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    gap: 0.75rem 1rem;
+    color: var(--ink-2);
+    font-size: 0.9375rem;
+}
+
+.fan p + p {
+    margin-top: 0.5rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .setup li.now .open {
+        animation: open 0.25s ease-out;
+    }
+    @keyframes open {
+        from {
+            opacity: 0;
+            translate: 0 -0.375rem;
+        }
+    }
+}

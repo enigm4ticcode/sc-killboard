@@ -1,0 +1,69 @@
+// The part of the game's telemetry that this app reads, in our own words. Only the field numbers and types
+// matter on the wire. Every number that is not listed here is dropped while decoding, among them the player's
+// wallet balance, which must never get a field in this file.
+//
+// After a change, from the folder windows-app:
+//   go build -o /tmp/protoc-gen-go google.golang.org/protobuf/cmd/protoc-gen-go
+//   PATH=/tmp:$PATH go run github.com/bufbuild/buf/cmd/buf@v1.76.0 generate --template '{"version":"v2","plugins":[{"local":"protoc-gen-go","out":".","opt":"module=github.com/enigm4ticcode/sc-killboard/windows-app"}]}' internal/telemetry/wire
+syntax = "proto3";
+
+package killboard.telemetry;
+
+option go_package = "github.com/enigm4ticcode/sc-killboard/windows-app/internal/telemetry/wire";
+
+// The stream is opened with an empty message.
+message Open {}
+
+// Tick is one moment of the game, about 15 to 20 a second.
+message Tick {
+  Clock clock = 1;
+  Craft craft = 3; // only while the player sits in a ship
+  Player player = 6;
+  Session session = 9;
+}
+
+message Clock {
+  int64 game_time_ms = 2;
+}
+
+message Craft {
+  CraftDetails details = 2;
+}
+
+message CraftDetails {
+  string full_name = 1; // class and entity id, as in Game.log
+  string class = 2;
+}
+
+message Player {
+  Body body = 1;
+  PlayerDetails details = 2;
+}
+
+message Body {
+  Level health = 1;
+}
+
+message Level {
+  float now = 1;
+}
+
+message PlayerDetails {
+  Whereabouts whereabouts = 6;
+  string pilot_name = 9;
+}
+
+message Whereabouts {
+  repeated Spot path = 1;
+  Spot jurisdiction = 2;
+  bool armistice = 3;
+}
+
+message Spot {
+  string id = 1;
+  string label = 2;
+}
+
+message Session {
+  string mode = 3;
+}

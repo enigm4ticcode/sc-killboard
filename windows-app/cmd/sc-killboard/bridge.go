@@ -1,0 +1,166 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"net/http"
+	"net/url"
+	"path/filepath"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+
+	"github.com/enigm4ticcode/sc-killboard/windows-app/frontend"
+	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/api"
+	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/engine"
+	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/game"
+)
+
+var errNoPage = errors.New("there is no page to show")
+
+// Bridge is what the page in the window can ask for; frontend/src/bridge.ts is the other end. Its methods return
+// nothing but an error, because every result shows in the State.
+type Bridge struct{ shell *shell }
+
+// ServiceStartup is called by Wails when the app starts.
+func (b *Bridge) ServiceStartup(context.Context, application.ServiceOptions) error {
+	b.shell.start()
+
+	return nil
+}
+
+// State is the current state. Later ones arrive as "state" events.
+func (b *Bridge) State() State { return b.shell.state(b.shell.engine.Status()) }
+
+// Connect gets a code and opens the page where the person approves it. While a code is good it opens that page again.
+func (b *Bridge) Connect(ctx context.Context) error {
+	link, err := b.shell.engine.StartLink(ctx)
+	if _, tooOld := errors.AsType[*api.UpdateRequiredError](err); tooOld {
+		return nil // the state says so
+	}
+	if err != nil {
+		return err
+	}
+
+	return b.shell.openPage(link.ConnectURL)
+}
+
+// Disconnect forgets the account on this PC.
+func (b *Bridge) Disconnect(ctx context.Context) error { return b.shell.engine.Disconnect(ctx) }
+
+// ChooseGameLog lets the person pick the file.
+func (b *Bridge) ChooseGameLog() error {
+	dialog := b.shell.app.Dialog.OpenFile().
+		SetTitle(frontend.Text("action.choose")).
+		AddFilter("Game.log", "*.log")
+	if window, found := b.shell.app.Window.GetByName(windowName); found {
+		dialog.AttachToWindow(window)
+	}
+	if path := b.shell.engine.Status().GameLog.Path; path != "" {
+		dialog.SetDirectory(filepath.Dir(path))
+	}
+
+	path, err := dialog.PromptForSingleSelection()
+	if err != nil && err.Error() != "cancelled by user" { // Wails keeps this error to itself
+		return err
+	}
+	if path == "" {
+		return nil
+	}
+
+	return b.shell.engine.SetGameLogPath(path)
+}
+
+// FindGame goes back to looking for the game.
+func (b *Bridge) FindGame() error { return b.shell.engine.UseAutomaticPath() }
+
+// EnableTelemetry writes the setting into the game's user.cfg.
+func (b *Bridge) EnableTelemetry() error { return b.shell.engine.EnableTelemetry() }
+
+// FinishSetup ends the first start.
+func (b *Bridge) FinishSetup() error {
+	if err := b.shell.engine.FinishSetup(); err != nil {
+		return err
+	}
+
+	return b.shell.startWithWindows()
+}
+
+// SetStartWithWindows makes Windows start the app, or not.
+func (b *Bridge) SetStartWithWindows(on bool) error {
+	if err := b.shell.engine.SetStartWithWindows(on); err != nil {
+		return err
+	}
+
+	return b.shell.startWithWindows()
+}
+
+// SetLogOnly leaves the game's telemetry out, or uses it again.
+func (b *Bridge) SetLogOnly(on bool) error { return b.shell.engine.SetLogOnly(on) }
+
+// SetNotifications switches notifications on or off.
+func (b *Bridge) SetNotifications(on bool) error { return b.shell.engine.SetNotifications(on) }
+
+// OpenPage shows one of the pages the state knows in the browser. The page in the window never names an address.
+func (b *Bridge) OpenPage(which string) error {
+	status := b.shell.engine.Status()
+	switch {
+	case which == "kills":
+		return b.shell.openPage(status.Account.KillsURL)
+	case which == "problem" && status.Problem != nil:
+		return b.shell.openPage(status.Problem.URL)
+	case which == "update" && status.NewVersion != nil:
+		return b.shell.openPage(status.NewVersion.URL)
+	default:
+		return errNoPage
+	}
+}
+
+// OpenKill shows one kill of the list in the browser.
+func (b *Bridge) OpenKill(key string) error {
+	for _, kill := range b.shell.engine.Status().Kills {
+		if kill.Key == key {
+			return b.shell.openPage(kill.URL)
+		}
+	}
+
+	return errNoPage
+}
+
+// errorCode names the text "error.<code>" that tells a person what went wrong.
+func errorCode(err error) string {
+	_, limited := errors.AsType[*api.RateLimitedError](err)
+	_, failed := errors.AsType[*api.StatusError](err)
+	_, unreachable := errors.AsType[*url.Error](err)
+
+	switch {
+	case limited, failed:
+		return "busy"
+	case unreachable:
+		return "offline"
+	case errors.Is(err, game.ErrNotTheGame):
+		return "not_the_game"
+	case errors.Is(err, engine.ErrNoGameFolder):
+		return "no_game_folder"
+	case errors.Is(err, fs.ErrPermission):
+		return "not_allowed"
+	default:
+		return "other"
+	}
+}
+
+func marshalError(err error) []byte {
+	code, _ := json.Marshal(errorCode(err)) // a string always has JSON
+
+	return code
+}
+
+// secure allows the page its own files and nothing else.
+func secure(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		next.ServeHTTP(w, r)
+	})
+}

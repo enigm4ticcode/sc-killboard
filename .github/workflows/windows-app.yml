@@ -1,0 +1,189 @@
+name: App (Windows and Mac)
+
+# Every push to main or dev tests the app and builds it: the installer for Windows, and the Mac app, which is for
+# testing. Both are on the page of the run, under "Artifacts". A tag such as windows-v1.0.0 also publishes the
+# installer as a GitHub release:
+#
+#   git tag windows-v1.0.0 && git push origin windows-v1.0.0
+on:
+  pull_request:
+    paths: ['windows-app/**', '.github/workflows/windows-app.yml']
+  push:
+    branches: [dev, main]
+    tags: ['windows-v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-app-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # The website the app sends kills to, APP_URL in fly.toml. It is built in: an app that is installed keeps it.
+  SITE: https://sc-killboard.com
+
+jobs:
+  version:
+    name: Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      # The site refuses apps older than KILLBOARD_APP_MINIMUM_VERSION, so a build without a tag needs a real number too.
+      - id: version
+        run: |
+          version="0.1.$GITHUB_RUN_NUMBER"
+          case "$GITHUB_REF" in refs/tags/windows-v*) version=${GITHUB_REF#refs/tags/windows-v} ;; esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: windows-app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: windows-app/go.mod
+          cache-dependency-path: windows-app/go.sum
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: windows-app/frontend/package-lock.json
+      - run: npm ci --no-audit --no-fund && npm run build && npm audit --audit-level=high
+        working-directory: windows-app/frontend
+      - name: Check the format
+        run: test -z "$(gofmt -l .)" || { gofmt -d .; exit 1; }
+      # With the tag "server" the window becomes a web page, so that nothing here needs a desktop.
+      - run: go vet -tags server ./...
+      - run: GOOS=windows go vet ./...
+      - run: go test -race -tags server ./...
+      - name: Look for known vulnerabilities
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.9.0
+          GOOS=windows "$(go env GOPATH)/bin/govulncheck" ./...
+
+  installer:
+    name: Windows installer
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build it
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: windows-app/build/build.sh "$VERSION" "$SITE"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: built
+          path: windows-app/dist/*.exe
+          if-no-files-found: error
+          retention-days: 1
+
+  windows:
+    name: On Windows (tests, install, start, uninstall)
+    needs: installer
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: windows-app/go.mod
+          cache-dependency-path: windows-app/go.sum
+      - run: go test ./...
+        working-directory: windows-app
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: built
+          path: dist
+      # Off until there is a certificate. Without a signature, Windows warns people who start the installer. To
+      # switch it on: set up Azure Artifact Signing with a federated credential for this repository (so no secret is
+      # stored), give this job the permissions "contents: read" and "id-token: write", and add the repository
+      # variables below and WINDOWS_SIGNING=on.
+      - name: Sign in to Azure
+        if: vars.WINDOWS_SIGNING == 'on'
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          allow-no-subscriptions: true
+      - name: Sign the installer
+        if: vars.WINDOWS_SIGNING == 'on'
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          endpoint: ${{ vars.SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.SIGNING_PROFILE }}
+          files-folder: dist
+          files-folder-filter: exe
+          file-digest: SHA256
+          timestamp-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+      - name: Install, start and uninstall it
+        shell: pwsh
+        run: windows-app/build/test-installer.ps1 (Get-Item dist/*.exe).FullName
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: SC-Killboard-Setup
+          path: dist/*.exe
+          if-no-files-found: error
+
+  mac:
+    name: Mac app (for testing)
+    needs: version
+    runs-on: macos-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: windows-app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: windows-app/go.mod
+          cache-dependency-path: windows-app/go.sum
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: windows-app/frontend/package-lock.json
+      - name: Build it
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: build/mac.sh "$VERSION" "$SITE"
+      - run: go test -tags server ./...
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: SC-Killboard-Mac
+          path: windows-app/dist/*.zip
+          if-no-files-found: error
+
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/windows-v')
+    needs: [test, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      # The very file that was tested on Windows
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: SC-Killboard-Setup
+      - name: Publish it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for file in *.exe; do sha256sum "$file" > "$file.sha256"; done
+          gh release create "$GITHUB_REF_NAME" ./*.exe ./*.sha256 --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "SC Killboard for Windows ${GITHUB_REF_NAME#windows-v}" \
+            --notes "Download SC-Killboard-Setup-${GITHUB_REF_NAME#windows-v}.exe and open it. The .sha256 file is its checksum."

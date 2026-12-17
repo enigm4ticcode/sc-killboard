@@ -12,9 +12,11 @@
 /.vscode
 /.zed
 /auth.json
+/bootstrap/ssr
 /node_modules
 /public/build
 /public/hot
+/public/ship-images
 /public/storage
 /storage/*.key
 /storage/pail
@@ -26,3 +28,7 @@ Thumbs.db
 **/caddy
 frankenphp
 frankenphp-worker.php
+
+# Private notes for Claude Code on this computer; never part of the public repository.
+CLAUDE.local.md
+/handoff/

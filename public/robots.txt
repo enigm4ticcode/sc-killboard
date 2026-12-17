@@ -1,2 +1,9 @@
 User-agent: *
-Disallow:
+Disallow: /account
+Disallow: /connect
+Disallow: /verify
+Disallow: /sign-in
+Disallow: /search
+# The pages of older kills get new addresses with every kill, and the other lists show the same kills again.
+Disallow: /*?*cursor=
+Disallow: /*?*show=

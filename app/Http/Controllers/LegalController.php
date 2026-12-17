@@ -1,0 +1,14 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use Inertia\Inertia;
+use Inertia\Response;
+
+class LegalController extends Controller
+{
+    public function __invoke(): Response
+    {
+        return Inertia::render('Legal');
+    }
+}

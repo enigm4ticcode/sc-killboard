@@ -1,0 +1,722 @@
+package engine
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/api"
+	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/fakegame"
+	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/game"
+	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/telemetry"
+)
+
+func init() {
+	pollEvery, lookEvery, sessionRetry = 20*time.Millisecond, 60*time.Millisecond, 50*time.Millisecond
+}
+
+// board plays the killboard.
+type board struct {
+	*httptest.Server
+	mu       sync.Mutex
+	token    string // the one it accepts
+	approved bool
+	expired  bool
+	logOnly  bool                             // the site has switched telemetry off for everybody
+	refuse   func(w http.ResponseWriter) bool // answers /kills instead of the board when it returns true
+	kills    map[string]api.Kill
+	requests []string
+}
+
+func newBoard(t *testing.T) *board {
+	t.Helper()
+	b := &board{token: "1|made-up-token", kills: map[string]api.Kill{}}
+	routes := http.NewServeMux()
+	routes.HandleFunc("POST /api/app/v1/links", func(w http.ResponseWriter, r *http.Request) {
+		reply(w, 201, map[string]any{"device_code": "device", "user_code": "KRT-4921", "connect_url": b.URL + "/connect?code=KRT-4921", "interval": 0, "expires_in": 900})
+	})
+	routes.HandleFunc("POST /api/app/v1/links/token", func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case b.expired:
+			reply(w, 410, map[string]any{"status": "expired"})
+		case b.approved:
+			b.approved = false
+			reply(w, 200, map[string]any{"status": "connected", "token": b.token, "account": map[string]any{"name": "Sample"}})
+		default:
+			reply(w, 202, map[string]any{"status": "waiting"})
+		}
+	})
+	routes.HandleFunc("/api/app/v1/session", b.private(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodDelete {
+			b.token = ""
+			w.WriteHeader(204)
+			return
+		}
+		reply(w, 200, map[string]any{
+			"account": map[string]any{"name": "Sample"}, "pilots": []any{map[string]any{"name": "sample_vex", "verified": true}},
+			"minimum_version": "0.1.0", "latest": map[string]any{"version": "1.10.0", "url": b.URL + "/app"}, "kills_url": b.URL + "/players/Sample_Vex",
+			"log_only": b.logOnly,
+		})
+	}))
+	routes.HandleFunc("POST /api/app/v1/kills", b.private(func(w http.ResponseWriter, r *http.Request) {
+		if b.refuse != nil && b.refuse(w) {
+			return
+		}
+		var request struct {
+			Pilot api.Pilot
+			Kills []api.Kill
+		}
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			t.Error(err)
+		}
+		var results []any
+		for _, kill := range request.Kills {
+			status := api.StatusRecorded
+			if _, known := b.kills[kill.Key]; known {
+				status = api.StatusDuplicate
+			}
+			b.kills[kill.Key] = kill
+			results = append(results, map[string]any{"key": kill.Key, "status": status, "kill_url": b.URL + "/kills/1", "message": nil})
+		}
+		reply(w, 200, map[string]any{"results": results})
+	}))
+	b.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		b.requests = append(b.requests, r.Method+" "+r.URL.Path)
+		routes.ServeHTTP(w, r)
+	}))
+	t.Cleanup(b.Close)
+
+	return b
+}
+
+func (b *board) private(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if b.token == "" || r.Header.Get("Authorization") != "Bearer "+b.token {
+			reply(w, 401, map[string]any{"message": "Unauthenticated."})
+			return
+		}
+		next(w, r)
+	}
+}
+
+func reply(w http.ResponseWriter, status int, body any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(body)
+}
+
+func (b *board) set(change func()) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	change()
+}
+
+func (b *board) recorded() []api.Kill {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	var kills []api.Kill
+	for _, kill := range b.kills {
+		kills = append(kills, kill)
+	}
+	slices.SortFunc(kills, func(a, b api.Kill) int { return strings.Compare(a.DestroyedAt, b.DestroyedAt) })
+
+	return kills
+}
+
+// pc is a PC with the app and, in root, the game.
+type pc struct {
+	*Engine
+	root, data string
+	mu         sync.Mutex
+	news       []Kill
+}
+
+func startPC(t *testing.T, b *board, change func(*Options)) *pc {
+	t.Helper()
+	p := &pc{root: filepath.Join(t.TempDir(), "StarCitizen"), data: t.TempDir()}
+	p.start(t, b, change)
+
+	return p
+}
+
+func (p *pc) start(t *testing.T, b *board, change func(*Options)) {
+	t.Helper()
+	options := Options{
+		Version: "1.9.0", Folder: p.data, BaseURL: b.URL, TelemetryAddress: "127.0.0.1:1",
+		GameRunning: func() bool { return false },
+		GameRoots:   func() []string { return []string{p.root} },
+		OnKill: func(kill Kill) {
+			p.mu.Lock()
+			defer p.mu.Unlock()
+			p.news = append(p.news, kill)
+		},
+	}
+	if change != nil {
+		change(&options)
+	}
+	e, err := New(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Engine = e
+	e.Start()
+	t.Cleanup(e.Stop)
+}
+
+// connect links the PC to the account on the board.
+func (p *pc) connect(t *testing.T, b *board) {
+	t.Helper()
+	b.set(func() { b.approved = true })
+	if _, err := p.StartLink(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	p.until(t, "connected", func(s Status) bool { return s.Account.State == Connected && s.Account.KillsURL != "" })
+}
+
+func (p *pc) until(t *testing.T, what string, reached func(Status) bool) Status {
+	t.Helper()
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+		if status := p.Status(); reached(status) {
+			return status
+		}
+	}
+	state, _ := json.MarshalIndent(p.Status(), "", "  ")
+	t.Fatalf("never reached: %s\n%s", what, state)
+
+	return Status{}
+}
+
+func (p *pc) untilProblem(t *testing.T, code string) Status {
+	t.Helper()
+
+	return p.until(t, "problem "+code, func(s Status) bool {
+		return s.Problem == nil && code == "" || s.Problem != nil && s.Problem.Code == code
+	})
+}
+
+func install(t *testing.T, p *pc, channel string) string {
+	t.Helper()
+	path, err := fakegame.Install(p.root, channel)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return path
+}
+
+func write(t *testing.T, path, text string) {
+	t.Helper()
+	if err := fakegame.Append(path, text); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// evening is a log up to the moment where kills can happen.
+func evening(version, branch string) string {
+	now := time.Now()
+
+	return fakegame.Header(now, "LIVE", version, branch) + fakegame.Line(now, fakegame.Login(fakegame.Vex)) + fakegame.Line(now, fakegame.Mode("SC_Default")) + fakegame.Line(now, fakegame.Grid("nyx1"))
+}
+
+func victim(n string) fakegame.Ship { return fakegame.Ship{Class: "RSI_Mantis", ID: "9000000009" + n} }
+
+func TestTheWholeEvening(t *testing.T) {
+	for _, version := range []string{fakegame.Version4, fakegame.Version5} {
+		t.Run(version, func(t *testing.T) {
+			b := newBoard(t)
+			server := &fakegame.Telemetry{}
+			if version == fakegame.Version5 {
+				server.Passphrase = "made up"
+			}
+			address, err := server.Start("127.0.0.1:0", true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer server.Stop()
+
+			var running atomic.Bool
+			p := startPC(t, b, func(o *Options) {
+				o.TelemetryAddress = address
+				o.GameRunning = running.Load
+			})
+			p.untilProblem(t, ProblemNotConnected)
+			p.connect(t, b)
+			p.untilProblem(t, ProblemGameNotFound)
+
+			log := install(t, p, "LIVE")
+			profile := filepath.Join(filepath.Dir(log), "USER", "Client", "0", "Profiles", "default")
+			if err := errors.Join(os.MkdirAll(profile, 0o755), os.WriteFile(filepath.Join(profile, "attributes.xml"), []byte(`<Attributes><Attr name="GameTelemetryPassphrase" value="made up"/></Attributes>`), 0o644)); err != nil {
+				t.Fatal(err)
+			}
+			signal(p.look)
+			p.until(t, "waiting for the log", func(s Status) bool { return s.GameLog.State == LogWaiting })
+			running.Store(true)
+			p.until(t, "connected to the game", func(s Status) bool { return s.GameRunning && s.Telemetry.State == telemetry.Waiting })
+
+			if err := fakegame.Play(log, version, server, 60*time.Millisecond, nil); err != nil {
+				t.Fatal(err)
+			}
+			if problem := p.Status().Problem; problem != nil {
+				t.Errorf("telemetry answers, but the problem is %+v", problem)
+			}
+			status := p.until(t, "all kills sent", func(s Status) bool { return len(s.Kills) == fakegame.StoryReports && s.Waiting == 0 })
+
+			if status.Pilot == nil || *status.Pilot != (Pilot{"Sample_Vex", true}) || status.GameLog.Channel != "LIVE" || status.GameLog.Version != version || !status.GameLog.Automatic {
+				t.Errorf("got %+v and %+v", status.Pilot, status.GameLog)
+			}
+			if status.NewVersion == nil || status.NewVersion.Version != "1.10.0" {
+				t.Errorf("new version is %+v", status.NewVersion)
+			}
+			for i, want := range []api.Role{api.RoleVictim, api.RoleKiller, api.RoleWitness, api.RoleKiller} {
+				if got := status.Kills[i]; got.Role != want || got.Status != api.StatusRecorded || got.URL != b.URL+"/kills/1" {
+					t.Errorf("kill %d is %+v, want %s", i, got, want)
+				}
+			}
+
+			p.mu.Lock()
+			if len(p.news) != 3 {
+				t.Errorf("%d notifications, want 3: the two kills and the loss", len(p.news))
+			}
+			p.mu.Unlock()
+
+			first := b.recorded()[0]
+			wantSource := "log"
+			if version == fakegame.Version5 {
+				wantSource = "telemetry"
+			}
+			if first.VehicleClass != "RSI_Mantis" || first.Reason != "SelfDestruct" || first.PilotShipClass != "AEGS_Gladius" ||
+				first.Place == nil || first.Place.Source != wantSource || first.Place.Body != "OOC_Stanton_3a_Lyria" || first.Place.Station != "Stanton3_Area18" {
+				t.Errorf("got %+v %+v", first, first.Place)
+			}
+			if version == fakegame.Version5 && (len(first.Place.Hierarchy) != 2 || first.Place.Hierarchy[1].Name != "Lyria") {
+				t.Errorf("hierarchy is %+v", first.Place.Hierarchy)
+			}
+		})
+	}
+}
+
+func TestKillsWaitForTheConnectionAndSurviveARestart(t *testing.T) {
+	b := newBoard(t)
+	p := startPC(t, b, nil)
+	log := install(t, p, "LIVE")
+	write(t, log, evening(fakegame.Version4, "sc-alpha-4.10.0")+fakegame.Line(time.Now(), fakegame.Destroyed(victim("01"), fakegame.Maru.ID, "Combat", fakegame.Vex)))
+	signal(p.look)
+	p.until(t, "one waiting kill", func(s Status) bool { return s.Waiting == 1 && s.Problem.Code == ProblemNotConnected })
+	p.Stop()
+
+	// The game starts a new log before the app runs again.
+	if err := os.WriteFile(log, []byte(evening(fakegame.Version4, "sc-alpha-4.10.0")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	p.start(t, b, nil)
+	if status := p.Status(); status.Waiting != 1 || len(status.Kills) != 1 || status.Kills[0].Status != KillWaiting {
+		t.Fatalf("after the restart: %+v", status)
+	}
+	p.connect(t, b)
+	p.until(t, "sent", func(s Status) bool { return s.Waiting == 0 && s.Kills[0].Status == api.StatusRecorded })
+	p.Stop()
+
+	// The connection is remembered, and nothing is sent twice.
+	p.start(t, b, nil)
+	p.until(t, "connected again", func(s Status) bool { return s.Account.State == Connected && s.Account.Name == "Sample" })
+	if got := len(b.recorded()); got != 1 {
+		t.Fatalf("%d kills on the board", got)
+	}
+}
+
+func TestLinkingCanFailAndBeCancelled(t *testing.T) {
+	b := newBoard(t)
+	p := startPC(t, b, nil)
+
+	link, err := p.StartLink(context.Background())
+	if err != nil || link.Code != "KRT-4921" || link.ConnectURL != b.URL+"/connect?code=KRT-4921" {
+		t.Fatalf("got %+v, %v", link, err)
+	}
+	status := p.Status()
+	if status.Account.State != Linking || *status.Account.Link != link || status.Problem != nil {
+		t.Fatalf("got %+v", status.Account)
+	}
+	if again, err := p.StartLink(context.Background()); err != nil || again != link {
+		t.Fatalf("a second click gave %+v, %v", again, err)
+	}
+
+	p.CancelLink()
+	p.untilProblem(t, ProblemNotConnected)
+
+	b.set(func() { b.expired = true })
+	if _, err := p.StartLink(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	p.untilProblem(t, ProblemLinkExpired)
+
+	b.set(func() { b.expired = false })
+	p.connect(t, b)
+
+	b.Close()
+	if err := p.Disconnect(context.Background()); err != nil {
+		t.Fatalf("disconnecting works without the site: %v", err)
+	}
+	p.untilProblem(t, ProblemNotConnected)
+	if _, err := p.StartLink(context.Background()); err == nil {
+		t.Fatal("expected an error: the site is gone")
+	}
+}
+
+func TestProblemsWithTheSite(t *testing.T) {
+	b := newBoard(t)
+	p := startPC(t, b, nil)
+	log := install(t, p, "LIVE")
+	write(t, log, evening(fakegame.Version5, "sc-alpha-5.0.0"))
+	if err := p.SetGameLogPath(p.root); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(filepath.Dir(log), "user.cfg"), []byte("server.game.telemetry.enabled = 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	p.connect(t, b)
+	signal(p.look)
+	p.untilProblem(t, "")
+
+	refuse := func(status int, body map[string]any) {
+		b.set(func() { b.refuse = func(w http.ResponseWriter) bool { reply(w, status, body); return true } })
+	}
+	accept := func() {
+		b.set(func() { b.refuse = nil })
+		p.Retry()
+		p.until(t, "sent", func(s Status) bool { return s.Waiting == 0 && s.Problem == nil })
+	}
+	kill := func(n string) {
+		write(t, log, fakegame.Line(time.Now(), fakegame.Destroyed(victim(n), fakegame.Maru.ID, "Combat", fakegame.Vex)))
+	}
+
+	refuse(409, map[string]any{"error": "name_taken", "message": "Somebody else uses Sample_Vex.", "verify_url": b.URL + "/verify"})
+	kill("01")
+	if got := p.untilProblem(t, ProblemNameTaken); got.Problem.URL != b.URL+"/verify" || got.Problem.Message == "" || got.Waiting != 1 {
+		t.Fatalf("got %+v, %d waiting", got.Problem, got.Waiting)
+	}
+	accept()
+
+	refuse(500, nil)
+	kill("02")
+	if got := p.untilProblem(t, ProblemOffline); !got.Problem.Optional {
+		t.Fatalf("got %+v", got.Problem)
+	}
+	accept()
+
+	refuse(426, map[string]any{"error": "update_required", "message": "Please update.", "latest": map[string]any{"version": "2.0.0", "url": b.URL + "/app"}})
+	kill("03")
+	if got := p.untilProblem(t, ProblemUpdateRequired); got.Problem.URL != b.URL+"/app" {
+		t.Fatalf("got %+v", got.Problem)
+	}
+	accept()
+
+	b.set(func() { b.token = "2|another-token" })
+	kill("04")
+	if got := p.untilProblem(t, ProblemReconnect); got.Waiting != 1 || got.Account.State != Disconnected {
+		t.Fatalf("got %+v", got)
+	}
+	p.connect(t, b)
+	p.until(t, "sent after connecting again", func(s Status) bool { return s.Waiting == 0 })
+	if got := len(b.recorded()); got != 4 {
+		t.Fatalf("%d kills on the board, want 4", got)
+	}
+}
+
+func TestChoosingTheGameByHand(t *testing.T) {
+	b := newBoard(t)
+	p := startPC(t, b, nil)
+	live := install(t, p, "LIVE")
+	ptu := install(t, p, "PTU")
+	write(t, live, evening(fakegame.Version4, "sc-alpha-4.10.0"))
+	old := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(live, old, old); err != nil {
+		t.Fatal(err)
+	}
+	write(t, ptu, strings.ReplaceAll(evening(fakegame.Version5, "sc-alpha-5.0.0"), "LIVE", "PTU"))
+	p.connect(t, b)
+	signal(p.look)
+	p.until(t, "the newest log", func(s Status) bool { return s.GameLog.Path == ptu && s.GameLog.Channel == "PTU" })
+
+	if err := p.SetGameLogPath(p.data); !errors.Is(err, game.ErrNotTheGame) {
+		t.Fatalf("got %v", err)
+	}
+	if err := p.SetGameLogPath(filepath.Dir(live)); err != nil {
+		t.Fatal(err)
+	}
+	p.until(t, "the picked log", func(s Status) bool {
+		return s.GameLog.Path == live && s.GameLog.Channel == "LIVE" && !s.GameLog.Automatic
+	})
+
+	// The file window offers only Game.log itself. It stands for every channel, or the next one would be missed.
+	if err := p.SetGameLogPath(live); err != nil {
+		t.Fatal(err)
+	}
+	p.until(t, "the newest log beside the picked one", func(s Status) bool { return s.GameLog.Path == ptu && !s.GameLog.Automatic })
+	now := time.Now().Add(time.Minute)
+	if err := os.Chtimes(live, now, now); err != nil {
+		t.Fatal(err)
+	}
+	p.until(t, "the other channel, once it is played", func(s Status) bool { return s.GameLog.Path == live })
+	if err := os.Chtimes(live, old, old); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.Rename(p.root, p.root+"-moved"); err != nil {
+		t.Fatal(err)
+	}
+	p.untilProblem(t, ProblemGameNotFound)
+	if err := os.Rename(p.root+"-moved", p.root); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.UseAutomaticPath(); err != nil {
+		t.Fatal(err)
+	}
+	p.until(t, "the newest log again", func(s Status) bool { return s.GameLog.Path == ptu && s.GameLog.Automatic })
+
+	if err := errors.Join(p.SetNotifications(false), p.SetStartWithWindows(false)); err != nil {
+		t.Fatal(err)
+	}
+	p.Stop()
+	p.start(t, b, nil)
+	if status := p.Status(); status.Notifications || status.StartWithWindows {
+		t.Fatal("the choices are not remembered")
+	}
+}
+
+func TestWhatIsToldOnceStaysTold(t *testing.T) {
+	b := newBoard(t)
+	p := startPC(t, b, nil)
+	if p.Status().SetupDone {
+		t.Error("a new installation starts with the setup")
+	}
+	if err := p.FinishSetup(); err != nil {
+		t.Fatal(err)
+	}
+	if !p.TellAboutTray() || p.TellAboutTray() {
+		t.Error("the tray has to be explained exactly once")
+	}
+
+	p.Stop()
+	p.start(t, b, nil)
+	if !p.Status().SetupDone || p.TellAboutTray() {
+		t.Error("forgotten after a restart")
+	}
+}
+
+func TestSwitchingTelemetryOn(t *testing.T) {
+	b := newBoard(t)
+	p := startPC(t, b, func(o *Options) { o.GameRunning = func() bool { return true } })
+	if err := p.EnableTelemetry(); !errors.Is(err, ErrNoGameFolder) {
+		t.Fatalf("got %v", err)
+	}
+	log := install(t, p, "LIVE")
+	write(t, log, evening(fakegame.Version4, "sc-alpha-4.10.0"))
+	p.connect(t, b)
+	signal(p.look)
+	if status := p.untilProblem(t, ProblemTelemetryOff); !status.Telemetry.CanSwitchOn || !status.Problem.Optional {
+		t.Fatalf("got %+v", status.Telemetry)
+	}
+
+	config := filepath.Join(filepath.Dir(log), "user.cfg")
+	if _, err := os.Stat(config); !os.IsNotExist(err) {
+		t.Fatal("user.cfg was touched before anybody asked")
+	}
+	if err := p.EnableTelemetry(); err != nil {
+		t.Fatal(err)
+	}
+	if content, _ := os.ReadFile(config); string(content) != "grpc.client.server.enabled = 1\r\n" {
+		t.Fatalf("got %q", content)
+	}
+	p.untilProblem(t, ProblemRestartGame)
+
+	// After the restart nothing answers for minutes: this build of the game has no telemetry.
+	started := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(config, started.Add(-time.Hour), started.Add(-time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(log, []byte(fakegame.Header(started, "LIVE", fakegame.Version4, "sc-alpha-4.10.0")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	signal(p.look)
+	p.until(t, "not offered", func(s Status) bool { return s.Telemetry.State == telemetry.NotOffered && s.Problem == nil })
+}
+
+func TestGameLogOnly(t *testing.T) {
+	tests := map[string]func(t *testing.T, b *board, p *pc, on bool){
+		"chosen by the person": func(t *testing.T, _ *board, p *pc, on bool) {
+			if err := p.SetLogOnly(on); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"decided by the site": func(_ *testing.T, b *board, p *pc, on bool) {
+			b.set(func() { b.logOnly = on })
+			signal(p.refreshSession)
+		},
+	}
+	for name, choose := range tests {
+		t.Run(name, func(t *testing.T) {
+			server := &fakegame.Telemetry{}
+			server.Show(fakegame.Frame50(fakegame.Vex, fakegame.Ship{Class: "AEGS_Gladius", ID: "900000000001"}, "SC_Default", "UEE", "Stanton", "Lyria"))
+			address, err := server.Start("127.0.0.1:0", true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer server.Stop()
+			b := newBoard(t)
+			p := startPC(t, b, func(o *Options) {
+				o.TelemetryAddress, o.GameRunning = address, func() bool { return true }
+			})
+			log := install(t, p, "LIVE")
+			write(t, log, evening(fakegame.Version5, "sc-alpha-5.0.0"))
+			p.connect(t, b)
+			signal(p.look)
+			p.until(t, "telemetry", func(s Status) bool { return s.Telemetry.State == telemetry.Live && s.GameLog.Channel == "LIVE" })
+
+			choose(t, b, p, true)
+			status := p.until(t, "log only", func(s Status) bool { return s.Telemetry.LogOnly && s.Telemetry.State == telemetry.Off })
+			if status.Problem != nil || status.Telemetry.CanSwitchOn {
+				t.Fatalf("asks for telemetry: %+v %+v", status.Problem, status.Telemetry)
+			}
+			explode := func(n string) string {
+				return fakegame.Line(time.Now(), fakegame.Destroyed(victim(n), fakegame.Maru.ID, "Combat", fakegame.Vex))
+			}
+			mode := func(rules string) string { return fakegame.Line(time.Now(), fakegame.Mode(rules)) }
+			write(t, log, explode("1")+mode("EA_SquadronBattle")+explode("2")+mode("SC_Frontend")+mode("SC_Default")+explode("3"))
+			p.until(t, "the kills", func(Status) bool { return len(b.recorded()) == 2 })
+			for _, kill := range b.recorded() {
+				if kill.VehicleID == victim("2").ID {
+					t.Error("a kill in Arena Commander was sent")
+				}
+				if place := kill.Place; kill.VehicleID == victim("1").ID && place == nil || place != nil && (place.Source != "log" || len(place.Hierarchy) > 0) {
+					t.Errorf("the place is not from the log: %+v", place)
+				}
+			}
+
+			choose(t, b, p, false)
+			p.until(t, "telemetry again", func(s Status) bool { return !s.Telemetry.LogOnly && s.Telemetry.State == telemetry.Live })
+		})
+	}
+}
+
+func TestTheSitesChoiceAboutTelemetryOutlivesARestart(t *testing.T) {
+	server := &fakegame.Telemetry{}
+	address, err := server.Start("127.0.0.1:0", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer server.Stop()
+	b := newBoard(t)
+	b.set(func() { b.logOnly = true })
+	withGame := func(o *Options) { o.TelemetryAddress, o.GameRunning = address, func() bool { return true } }
+	p := startPC(t, b, withGame)
+	p.connect(t, b)
+	p.until(t, "log only", func(s Status) bool { return s.Telemetry.LogOnlyForAll })
+	if err := p.Disconnect(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	p.Stop()
+
+	b.Close()
+	p.start(t, b, withGame)
+	time.Sleep(5 * lookEvery)
+	if status := p.Status(); !status.Telemetry.LogOnly || status.Telemetry.State != telemetry.Off {
+		t.Fatalf("telemetry is read again: %+v", status.Telemetry)
+	}
+}
+
+func TestKillsTooOldForTheSiteDoNotWait(t *testing.T) {
+	b := newBoard(t)
+	p := startPC(t, b, nil)
+	long := time.Now().Add(-20 * 24 * time.Hour)
+	write(t, install(t, p, "LIVE"), fakegame.Header(long, "LIVE", fakegame.Version4, "sc-alpha-4.10.0")+
+		fakegame.Line(long, fakegame.Login(fakegame.Vex))+fakegame.Line(long, fakegame.Mode("SC_Default"))+
+		fakegame.Line(long, fakegame.Destroyed(victim("1"), fakegame.Maru.ID, "Combat", fakegame.Vex)))
+	signal(p.look)
+
+	status := p.until(t, "the old kill", func(s Status) bool { return len(s.Kills) == 1 && s.Kills[0].Status != KillWaiting })
+	if status.Kills[0].Status != api.StatusIgnored || status.Kills[0].Message == "" || status.Waiting != 0 {
+		t.Fatalf("got %+v, %d waiting", status.Kills[0], status.Waiting)
+	}
+}
+
+func TestALogNobodyUnderstands(t *testing.T) {
+	b := newBoard(t)
+	p := startPC(t, b, nil)
+	write(t, install(t, p, "LIVE"), fakegame.Header(time.Now(), "LIVE", fakegame.Version4, "sc-alpha-4.10.0")+fakegame.Line(time.Now(), fakegame.Mode("SC_Default"))+fakegame.Line(time.Now(), fakegame.Destroyed(victim("01"), fakegame.Maru.ID, "Combat", fakegame.Vex)))
+	p.connect(t, b)
+	signal(p.look)
+	p.untilProblem(t, ProblemLogNotUnderstood)
+	if got := len(b.recorded()); got != 0 {
+		t.Fatalf("%d kills on the board", got)
+	}
+}
+
+func TestOldKillsDoNotPopUp(t *testing.T) {
+	b := newBoard(t)
+	p := startPC(t, b, nil)
+	p.connect(t, b)
+	log := install(t, p, "LIVE")
+	long := time.Now().Add(-time.Hour)
+	write(t, log, evening(fakegame.Version4, "sc-alpha-4.10.0")+fakegame.Line(long, fakegame.Destroyed(victim("01"), fakegame.Maru.ID, "Combat", fakegame.Vex)))
+	signal(p.look)
+	p.until(t, "sent", func(s Status) bool { return len(s.Kills) == 1 && s.Waiting == 0 })
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if len(p.news) != 0 {
+		t.Fatalf("got %+v", p.news)
+	}
+}
+
+func TestTheStatusIsPublishedOncePerChange(t *testing.T) {
+	b := newBoard(t)
+	var mu sync.Mutex
+	var seen []Status
+	p := startPC(t, b, func(o *Options) {
+		o.OnStatus = func(s Status) { mu.Lock(); defer mu.Unlock(); seen = append(seen, s) }
+	})
+	p.connect(t, b)
+	for range 20 {
+		p.change()
+		time.Sleep(time.Millisecond)
+	}
+	time.Sleep(100 * time.Millisecond)
+
+	mu.Lock()
+	defer mu.Unlock()
+	if len(seen) < 2 || seen[0].Account.State != Disconnected || seen[len(seen)-1].Account.State != Connected {
+		t.Fatalf("got %d statuses", len(seen))
+	}
+	for i := 1; i < len(seen); i++ {
+		a, _ := json.Marshal(seen[i-1])
+		b, _ := json.Marshal(seen[i])
+		if string(a) == string(b) {
+			t.Fatalf("published twice: %s", a)
+		}
+	}
+	if content, _ := json.Marshal(seen[0]); !strings.Contains(string(content), `"kills":[]`) {
+		t.Fatalf("the window wants an empty list, got %s", content)
+	}
+}
+
+func TestNewer(t *testing.T) {
+	for _, test := range []struct {
+		version, than string
+		want          bool
+	}{{"1.10.0", "1.9.2", true}, {"1.0.0", "1.0.0", false}, {"1.0.0", "1.0.1", false}, {"v2.0", "1.9.9", true}, {"", "1.0.0", false}, {"1.0.0", "dev", true}} {
+		if got := newer(test.version, test.than); got != test.want {
+			t.Errorf("%q newer than %q: %v", test.version, test.than, got)
+		}
+	}
+}

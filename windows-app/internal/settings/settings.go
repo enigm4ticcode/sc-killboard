@@ -1,0 +1,72 @@
+// Package settings keeps the person's choices in a small JSON file.
+package settings
+
+import (
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+
+	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/files"
+)
+
+// Settings are the choices a person can make in the app, and what the app has to remember.
+type Settings struct {
+	// GameLogPath is the Game.log picked by hand. Empty means that the app finds it.
+	GameLogPath string `json:"game_log_path"`
+	// LogOnly means that the game's telemetry is not used at all.
+	LogOnly bool `json:"log_only"`
+	// LogOnlyForAll is the same, decided by the site for everybody. It is kept for the next start, when the site may
+	// not answer at once.
+	LogOnlyForAll    bool `json:"log_only_for_all"`
+	StartWithWindows bool `json:"start_with_windows"`
+	Notifications    bool `json:"notifications"`
+	// SetupDone means that the person has been through the first start.
+	SetupDone bool `json:"setup_done"`
+	// ToldAboutTray means that the person knows that the app goes on without its window.
+	ToldAboutTray bool `json:"told_about_tray"`
+}
+
+func defaults() Settings {
+	return Settings{StartWithWindows: true, Notifications: true}
+}
+
+// Folder is where the app keeps its files: %APPDATA%\SC Killboard.
+func Folder() (string, error) {
+	base, err := os.UserConfigDir()
+	if err != nil {
+		return "", err
+	}
+
+	return filepath.Join(base, "SC Killboard"), nil
+}
+
+// Load reads the settings. A missing or broken file means the defaults: a person must never be locked out of
+// the app by it. Only a file that exists and cannot be opened is an error.
+func Load(path string) (Settings, error) {
+	content, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return defaults(), nil
+	}
+	if err != nil {
+		return defaults(), err
+	}
+
+	loaded := defaults()
+	if err := json.Unmarshal(content, &loaded); err != nil {
+		return defaults(), nil
+	}
+
+	return loaded, nil
+}
+
+// Save writes the settings.
+func Save(path string, settings Settings) error {
+	content, err := json.MarshalIndent(settings, "", "  ")
+	if err != nil {
+		return err
+	}
+
+	return files.WriteAtomic(path, content)
+}

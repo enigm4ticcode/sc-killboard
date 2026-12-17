@@ -1,0 +1,54 @@
+<script setup lang="ts">
+import { Link } from '@inertiajs/vue3';
+import { computed } from 'vue';
+import EntityPage from '@/components/EntityPage.vue';
+import PageHead from '@/components/PageHead.vue';
+import RankList from '@/components/RankList.vue';
+import RichText from '@/components/RichText.vue';
+import { pilotRanks, placeRanks, shipRanks } from '@/composables/useRanks';
+import { useText } from '@/composables/useText';
+import type { KillPage, PlaceTally, RankedPilot, RankedPlace, ShipCount } from '@/types/models';
+
+/** One place, or a whole star system when `place` is null. Both come from the kills, so new ones need nothing here. */
+const props = defineProps<{
+    system: { name: string; url: string };
+    place: { name: string; url: string } | null;
+    tally: PlaceTally;
+    pilots: RankedPilot[];
+    ships: ShipCount[];
+    places: RankedPlace[];
+    feed: KillPage;
+}>();
+const { t, n } = useText();
+const here = computed(() => props.place ?? props.system);
+const PERIODS: (keyof PlaceTally)[] = ['day', 'week', 'all'];
+</script>
+
+<template>
+    <PageHead :title="place ? `${place.name}, ${system.name}` : system.name" :description="`${n('kills', tally.all)}`" />
+    <EntityPage :name="here.name" :url="here.url" :feed="feed" :label="t('home.feed')">
+        <template #facts>
+            <span v-if="place"
+                ><RichText text="place.in_system"
+                    ><template #system
+                        ><Link :href="system.url" class="link">{{ system.name }}</Link></template
+                    ></RichText
+                ></span
+            >
+            <span v-else>{{ t('place.system') }}</span>
+        </template>
+        <template #numbers>
+            <dl class="flex flex-wrap gap-x-9 gap-y-3">
+                <div v-for="period in PERIODS" :key="period" class="flex flex-col-reverse">
+                    <dt>{{ t(`place.${period}`) }}</dt>
+                    <dd class="display text-[clamp(1.625rem,3vw,2.25rem)] leading-tight text-kill">{{ n('kills', tally[period]) }}</dd>
+                </div>
+            </dl>
+        </template>
+        <template #side>
+            <RankList :title="t('place.places')" :rows="placeRanks(places, false)" />
+            <RankList :title="t('place.pilots')" :rows="pilotRanks(pilots)" />
+            <RankList :title="t('place.ships')" :rows="shipRanks(ships)" losses />
+        </template>
+    </EntityPage>
+</template>

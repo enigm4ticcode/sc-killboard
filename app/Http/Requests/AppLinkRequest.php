@@ -1,0 +1,44 @@
+<?php
+
+namespace App\Http\Requests;
+
+use App\Services\Kills\AppVersion;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Str;
+
+class AppLinkRequest extends FormRequest
+{
+    /**
+     * A PC can have any name. Characters nobody can see are left out, so that the name on the page is the whole name.
+     */
+    protected function prepareForValidation(): void
+    {
+        $name = $this->input('device_name');
+
+        if (is_string($name)) {
+            $this->merge(['device_name' => Str::limit(trim((string) preg_replace('/[\p{Cc}\p{Cf}]+/u', '', $name)), 64, '')]);
+        }
+    }
+
+    /**
+     * @return array<string, array<int, string>>
+     */
+    public function rules(): array
+    {
+        return [
+            'device_name' => ['required', 'string', 'max:64'],
+            'app_version' => ['required', 'string', 'max:32', 'regex:'.AppVersion::PATTERN],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'device_name.*' => 'The name of this PC is missing or unreadable.',
+            'app_version.*' => 'The version of the app is missing or unreadable.',
+        ];
+    }
+}
