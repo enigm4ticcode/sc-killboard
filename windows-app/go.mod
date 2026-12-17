@@ -1,6 +1,6 @@
 module github.com/enigm4ticcode/sc-killboard/windows-app
 
-go 1.27.0
+go 1.27.5
 
 require (
 	github.com/danieljoos/wincred v1.2.3
