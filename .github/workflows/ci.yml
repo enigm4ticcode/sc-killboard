@@ -16,8 +16,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  php:
-    name: PHP (style, tests on SQLite, known vulnerabilities)
+  # Style, tests on SQLite and known vulnerabilities. The branch rules of the repository require a check with exactly
+  # this name before anything is merged into dev or main, so it keeps the name it had.
+  laravel-tests:
+    name: laravel-tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
