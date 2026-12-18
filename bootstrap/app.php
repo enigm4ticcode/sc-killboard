@@ -4,12 +4,14 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RedirectToOwnAddress;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
+use App\Http\Middleware\StartSessionWhenNeeded;
 use App\Http\Middleware\UseVerifiedClientAddress;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -36,6 +38,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // For every request, so error pages of unknown addresses and during a database outage have a language too.
         $middleware->append(SetLocale::class);
         $middleware->web(append: [HandleInertiaRequests::class], prepend: [RedirectToOwnAddress::class]);
+
+        // A visitor with nothing to remember gets no session: no statement in the sessions table and no cookie.
+        $middleware->web(replace: [StartSession::class => StartSessionWhenNeeded::class]);
 
         $middleware->encryptCookies(except: [SetLocale::COOKIE]);
 

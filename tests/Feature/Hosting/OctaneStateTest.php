@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\StartSessionWhenNeeded;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 
@@ -31,4 +32,17 @@ it('keeps no state in static properties or static variables between requests', f
     }
 
     expect(array_values(array_diff(array_unique($found), STATE_THAT_MAY_STAY)))->toBe([]);
+});
+
+/*
+| The middleware that starts sessions is one object for many requests too. A property of its own would be shared by
+| every visitor, so what it has to know about a request is passed from method to method.
+*/
+it('keeps nothing about a request on the middleware that starts sessions', function () {
+    $own = array_filter(
+        (new ReflectionClass(StartSessionWhenNeeded::class))->getProperties(),
+        fn (ReflectionProperty $property): bool => $property->class === StartSessionWhenNeeded::class,
+    );
+
+    expect($own)->toBe([]);
 });
