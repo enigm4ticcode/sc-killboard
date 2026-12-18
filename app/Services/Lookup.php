@@ -48,7 +48,7 @@ class Lookup
                 ->map(Present::pilot(...))->all(),
             'organizations' => $this->found(Organization::query(), ['lower(name)', 'lower(spectrum_id)'], ['name', 'spectrum_id'], $text, $limit)
                 ->map(Present::organization(...))->all(),
-            'ships' => $this->found(Ship::query()->with('baseShip'), ['lower(name)'], ['name'], $text, $limit)
+            'ships' => $this->found(Ship::query()->with('baseShip', 'listedAs')->whereNull('listed_as_id'), ['lower(name)'], ['name'], $text, $limit)
                 ->map(Present::ship(...))->all(),
             'places' => $this->board->placesNamed($text, $limit),
         ];

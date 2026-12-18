@@ -12,11 +12,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * A ship or vehicle, keyed on the class name the game writes to its log (e.g. "AEGS_Gladius_Dunlevy").
- * A variant without a picture of its own borrows the one of its base ship.
+ * A variant without a picture of its own borrows the one of its base ship. Class names that go by one name
+ * (a paint, a display model) are listed as one ship: all but one point at the one whose page they share.
  */
 #[Fillable([
     'class_name', 'name', 'manufacturer_code', 'manufacturer_name', 'kind', 'length', 'beam', 'base_ship_id',
-    'image_source_url', 'image_hash', 'image_checked_at', 'details_synced_at',
+    'image_source_url', 'image_hash', 'image_checked_at', 'details_synced_at', 'listed_as_id',
 ])]
 class Ship extends Model
 {
@@ -42,6 +43,16 @@ class Ship extends Model
     public function baseShip(): BelongsTo
     {
         return $this->belongsTo(Ship::class, 'base_ship_id');
+    }
+
+    /**
+     * The ship whose page and place in the lists this one shares; none when it stands for itself.
+     *
+     * @return BelongsTo<Ship, $this>
+     */
+    public function listedAs(): BelongsTo
+    {
+        return $this->belongsTo(Ship::class, 'listed_as_id');
     }
 
     /**

@@ -78,6 +78,31 @@ class ShipCatalog
         }
     }
 
+    /**
+     * Lists the class names that go by one name as one ship: the game has several for some ships (a paint, a
+     * display model, an edition), and people know them by the name. The shortest class name stands for them
+     * all, since the others continue it. Ships of different makers are never put together.
+     */
+    public function linkSameNames(): void
+    {
+        $ships = Ship::query()->get(['id', 'class_name', 'name', 'manufacturer_code', 'listed_as_id']);
+        $sameName = $ships->groupBy(fn (Ship $ship): string => mb_strtolower($ship->name)."\n".strtolower((string) $ship->manufacturer_code));
+
+        foreach ($sameName as $group) {
+            $first = $group->sort(
+                fn (Ship $one, Ship $other): int => [strlen($one->class_name), $one->class_name] <=> [strlen($other->class_name), $other->class_name],
+            )->first();
+
+            foreach ($group as $ship) {
+                $listedAsId = $ship->is($first) ? null : $first->id;
+
+                if ($ship->listed_as_id !== $listedAsId) {
+                    $ship->update(['listed_as_id' => $listedAsId]);
+                }
+            }
+        }
+    }
+
     private function find(string $className): ?Ship
     {
         return Ship::query()->whereRaw('lower(class_name) = ?', [strtolower($className)])->first();

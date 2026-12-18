@@ -29,8 +29,11 @@ class Board
 {
     /** Relations Present::kill() reads; loading them up front keeps the number of queries the same for any page size. */
     private const array KILL_RELATIONS = [
-        'killer.organization', 'victim.organization', 'ship.baseShip', 'killerShip.baseShip',
+        'killer.organization', 'victim.organization', 'ship.baseShip', 'ship.listedAs', 'killerShip.baseShip', 'killerShip.listedAs',
     ];
+
+    /** The ship a kill counts for in a list: class names that go by one name are one ship. Goes with listed(). */
+    private const string LISTED_SHIP = 'coalesce(listed.listed_as_id, listed.id)';
 
     private const string FRONT_KEY = 'board.front';
 
@@ -121,7 +124,7 @@ class Board
             $day = now()->toDateString();
 
             return Ship::query()
-                ->whereNotNull('image_hash')->whereNull('base_ship_id')->where('kind', ShipKind::Ship)
+                ->with('listedAs')->whereNotNull('image_hash')->whereNull('base_ship_id')->whereNull('listed_as_id')->where('kind', ShipKind::Ship)
                 ->get()
                 ->unique('name')
                 ->sortBy(fn (Ship $ship): int => crc32("{$day}/{$ship->class_name}"))
@@ -205,7 +208,7 @@ class Board
                 'kills' => $kills()->count(),
                 'pilots' => DB::query()->fromSub($pilots, 'pilots')->count(),
                 'organizations' => Player::query()->whereIn('id', $pilots)->distinct()->count('organization_id'),
-                'ships' => $kills()->distinct()->count('ship_id'),
+                'ships' => $this->listed($kills())->count(DB::raw('distinct '.self::LISTED_SHIP)),
                 'places' => DB::query()->fromSub($kills()->whereNotNull('place')->select('system', 'place')->distinct()->toBase(), 'places')->count(),
             ];
         });
@@ -346,10 +349,11 @@ class Board
     public function shipFacts(Ship $ship): array
     {
         return $this->keepFresh("board.ship.{$ship->id}", function () use ($ship): array {
-            $lost = fn (): Builder => $this->countedKills('all')->where('ship_id', $ship->id);
+            $classIds = $this->classIds($ship);
+            $lost = fn (): Builder => $this->countedKills('all')->whereIn('ship_id', $classIds);
 
             return [
-                'tally' => ['kills' => $this->countedKills('all')->where('killer_ship_id', $ship->id)->count(), 'losses' => $lost()->count()],
+                'tally' => ['kills' => $this->countedKills('all')->whereIn('killer_ship_id', $classIds)->count(), 'losses' => $lost()->count()],
                 'pilots' => $this->rankedPilots($lost),
                 'places' => $this->rankedPlaces($lost, self::SIDE_LIST),
             ];
@@ -362,10 +366,11 @@ class Board
      */
     public function shipFeed(Ship $ship, string $show, string $url, ?string $cursor): array
     {
+        $classIds = $this->classIds($ship);
         $kills = Kill::query()->byPlayers()->where(fn (Builder $query) => match ($show) {
-            'kills' => $query->where('killer_ship_id', $ship->id),
-            'losses' => $query->where('ship_id', $ship->id),
-            'all' => $query->where('killer_ship_id', $ship->id)->orWhere('ship_id', $ship->id),
+            'kills' => $query->whereIn('killer_ship_id', $classIds),
+            'losses' => $query->whereIn('ship_id', $classIds),
+            'all' => $query->whereIn('killer_ship_id', $classIds)->orWhereIn('ship_id', $classIds),
         });
 
         return $this->linked($this->page($kills, $cursor), $url, self::shown($show));
@@ -625,17 +630,17 @@ class Board
      */
     private function marksOf(Closure $kills, array $playerIds): array
     {
-        $rows = $kills()->whereIn('killer_id', $playerIds)
-            ->groupBy('killer_id', 'ship_id')->selectRaw('killer_id, ship_id, count(*) as total')
-            ->orderByDesc('total')->orderBy('ship_id')
+        $rows = $this->listed($kills()->whereIn('killer_id', $playerIds))
+            ->groupByRaw('killer_id, '.self::LISTED_SHIP)->selectRaw('killer_id, '.self::LISTED_SHIP.' as ship, count(*) as total')
+            ->orderByDesc('total')->orderBy('ship')
             ->toBase()->get()
             ->groupBy('killer_id')
             ->map(fn ($ofPilot) => $ofPilot->take(self::RANKED_MARKS));
 
-        $ships = Ship::query()->with('baseShip')->findMany($rows->flatten(1)->pluck('ship_id')->unique())->keyBy('id');
+        $ships = Ship::query()->with('baseShip', 'listedAs')->findMany($rows->flatten(1)->pluck('ship')->unique())->keyBy('id');
 
         return $rows->map(fn ($ofPilot): array => $ofPilot
-            ->map(fn (object $row): array => Present::shipCount($ships[$row->ship_id], (int) $row->total))
+            ->map(fn (object $row): array => Present::shipCount($ships[$row->ship], (int) $row->total))
             ->values()->all())->all();
     }
 
@@ -686,7 +691,7 @@ class Board
     {
         return $this->present($kills()->join('ships', 'ships.id', '=', 'kills.ship_id')->select('kills.*')
             ->whereNotNull('ships.length')
-            ->whereIn('kills.id', $kills()->groupBy('ship_id')->selectRaw('max(id)'))
+            ->whereIn('kills.id', $this->listed($kills())->groupByRaw(self::LISTED_SHIP)->selectRaw('max(kills.id)'))
             ->orderByDesc('ships.length')->orderByDesc('kills.destroyed_at')->orderByDesc('kills.id')
             ->limit(self::BIGGEST_KILLS));
     }
@@ -700,13 +705,36 @@ class Board
      */
     private function shipCounts(Builder $kills, int $limit, string $column = 'ship_id'): array
     {
-        $counts = $kills->groupBy($column)->selectRaw("{$column}, count(*) as total")
-            ->orderByDesc('total')->orderBy($column)
-            ->limit($limit)->pluck('total', $column);
+        $counts = $this->listed($kills, $column)
+            ->groupByRaw(self::LISTED_SHIP)->selectRaw(self::LISTED_SHIP.' as ship, count(*) as total')
+            ->orderByDesc('total')->orderBy('ship')
+            ->limit($limit)->pluck('total', 'ship');
 
-        $ships = Ship::query()->with('baseShip')->findMany($counts->keys())->keyBy('id');
+        $ships = Ship::query()->with('baseShip', 'listedAs')->findMany($counts->keys())->keyBy('id');
 
         return $counts->map(fn (int $total, int $shipId): array => Present::shipCount($ships[$shipId], $total))->values()->all();
+    }
+
+    /**
+     * These kills together with the ship each one counts for, which LISTED_SHIP names.
+     *
+     * @param  Builder<Kill>  $kills
+     * @param  'ship_id'|'killer_ship_id'  $column
+     * @return Builder<Kill>
+     */
+    private function listed(Builder $kills, string $column = 'ship_id'): Builder
+    {
+        return $kills->join('ships as listed', 'listed.id', '=', "kills.{$column}");
+    }
+
+    /**
+     * This ship's own id and those of the class names that are listed as it.
+     *
+     * @return list<int>
+     */
+    private function classIds(Ship $ship): array
+    {
+        return Ship::query()->where('listed_as_id', $ship->id)->pluck('id')->push($ship->id)->all();
     }
 
     /**

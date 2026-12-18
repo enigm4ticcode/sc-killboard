@@ -412,6 +412,52 @@ it('shows a ship with what it destroyed and how often it was lost', function () 
         ->and($this->get('/ships/AEGS_Gladius?show=losses')->inertiaProps('feed.data'))->toHaveCount(3);
 });
 
+it('shows class names that go by one name on one page', function () {
+    $carrack = Ship::factory()->create(['class_name' => 'ANVL_Carrack', 'name' => 'Carrack']);
+    $paint = Ship::factory()->create(['class_name' => 'ANVL_Carrack_BIS2950', 'name' => 'Carrack', 'listed_as_id' => $carrack->id]);
+    $hunter = Player::factory()->create(['name' => 'Sample_Vex']);
+    Kill::factory()->create(['ship_id' => $carrack->id, 'killer_id' => $hunter->id, 'place' => 'Yela']);
+    $ofPaint = Kill::factory()->create(['ship_id' => $paint->id, 'killer_id' => $hunter->id, 'place' => 'Yela']);
+    Kill::factory()->create(['killer_ship_id' => $paint->id]);
+    Kill::factory()->create();
+
+    $this->get('/ships/ANVL_Carrack_BIS2950?show=losses')->assertRedirect('/ships/ANVL_Carrack?show=losses');
+    $this->get('/ships/anvl_carrack_bis2950')->assertRedirect('/ships/ANVL_Carrack');
+
+    $this->get('/ships/ANVL_Carrack')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('ship.url', '/ships/ANVL_Carrack')
+        ->where('tally', ['kills' => 1, 'losses' => 2])
+        ->where('pilots.0.kills', 2)
+        ->where('places.0.kills', 2)
+        ->has('feed.data', 3));
+
+    expect($this->get('/ships/ANVL_Carrack?show=kills')->inertiaProps('feed.data'))->toHaveCount(1)
+        ->and($this->get('/ships/ANVL_Carrack?show=losses')->inertiaProps('feed.data'))->toHaveCount(2)
+        ->and($this->get("/kills/{$ofPaint->id}")->inertiaProps('kill.ship.url'))->toBe('/ships/ANVL_Carrack');
+});
+
+it('counts class names that go by one name as one ship in every list', function () {
+    $carrack = Ship::factory()->create(['class_name' => 'ANVL_Carrack', 'name' => 'Carrack', 'length' => 126]);
+    $paint = Ship::factory()->create(['class_name' => 'ANVL_Carrack_BIS2950', 'name' => 'Carrack', 'length' => 126, 'listed_as_id' => $carrack->id]);
+    $gladius = Ship::factory()->create(['class_name' => 'AEGS_Gladius', 'name' => 'Gladius', 'length' => 20]);
+    $hunter = Player::factory()->create(['name' => 'Sample_Vex']);
+    Kill::factory()->create(['ship_id' => $paint->id, 'killer_id' => $hunter->id, 'killer_ship_id' => $gladius->id, 'destroyed_at' => now()->subHours(4)]);
+    Kill::factory()->create(['ship_id' => $carrack->id, 'killer_id' => $hunter->id, 'killer_ship_id' => $paint->id, 'destroyed_at' => now()->subHours(3)]);
+    $newest = Kill::factory()->create(['ship_id' => $paint->id, 'killer_id' => $hunter->id, 'killer_ship_id' => $carrack->id, 'destroyed_at' => now()->subHours(2)]);
+    Kill::factory()->count(2)->create(['ship_id' => $gladius->id, 'killer_id' => $hunter->id, 'killer_ship_id' => null, 'destroyed_at' => now()->subHours(5)]);
+
+    $carracks = ['/ships/ANVL_Carrack', 3];
+    $counts = fn (array $ships): array => array_map(fn (array $row): array => [$row['ship']['url'], $row['count']], $ships);
+
+    $this->get('/')->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('ships', fn (Collection $ships): bool => $counts($ships->all()) === [$carracks, ['/ships/AEGS_Gladius', 2]])
+        ->where('top.0.marks', fn (Collection $marks): bool => $counts($marks->all()) === [$carracks, ['/ships/AEGS_Gladius', 2]])
+        ->where('biggest', fn (Collection $kills): bool => $kills->pluck('id')->all() === [$newest->id, Kill::query()->where('ship_id', $gladius->id)->max('id')])
+        ->where('activity.ships', 2));
+
+    expect($counts($this->get('/players/Sample_Vex')->inertiaProps('flown')))->toBe([['/ships/ANVL_Carrack', 2], ['/ships/AEGS_Gladius', 1]]);
+});
+
 it('finds a ship in any spelling and no other', function () {
     Ship::factory()->create(['class_name' => 'AEGS_Gladius']);
 

@@ -42,6 +42,7 @@ class SyncShip implements ShouldBeUnique, ShouldQueue
         }
 
         $catalog->linkVariants();
+        $catalog->linkSameNames();
 
         FetchShipImage::dispatch($this->ship->refresh());
     }

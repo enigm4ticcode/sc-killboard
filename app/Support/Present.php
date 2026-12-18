@@ -22,7 +22,7 @@ final class Present
         return [
             'id' => $ship->id,
             'name' => $ship->name,
-            'url' => route('ships.show', $ship->class_name, absolute: false),
+            'url' => route('ships.show', ($ship->listedAs ?? $ship)->class_name, absolute: false),
             'manufacturer' => $ship->manufacturer_name,
             'kind' => $ship->kind->value,
             'length' => $ship->length,
