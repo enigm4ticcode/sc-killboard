@@ -29,6 +29,7 @@ class HomeController extends Controller
             'organizations' => fn (): array => array_slice($board->rankings('week')['organizations'], 0, self::TOP),
             'ships' => fn (): array => array_slice($board->rankings('week')['ships'], 0, self::TOP),
             'places' => fn (): array => $board->dangerousPlaces(),
+            'fleet' => fn (): array => $board->latest() === null ? $board->showcase() : [],
             'release' => fn (): array => Present::release(),
             'latestId' => fn (): int => $board->latestId(),
             'servers' => fn (): string => $servers->current(),

@@ -23,6 +23,9 @@ return [
     'search.organizations' => 'Organizations',
     'search.ships' => 'Ships',
     'search.places' => 'Places',
+    'search.suggestions' => 'Suggestions',
+    'search.all' => 'All results for “{query}”',
+    'search.nothing' => 'Nothing by that name is on the board yet.',
 
     'kills.one' => '{count} kill',
     'kills.other' => '{count} kills',
@@ -34,6 +37,8 @@ return [
     'home.empty_title' => 'Score the first kill',
     'home.pitch' => 'SC Killboard records Star Citizen ship kills while you play. Install the Windows app once and your kills show up here by themselves.',
     'home.get_app' => 'Get the Windows app',
+    'home.how' => 'How it works',
+    'home.first_ship' => 'Which ship goes down first?',
     'home.feed' => 'Latest kills',
     'home.all_kills' => 'Show all kills',
     'home.top' => 'Most kills this week',
@@ -181,6 +186,7 @@ return [
 
     'app.title' => 'Get the Windows app',
     'app.intro' => 'A small app that sits next to the clock, notices your ship kills while you play and puts them on the board. You set it up once.',
+    'app.window_alt' => 'The SC Killboard app with the kills of one evening',
     'app.not_yet' => 'The app isn’t ready to download yet. Please check back soon.',
     'app.step_install' => 'Download and install',
     'app.step_connect' => 'Connect it to your account',
@@ -287,6 +293,9 @@ return [
 
     'legal.title' => 'Legal and privacy',
     'legal.updated' => 'Last updated: December 17, 2026',
+    'legal.promise_1' => 'No ads, no tracking, no selling data',
+    'legal.promise_2' => 'Your log file never leaves your PC',
+    'legal.promise_3' => 'Delete your account yourself, at any time',
     'legal.fansite' => 'An unofficial fan site',
     'legal.fansite_1' => 'SC Killboard is made by players. It is not endorsed by or affiliated with the Cloud Imperium or Roberts Space Industries group of companies.',
     'legal.fansite_2' => 'Star Citizen®, Squadron 42®, Roberts Space Industries® and all game content, names and pictures belong to Cloud Imperium Rights LLC and Cloud Imperium Rights Ltd.',

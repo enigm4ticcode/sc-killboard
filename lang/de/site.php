@@ -23,6 +23,9 @@ return [
     'search.organizations' => 'Organisationen',
     'search.ships' => 'Schiffe',
     'search.places' => 'Orte',
+    'search.suggestions' => 'Vorschläge',
+    'search.all' => 'Alle Ergebnisse für „{query}“',
+    'search.nothing' => 'Unter diesem Namen gibt es auf dem Killboard noch nichts.',
 
     'kills.one' => '{count} Abschuss',
     'kills.other' => '{count} Abschüsse',
@@ -34,6 +37,8 @@ return [
     'home.empty_title' => 'Hol dir den ersten Abschuss',
     'home.pitch' => 'SC Killboard zeichnet Schiffsabschüsse in Star Citizen auf, während du spielst. Installiere die Windows-App einmal, und deine Abschüsse erscheinen hier von selbst.',
     'home.get_app' => 'Windows-App holen',
+    'home.how' => 'So funktioniert es',
+    'home.first_ship' => 'Welches Schiff erwischt es zuerst?',
     'home.feed' => 'Neueste Abschüsse',
     'home.all_kills' => 'Alle Abschüsse anzeigen',
     'home.top' => 'Meiste Abschüsse diese Woche',
@@ -181,6 +186,7 @@ return [
 
     'app.title' => 'Hol dir die Windows-App',
     'app.intro' => 'Eine kleine App, die neben der Uhr sitzt, deine Schiffsabschüsse beim Spielen bemerkt und aufs Killboard bringt. Du richtest sie nur einmal ein.',
+    'app.window_alt' => 'Die SC-Killboard-App mit den Abschüssen eines Abends',
     'app.not_yet' => 'Die App steht noch nicht zum Download bereit. Schau bald wieder vorbei.',
     'app.step_install' => 'Herunterladen und installieren',
     'app.step_connect' => 'Mit deinem Konto verbinden',
@@ -287,6 +293,9 @@ return [
 
     'legal.title' => 'Rechtliches und Datenschutz',
     'legal.updated' => 'Zuletzt aktualisiert: 17. Dezember 2026',
+    'legal.promise_1' => 'Keine Werbung, kein Tracking, kein Datenverkauf',
+    'legal.promise_2' => 'Deine Logdatei verlässt deinen PC nie',
+    'legal.promise_3' => 'Dein Konto löschst du jederzeit selbst',
     'legal.fansite' => 'Eine inoffizielle Fansite',
     'legal.fansite_1' => 'SC Killboard wird von Spielern gemacht. Die Website ist nicht mit der Unternehmensgruppe Cloud Imperium oder Roberts Space Industries verbunden und wird von ihr nicht unterstützt.',
     'legal.fansite_2' => 'Star Citizen®, Squadron 42®, Roberts Space Industries® und alle Inhalte, Namen und Bilder aus dem Spiel gehören Cloud Imperium Rights LLC und Cloud Imperium Rights Ltd.',

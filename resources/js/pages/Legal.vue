@@ -13,6 +13,8 @@ const sections: [string, number][] = [
     ['rights', 2],
     ['credits', 2],
 ];
+// The three things most people come to find out, each with the section that says it in full.
+const PROMISES = ['data', 'kills', 'rights'];
 </script>
 
 <template>
@@ -21,8 +23,14 @@ const sections: [string, number][] = [
         <h1>{{ t('legal.title') }}</h1>
         <p class="mt-3">{{ t('legal.updated') }}</p>
     </div>
-    <div class="panel grid max-w-[50rem] gap-9">
-        <section v-for="[section, paragraphs] in sections" :key="section">
+    <ul class="promises">
+        <li v-for="(section, index) in PROMISES" :key="section" class="promise">
+            <p class="display">{{ t(`legal.promise_${index + 1}`) }}</p>
+            <a :href="`#${section}`" class="link">{{ t(`legal.${section}`) }}</a>
+        </li>
+    </ul>
+    <div class="chapters">
+        <section v-for="[section, paragraphs] in sections" :id="section" :key="section" class="panel">
             <h2 class="mb-3">{{ t(`legal.${section}`) }}</h2>
             <div class="grid gap-3">
                 <p v-for="number in paragraphs" :key="number">{{ t(`legal.${section}_${number}`, { contact: page.props.links.contact }) }}</p>

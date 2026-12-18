@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\ReporterRole;
+use App\Enums\ShipKind;
 use App\Models\Kill;
 use App\Models\KillReport;
 use App\Models\Organization;
@@ -9,7 +10,9 @@ use App\Models\Ship;
 use App\Models\User;
 use App\Services\Board;
 use App\Support\ClientIp;
+use Illuminate\Database\Eloquent\Factories\Sequence;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Inertia\Testing\AssertableInertia;
@@ -40,8 +43,31 @@ it('shows the home page without any kills', function () {
         ->where('biggest', [])
         ->where('activity', ['kills' => 0, 'pilots' => 0, 'organizations' => 0, 'ships' => 0, 'places' => 0])
         ->where('latestId', 0)
+        ->where('fleet', [])
         ->where('servers', 'unknown')
         ->where('release', ['version' => null, 'url' => null]));
+});
+
+it('shows real ships with a picture of their own while the board is empty, the longest first', function () {
+    $pictured = Ship::factory()->count(9)->sequence(fn (Sequence $sequence): array => [
+        'length' => 20 + $sequence->index, 'image_hash' => str_repeat((string) $sequence->index, 64),
+    ])->create();
+    Ship::factory()->create(['name' => 'Unpictured']);
+    Ship::factory()->for($pictured->first(), 'baseShip')->create(['name' => 'Variant', 'image_hash' => str_repeat('e', 64)]);
+    Ship::factory()->create(['name' => 'Buggy', 'kind' => ShipKind::Ground, 'image_hash' => str_repeat('f', 64)]);
+
+    $this->get('/')->assertInertia(fn (AssertableInertia $page) => $page
+        ->has('fleet', 7)
+        ->where('fleet', fn (Collection $fleet): bool => $fleet->pluck('name')->diff($pictured->pluck('name'))->isEmpty()
+            && $fleet->pluck('length')->all() === $fleet->pluck('length')->sortDesc()->values()->all()
+            && $fleet->every(fn (array $ship): bool => $ship['image'] !== null)));
+});
+
+it('shows no ships to look at once the board has a kill', function () {
+    Ship::factory()->count(3)->create(['image_hash' => str_repeat('a', 64)]);
+    kills(1);
+
+    $this->get('/')->assertInertia(fn (AssertableInertia $page) => $page->where('fleet', []));
 });
 
 it('sends a kill in the agreed shape and nothing private', function () {

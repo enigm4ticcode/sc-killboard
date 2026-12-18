@@ -5,31 +5,12 @@ import LongName from '@/components/LongName.vue';
 import PageHead from '@/components/PageHead.vue';
 import Portrait from '@/components/Portrait.vue';
 import ShipPicture from '@/components/ShipPicture.vue';
+import { foundGroups, type Results } from '@/composables/useFound';
 import { useText } from '@/composables/useText';
-import type { Organization, Pilot, RankedPlace, Ship } from '@/types/models';
 
-const props = defineProps<{ query: string; pilots: Pilot[]; organizations: Organization[]; ships: Ship[]; places: RankedPlace[] }>();
+const props = defineProps<{ query: string } & Results>();
 const { t } = useText();
-
-interface Found {
-    key: string;
-    name: string;
-    href: string | null;
-    note: string | null;
-    ship?: Ship;
-    portrait?: string | null;
-}
-
-const groups = computed(() =>
-    (
-        [
-            ['pilots', props.pilots.map((pilot) => ({ key: pilot.name, name: pilot.name, href: pilot.url, note: pilot.organization?.name ?? null, portrait: pilot.avatar }))],
-            ['organizations', props.organizations.map((found) => ({ key: found.sid, name: found.name, href: found.url, note: found.sid, portrait: found.icon }))],
-            ['ships', props.ships.map((ship) => ({ key: String(ship.id), name: ship.name, href: ship.url, note: ship.manufacturer, ship }))],
-            ['places', props.places.map((place) => ({ key: `${place.system}/${place.place}`, name: place.place, href: place.url, note: place.system }))],
-        ] as [string, Found[]][]
-    ).filter(([, found]) => found.length),
-);
+const groups = computed(() => foundGroups(props));
 </script>
 
 <template>

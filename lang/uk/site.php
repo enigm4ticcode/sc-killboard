@@ -23,6 +23,9 @@ return [
     'search.organizations' => 'Організації',
     'search.ships' => 'Кораблі',
     'search.places' => 'Місця',
+    'search.suggestions' => 'Підказки',
+    'search.all' => 'Усі результати: «{query}»',
+    'search.nothing' => 'Нічого з такою назвою на сайті поки що немає.',
 
     'kills.one' => '{count} фраг',
     'kills.few' => '{count} фраги',
@@ -38,6 +41,8 @@ return [
     'home.empty_title' => 'Відкрийте лік фрагам',
     'home.pitch' => 'SC Killboard веде лік знищеним кораблям у Star Citizen, поки ви граєте. Досить один раз установити застосунок для Windows, і ваші фраги з’являтимуться тут самі.',
     'home.get_app' => 'Завантажити застосунок для Windows',
+    'home.how' => 'Як це працює',
+    'home.first_ship' => 'Який корабель зіб’ють першим?',
     'home.feed' => 'Останні фраги',
     'home.all_kills' => 'Показати всі фраги',
     'home.top' => 'Найбільше фрагів за тиждень',
@@ -191,6 +196,7 @@ return [
 
     'app.title' => 'Завантажити застосунок для Windows',
     'app.intro' => 'Невеликий застосунок, який живе біля годинника на панелі завдань. Поки ви граєте, він помічає знищені вами кораблі й додає їх на сайт. Налаштувати його потрібно лише раз.',
+    'app.window_alt' => 'Застосунок SC Killboard із фрагами за один вечір',
     'app.not_yet' => 'Застосунок поки що не можна завантажити. Зазирніть сюди трохи згодом.',
     'app.step_install' => 'Завантажте та встановіть',
     'app.step_connect' => 'Підключіть до свого акаунта',
@@ -297,6 +303,9 @@ return [
 
     'legal.title' => 'Правова інформація та конфіденційність',
     'legal.updated' => 'Останнє оновлення: 17 грудня 2026 р.',
+    'legal.promise_1' => 'Без реклами, відстеження й продажу даних',
+    'legal.promise_2' => 'Файл журналу ніколи не покидає ваш комп’ютер',
+    'legal.promise_3' => 'Акаунт можна видалити самостійно будь-коли',
     'legal.fansite' => 'Неофіційний фан-сайт',
     'legal.fansite_1' => 'SC Killboard створюють гравці. Сайт не схвалений групою компаній Cloud Imperium або Roberts Space Industries і не пов’язаний із нею.',
     'legal.fansite_2' => 'Star Citizen®, Squadron 42®, Roberts Space Industries® і весь ігровий контент, назви та зображення належать Cloud Imperium Rights LLC і Cloud Imperium Rights Ltd.',

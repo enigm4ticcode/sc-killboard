@@ -23,6 +23,9 @@ return [
     'search.organizations' => '组织',
     'search.ships' => '飞船',
     'search.places' => '地点',
+    'search.suggestions' => '搜索建议',
+    'search.all' => '“{query}”的全部结果',
+    'search.nothing' => '本站还没有这个名字。',
 
     'kills.other' => '{count} 次击杀',
     'losses.other' => '{count} 次损失',
@@ -32,6 +35,8 @@ return [
     'home.empty_title' => '拿下第一个击杀',
     'home.pitch' => 'SC Killboard 会在你玩 Star Citizen 时记录飞船击杀。Windows 应用只需安装一次，你的击杀就会自动出现在这里。',
     'home.get_app' => '获取 Windows 应用',
+    'home.how' => '使用方法',
+    'home.first_ship' => '哪艘飞船会第一个被击毁？',
     'home.feed' => '最新击杀',
     'home.all_kills' => '查看全部击杀',
     'home.top' => '本周击杀最多',
@@ -176,6 +181,7 @@ return [
 
     'app.title' => '获取 Windows 应用',
     'app.intro' => '一个常驻在任务栏时钟旁边的小应用，会在你玩游戏时识别你的飞船击杀，并发布到本站。只需设置一次。',
+    'app.window_alt' => 'SC Killboard 应用，显示一个晚上的击杀',
     'app.not_yet' => '应用暂时还不能下载，请过段时间再来看看。',
     'app.step_install' => '下载并安装',
     'app.step_connect' => '把应用连接到你的账号',
@@ -282,6 +288,9 @@ return [
 
     'legal.title' => '法律与隐私',
     'legal.updated' => '最后更新：2026 年 12 月 17 日',
+    'legal.promise_1' => '没有广告，不做跟踪，不出售数据',
+    'legal.promise_2' => '你的日志文件绝不会离开你的电脑',
+    'legal.promise_3' => '你可以随时自行删除账号',
     'legal.fansite' => '非官方粉丝网站',
     'legal.fansite_1' => 'SC Killboard 由玩家制作，未获得 Cloud Imperium 或 Roberts Space Industries 集团旗下公司的认可，也与它们没有关联。',
     'legal.fansite_2' => 'Star Citizen®、Squadron 42®、Roberts Space Industries® 以及所有游戏内容、名称和图片均归 Cloud Imperium Rights LLC 和 Cloud Imperium Rights Ltd. 所有。',
