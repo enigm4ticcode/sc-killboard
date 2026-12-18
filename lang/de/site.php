@@ -163,7 +163,7 @@ return [
     'leaderboards.biggest' => 'Die größten zerstörten Schiffe',
     'leaderboards.empty' => 'In diesem Zeitraum gibt es noch keinen bestätigten Abschuss.',
     'leaderboards.show_all' => 'Gesamten Zeitraum anzeigen',
-    'leaderboards.note' => 'Hier zählen nur bestätigte Abschüsse auf den Live-Servern: Abschüsse, die die App des Schützen und die App des Schiffsbesitzers beide gemeldet haben. Unbestätigte Abschüsse und Abschüsse auf Testservern findest du unter „Abschüsse“, aber nicht hier.',
+    'leaderboards.note' => 'Für Piloten, Organisationen und Schiffe zählen hier nur bestätigte Abschüsse: Abschüsse, die die App des Schützen und die App des Schiffsbesitzers beide gemeldet haben. Für Orte zählt jeder Abschuss, der auf den Live-Servern gemeldet wurde. Abschüsse auf Testservern findest du unter „Abschüsse“, aber nicht hier.',
 
     'ship.no_picture' => 'Noch kein Bild',
     'ship.kind.ship' => 'Raumschiff',

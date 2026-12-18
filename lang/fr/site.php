@@ -166,7 +166,7 @@ return [
     'leaderboards.biggest' => 'Les plus gros vaisseaux détruits',
     'leaderboards.empty' => 'Aucun kill confirmé sur cette période pour l’instant.',
     'leaderboards.show_all' => 'Voir depuis le début',
-    'leaderboards.note' => 'Seuls les kills confirmés sur les serveurs live comptent : ceux que l’appli du tireur et celle du propriétaire du vaisseau ont toutes les deux signalés. Les kills non confirmés et ceux des serveurs de test apparaissent sur la page « Kills », mais pas ici.',
+    'leaderboards.note' => 'Pour les pilotes, les organisations et les vaisseaux, seuls les kills confirmés comptent : ceux que l’appli du tireur et celle du propriétaire du vaisseau ont toutes les deux signalés. Pour les lieux, tous les kills signalés sur les serveurs live comptent. Ceux des serveurs de test apparaissent sur la page « Kills », mais pas ici.',
 
     'ship.no_picture' => 'Pas encore d’image',
     'ship.kind.ship' => 'Vaisseau',

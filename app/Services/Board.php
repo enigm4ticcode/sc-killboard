@@ -164,6 +164,9 @@ class Board
     }
 
     /**
+     * The leaderboards of a period. Pilots, organizations and ships are ranked by confirmed kills. Places are nobody's
+     * score: they count everything the apps reported, as on the front page.
+     *
      * @param  'week'|'month'|'all'  $period
      * @return array{pilots: list<array<string, mixed>>, organizations: list<array<string, mixed>>, ships: list<array<string, mixed>>, places: list<array<string, mixed>>, biggest: list<array<string, mixed>>}
      */
@@ -176,7 +179,7 @@ class Board
                 'pilots' => $this->rankedPilots($kills),
                 'organizations' => $this->rankedOrganizations($kills),
                 'ships' => $this->shipCounts($kills(), (int) config('killboard.leaderboards.positions')),
-                'places' => $this->rankedPlaces($kills, (int) config('killboard.leaderboards.positions')),
+                'places' => $this->rankedPlaces(fn (): Builder => $this->reportedKills($period), (int) config('killboard.leaderboards.positions')),
                 'biggest' => $this->biggestKills($kills),
             ];
         });
