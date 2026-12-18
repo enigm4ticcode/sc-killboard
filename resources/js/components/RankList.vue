@@ -25,13 +25,16 @@ const shown = computed(() => (open.value ? props.rows : props.rows.slice(0, prop
                 <span class="display w-5 shrink-0 text-ink-2">{{ index + 1 }}</span>
                 <ShipPicture v-if="row.ship" :ship="row.ship" empty class="cut h-10 w-[4.25rem] shrink-0 [--cut:0.5rem]" />
                 <Portrait v-else-if="row.portrait !== undefined" :name="row.name" :image="row.portrait" class="size-10 shrink-0 text-lg [--cut:0.5rem]" />
-                <span class="min-w-0 flex-1 leading-tight">
-                    <Link v-if="row.href" :href="row.href" class="hover:underline"><LongName :name="row.name" /></Link>
+                <!-- A column of its own, so that each link is as wide as its words and as high as its line. -->
+                <span class="flex min-w-0 flex-1 flex-col items-start leading-tight">
+                    <Link v-if="row.href" :href="row.href" class="tap-up max-w-full hover:underline"><LongName :name="row.name" /></Link>
                     <LongName v-else :name="row.name" />
-                    <span v-if="row.note" class="mt-0.5 block text-[0.9063rem] text-ink-2">
-                        <Link v-if="row.note.href" :href="row.note.href" class="hover:text-ink hover:underline">{{ row.note.name }}</Link>
-                        <template v-else>{{ row.note.name }}</template>
-                    </span>
+                    <template v-if="row.note">
+                        <Link v-if="row.note.href" :href="row.note.href" class="tap-down mt-0.5 max-w-full text-[0.9063rem] text-ink-2 hover:text-ink hover:underline"
+                            ><LongName :name="row.note.name" class="font-normal"
+                        /></Link>
+                        <LongName v-else :name="row.note.name" class="mt-0.5 text-[0.9063rem] font-normal text-ink-2" />
+                    </template>
                 </span>
                 <span class="display shrink-0 text-xl tabular-nums" :class="losses ? 'text-loss' : 'text-kill'"
                     ><span aria-hidden="true">{{ number(row.count) }}</span

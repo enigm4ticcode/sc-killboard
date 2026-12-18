@@ -36,7 +36,7 @@ function disconnect(app: ConnectedApp): void {
             <h2 class="mb-4">{{ t('account.pilots') }}</h2>
             <ul v-if="pilots.length">
                 <li v-for="pilot in pilots" :key="pilot.name" class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-t border-seam py-3 first:border-t-0 first:pt-0 last:pb-0">
-                    <Link :href="pilot.url" class="text-2xl leading-tight hover:underline"><LongName :name="pilot.name" /></Link>
+                    <Link :href="pilot.url" class="max-w-full text-2xl leading-tight hover:underline"><LongName :name="pilot.name" /></Link>
                     <span class="flex flex-wrap items-baseline gap-x-6">
                         <span class="display text-lg text-kill">{{ n('kills', pilot.kills) }}</span>
                         <span v-if="pilot.verified" class="font-semibold">{{ t('pilot.verified') }}</span>

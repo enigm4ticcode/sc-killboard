@@ -25,13 +25,14 @@ const props = defineProps<{
 const { t } = useText();
 const SIDES: Side[] = ['all', 'kills', 'losses'];
 
-// Names run from 3 to 60 letters, so the headline gets its size from the length of the name.
-const size = computed(() => {
+// Names run from 3 to 60 letters, so the length of the name decides the largest size of the headline.
+// A name too wide for the line in that size gets smaller type, down to --floor.
+const cap = computed(() => {
     if (props.name.length <= 12) {
-        return 'text-[clamp(2.5rem,6vw,5rem)]';
+        return '[--cap:clamp(2.5rem,6vw,5rem)]';
     }
 
-    return props.name.length <= 20 ? 'text-[clamp(2.125rem,4.6vw,4rem)]' : 'text-[clamp(1.75rem,3.2vw,2.75rem)]';
+    return props.name.length <= 20 ? '[--cap:clamp(2.125rem,4.6vw,4rem)]' : '[--cap:clamp(1.75rem,3.2vw,2.75rem)]';
 });
 </script>
 
@@ -39,8 +40,8 @@ const size = computed(() => {
     <KillScene :ship="scene ?? null">
         <div class="flex flex-wrap items-center gap-x-6 gap-y-4">
             <slot name="portrait" />
-            <div class="min-w-0 flex-[1_1_16rem]">
-                <h1 class="leading-[0.98] [&_.display]:font-extrabold" :class="size"><LongName :name="name" /></h1>
+            <div class="@container min-w-0 flex-[1_1_16rem]">
+                <h1 class="leading-[0.98] [--floor:clamp(1.25rem,2.2vw,2rem)] [&_.display]:font-extrabold" :class="cap"><LongName :name="name" fit whole class="block" /></h1>
                 <div class="mt-3 flex flex-wrap items-baseline gap-x-5 gap-y-1 text-lg"><slot name="facts" /></div>
             </div>
         </div>

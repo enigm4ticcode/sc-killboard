@@ -59,7 +59,7 @@ const { state: copyState, copy } = useCopy();
     <PageHead :title="title" :image="kill.ship.image?.large" />
     <article>
         <KillScene :ship="kill.ship">
-            <h1 class="sentence text-[clamp(1.625rem,2.9vw,2.25rem)] leading-[1.2] font-medium md:py-12 [&_.display]:text-[1.3em] [&_.display]:leading-none [&_.display]:font-bold">
+            <h1 class="sentence @container text-[clamp(1.625rem,2.9vw,2.25rem)] leading-[1.2] font-medium [--cap:1.3em] md:py-12 [&_.display]:leading-none [&_.display]:font-bold">
                 <KillSentence :kill="kill" />
             </h1>
         </KillScene>
@@ -73,9 +73,9 @@ const { state: copyState, copy } = useCopy();
                     <h2 class="text-base font-medium">{{ t(label) }}</h2>
                     <div class="mt-2.5 flex items-start gap-4">
                         <Portrait :name="pilot?.name ?? '?'" :image="pilot?.avatar ?? null" class="size-20 shrink-0 text-4xl" />
-                        <div class="min-w-0 flex-1">
+                        <div class="@container min-w-0 flex-1">
                             <Link v-if="pilot" :href="pilot.url" class="block text-2xl leading-tight hover:underline" :class="side === 'kill' ? 'text-kill' : 'text-loss'"
-                                ><LongName :name="pilot.name"
+                                ><LongName :name="pilot.name" fit
                             /></Link>
                             <span v-else class="block text-xl font-semibold">{{ t('pilot.unknown') }}</span>
                             <p v-if="ship" class="mt-0.5">
@@ -121,7 +121,11 @@ const { state: copyState, copy } = useCopy();
         </div>
     </article>
     <section v-if="alsoToday.length && kill.killer" class="panel board mt-6">
-        <h2 class="pad pt-[1.125rem] pb-2.5">{{ t('kill.also', { pilot: kill.killer.name }) }}</h2>
+        <h2 class="@container pad pt-[1.125rem] pb-2.5">
+            <RichText text="kill.also"
+                ><template #pilot><LongName :name="kill.killer.name" fit whole class="inline-block max-w-full [--floor:0.75em]" /></template
+            ></RichText>
+        </h2>
         <KillTable :kills="alsoToday" :label="t('kill.also', { pilot: kill.killer.name })" />
     </section>
 </template>

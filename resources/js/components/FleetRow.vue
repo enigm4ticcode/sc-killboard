@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
+import LongName from '@/components/LongName.vue';
 import ShipPicture from '@/components/ShipPicture.vue';
 import type { Ship } from '@/types/models';
 
@@ -12,7 +13,7 @@ defineProps<{ ships: Ship[] }>();
         <li v-for="ship in ships" :key="ship.id" class="pane">
             <ShipPicture :ship="ship" plain class="pane-picture" />
             <div class="pane-words">
-                <Link :href="ship.url" class="pane-open display">{{ ship.name }}</Link>
+                <Link :href="ship.url" class="pane-open"><LongName :name="ship.name" /></Link>
                 <p v-if="ship.manufacturer" class="pane-who">{{ ship.manufacturer }}</p>
             </div>
         </li>

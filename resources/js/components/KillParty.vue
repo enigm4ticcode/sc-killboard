@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
+import LongName from '@/components/LongName.vue';
 import PilotName from '@/components/PilotName.vue';
 import type { Pilot, Ship } from '@/types/models';
 
@@ -11,8 +12,8 @@ defineProps<{ pilot: Pilot | null; ship: Ship | null; side?: 'killer' | 'victim'
     <div class="kill-party">
         <span class="kill-name"><PilotName :pilot="pilot" :side="side" /></span>
         <span class="kill-more">
-            <Link v-if="ship" :href="ship.url" class="kill-ship">{{ ship.name }}</Link>
-            <Link v-if="pilot?.organization" :href="pilot.organization.url" class="kill-org">{{ pilot.organization.name }}</Link>
+            <Link v-if="ship" :href="ship.url" class="kill-ship"><LongName :name="ship.name" /></Link>
+            <Link v-if="pilot?.organization" :href="pilot.organization.url" class="kill-org"><LongName :name="pilot.organization.name" /></Link>
         </span>
     </div>
 </template>

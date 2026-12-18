@@ -105,6 +105,72 @@
         /* "anywhere" also lets a column get narrower than the longest name in it. */
         overflow-wrap: anywhere;
     }
+    /*
+     * A name never leaves a letter or two on a line of their own. Where room is tight (a row of the table, a
+     * tile, a ranking) it keeps to one line, and what does not fit is cut off with "…". The whole name is still
+     * in the page for screen readers, and in the tooltip.
+     *
+     * The name may still break anywhere, and only its first line is shown: a name that must not break at all
+     * would make every column and page that holds it at least as wide as itself.
+     */
+    .one-line {
+        display: -webkit-inline-box;
+        max-width: 100%;
+        overflow: hidden;
+        /* A box that cuts off what is too much would stand on its lower edge, not on the line its letters stand on. */
+        vertical-align: bottom;
+        word-break: break-all;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 1;
+    }
+    /* A line under a link does not reach into such a box by itself. The name of a tile never had one. */
+    a:hover:not(.pane-open) > .one-line {
+        text-decoration-line: underline;
+    }
+    /*
+     * In a headline the type shrinks instead, until the name is as wide as the line: that is the nearest
+     * container. LongName works out --em, the width of the name in em. --cap is the size of a name that is short
+     * enough, and --floor the smallest type.
+     */
+    .fit {
+        --fit: calc((100cqi - var(--glue-room, 0px)) / var(--em));
+        font-size: clamp(var(--floor, 1rem), var(--fit), var(--cap, 1em));
+    }
+    /*
+     * A name that is shown whole and is too long for one line even in the smallest type takes two. LongName says
+     * in --two how much of the name the longer line holds, and the type fits that. The last term is a switch: far
+     * below zero while one line is enough, far above every size when it is not.
+     */
+    .fit:not(.one-line) {
+        font-size: max(var(--floor, 1rem), min(var(--cap, 1em), max(var(--fit), min(var(--fit) / var(--two, 0.6), (var(--floor, 1rem) - var(--fit)) * 9999))));
+    }
+    /*
+     * A fingertip needs 24 pixels (WCAG 2.5.8), and a link in a row or a ranking is as high as its line of
+     * text: 18 to 21 pixels. --tap is what is missing. The link gets it as padding and gives it back as margin,
+     * so that nothing moves: half above and half below, or, where the next link is less than 24 pixels away, all
+     * of it on the far side (.tap-up, .tap-down).
+     */
+    .tap,
+    .tap-up,
+    .tap-down,
+    .kill a,
+    .pane-open {
+        --tap: max(0px, 24px - 1lh);
+        min-width: 24px;
+    }
+    .tap,
+    .pane-open {
+        margin-block: calc(var(--tap) / -2);
+        padding-block: calc(var(--tap) / 2);
+    }
+    .tap-up {
+        margin-top: calc(var(--tap) * -1);
+        padding-top: var(--tap);
+    }
+    .tap-down {
+        margin-bottom: calc(var(--tap) * -1);
+        padding-bottom: var(--tap);
+    }
     .wrap {
         width: 100%;
         max-width: 90rem;
@@ -772,8 +838,11 @@
         grid-template-columns: 3.625rem minmax(0, 1fr);
         align-items: baseline;
     }
+    /* A flex box, so that the link in it is as wide as the name and no wider, and can be cut off with it. */
     .kill-name {
-        text-wrap: balance;
+        display: flex;
+        min-width: 0;
+        max-width: 100%;
     }
     .kill-more {
         display: contents;
@@ -784,7 +853,8 @@
     .kill-picture .plate > .display {
         font-size: 0.6875rem;
     }
-    .kill-place .display {
+    .kill-place .display,
+    .kill-more .display {
         font: inherit;
     }
     .kill-org {
@@ -808,6 +878,21 @@
         .kill-victim .kill-org,
         .kill-killer .kill-more {
             display: none;
+        }
+        /*
+         * Beside the picture the lines are 24 pixels apart. A ship that does not fit beside its pilot goes below,
+         * and the row is higher than the picture: its lines keep the same distance.
+         */
+        .kill a {
+            margin-block: calc(var(--tap) / -2);
+            padding-block: calc(var(--tap) / 2);
+        }
+        .kill > .kill-where,
+        .kill-party {
+            row-gap: max(0px, 24px - 1lh);
+        }
+        .kill-party {
+            padding-bottom: max(0px, 24px - 1lh - 0.125rem);
         }
     }
     @container (min-width: 44rem) {
@@ -868,10 +953,10 @@
         }
         .kill-name,
         .kill-place {
-            display: block;
             font-size: 1rem;
         }
         .kill-place {
+            display: block;
             font-weight: 550;
         }
         .kill-more {
@@ -879,7 +964,19 @@
             flex-wrap: wrap;
             align-items: baseline;
             column-gap: 0.625rem;
+            /* On its own line: a browser that does not know "lh" drops this and keeps the gap between the columns. */
+            row-gap: max(0px, 24px - 1lh);
             font-size: 0.9063rem;
+        }
+        /* Here the two lines are 19 pixels apart: the upper link grows upward and the lower ones downward. */
+        .kill-place,
+        .kill-name > a {
+            margin-top: calc(var(--tap) * -1);
+            padding-top: var(--tap);
+        }
+        .kill-more > a {
+            margin-bottom: calc(var(--tap) * -1);
+            padding-bottom: var(--tap);
         }
     }
 
@@ -897,29 +994,39 @@
         color: #c6dcf2;
     }
 
-    /* In a running sentence a name goes to the next line as a whole, if it fits there, and keeps its "’s" beside it. */
+    /*
+     * In a running sentence a name goes to the next line as a whole, if it fits there, and keeps its "’s" beside it.
+     * It does not get much smaller than the words around it: a tiny name before a large "’s" looks broken.
+     */
     .sentence {
+        --floor: 0.75em;
         text-wrap: wrap;
     }
     .sentence .display {
-        display: inline-block;
         max-width: 100%;
+    }
+    .sentence .display:not(.one-line) {
+        display: inline-block;
         text-wrap: balance;
     }
+    /* RichText says how wide the ending is, in em of the sentence: the name before it leaves that much of the line free. */
     .glued {
+        --glue-room: calc(var(--glue, 0) * 1em);
         white-space: nowrap;
     }
     .glued .display {
+        max-width: calc(100% - var(--glue-room, 0px));
         white-space: normal;
     }
-    /* A name that needs two lines anyway flows on, so that the "’s" follows its last letter. */
-    .sentence .glued .is-long {
-        display: inline;
+    /* A name in a headline is one box with its ending, so that on two lines the "’s" follows the last letter. */
+    .sentence .glued:has(.fit:not(.one-line)) {
+        display: inline-block;
+        max-width: 100%;
+        text-wrap: balance;
+        white-space: normal;
     }
-    @media (max-width: 22.5rem) {
-        .sentence .glued .display {
-            display: inline;
-        }
+    .sentence .glued:has(.fit:not(.one-line)) .fit {
+        display: inline;
     }
     .sentence a:hover .display {
         text-decoration-line: underline;
@@ -963,7 +1070,9 @@
     .pane-words .display {
         font-weight: 600;
     }
+    /* A block, so that the name of the ship has a line to itself and the whole width of the pane. */
     .pane-open {
+        display: block;
         font-size: 1.0625rem;
     }
     .pane-open::after {
@@ -1008,6 +1117,13 @@
     0% {
         background-color: rgb(73 177 255 / 0.42);
     }
+}
+
+/* A length, so that it is worked out once, in the type of the sentence, and is the same for every name in it. */
+@property --glue-room {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 0px;
 }
 
 /* Inertia's progress bar; its own <style> element would break the Content-Security-Policy. */
