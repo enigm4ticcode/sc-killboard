@@ -2,21 +2,27 @@
 import { Head, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
-const props = defineProps<{ title?: string; description?: string; image?: string | null }>();
+/**
+ * What search engines and link previews read. A page that is no page of its own, such as an error, sets `noindex`:
+ * it then names no address as its own and asks to be left out of search results.
+ */
+const props = defineProps<{ title?: string; description?: string; image?: string | null; noindex?: boolean }>();
 const page = usePage();
-const url = computed(() => page.props.appUrl + page.url.split('?')[0]);
+// Without the query and without a slash at the end: "/kills/" shows the page of "/kills" and names that address.
+const url = computed(() => page.props.appUrl + page.url.split('?')[0].replace(/(.)\/+$/, '$1'));
 const picture = computed(() => page.props.appUrl + (props.image ?? '/share.png'));
 </script>
 
 <template>
     <Head :title="title">
         <meta v-if="description" head-key="description" name="description" :content="description" />
-        <link head-key="canonical" rel="canonical" :href="url" />
+        <meta v-if="noindex" head-key="robots" name="robots" content="noindex" />
+        <link v-else head-key="canonical" rel="canonical" :href="url" />
         <meta head-key="og:type" property="og:type" content="website" />
         <meta head-key="og:site_name" property="og:site_name" content="SC Killboard" />
         <meta head-key="og:title" property="og:title" :content="title ?? 'SC Killboard'" />
         <meta v-if="description" head-key="og:description" property="og:description" :content="description" />
-        <meta head-key="og:url" property="og:url" :content="url" />
+        <meta v-if="!noindex" head-key="og:url" property="og:url" :content="url" />
         <meta head-key="og:image" property="og:image" :content="picture" />
         <meta head-key="twitter:card" name="twitter:card" content="summary_large_image" />
     </Head>

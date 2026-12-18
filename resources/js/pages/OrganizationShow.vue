@@ -26,7 +26,10 @@ const members = (rows: RankedPilot[]) => pilotRanks(rows).map((row) => ({ ...row
 </script>
 
 <template>
-    <PageHead :title="organization.name" :description="`${n('kills', tally.kills)}, ${n('losses', tally.losses)}`" />
+    <PageHead
+        :title="t('head.organization.title', { name: organization.name })"
+        :description="t('head.organization.description', { name: organization.name, sid: organization.sid, kills: n('kills', tally.kills), losses: n('losses', tally.losses) })"
+    />
     <EntityPage :name="organization.name" :url="organization.url" :feed="feed" :label="t('tabs.label')" :show="show" :side-of="sideOf" :empty="t(`feed.no_${show}`)">
         <template #portrait><Portrait :name="organization.name" :image="organization.icon" class="size-20 text-4xl md:size-28 md:text-6xl [--cut:1rem]" /></template>
         <template #facts>

@@ -17,10 +17,14 @@ const size = computed(() => {
 
     return length && beam ? t('ship.size', { length: number(length), beam: number(beam) }) : length ? t('ship.length', { length: number(length) }) : null;
 });
+// For search engines and link previews. Each number has a sentence of its own, so every language can count it right.
+const description = computed(() =>
+    t('head.ship.description', { lost: n('head.ship.lost', props.tally.losses, { ship: props.ship.name }), kills: n('head.ship.kills', props.tally.kills) }),
+);
 </script>
 
 <template>
-    <PageHead :title="ship.name" :description="`${n('ship.kills', tally.kills)}, ${n('ship.losses', tally.losses)}`" :image="ship.image?.large" />
+    <PageHead :title="t('head.ship.title', { ship: ship.name })" :description="description" :image="ship.image?.large" />
     <EntityPage :name="ship.name" :url="ship.url" :feed="feed" :label="t('tabs.label')" :scene="ship" :show="show" :side-of="sideOf" :empty="t(`feed.no_${show}`)">
         <template #facts>
             <span>{{ t(`ship.kind.${ship.kind}`) }}</span>
