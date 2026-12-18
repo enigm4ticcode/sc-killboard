@@ -10,8 +10,13 @@ import { useText } from '@/composables/useText';
 /**
  * A short ranking for the side of a page, or for half its width: pilots, organizations, ships or places with their
  * number of kills, or of losses where `losses` is set. A list longer than `max` opens up when asked.
+ *
+ * A list that has a whole row of the page to itself is `wide`: on a wide screen its rows go down two columns, so
+ * that no number is a screen's width away from its name. All its rows are then alike, the first with its line and
+ * the last with its space below: the second column begins with a line in any case, and with a shorter last row the
+ * browser would make the left column the shorter one.
  */
-const props = withDefaults(defineProps<{ title: string; rows: Rank[]; losses?: boolean; max?: number }>(), { max: 10 });
+const props = withDefaults(defineProps<{ title: string; rows: Rank[]; losses?: boolean; max?: number; wide?: boolean }>(), { max: 10 });
 const { t, n, number } = useText();
 const open = ref(false);
 const shown = computed(() => (open.value ? props.rows : props.rows.slice(0, props.max)));
@@ -20,8 +25,13 @@ const shown = computed(() => (open.value ? props.rows : props.rows.slice(0, prop
 <template>
     <section v-if="rows.length" class="panel">
         <h2 class="mb-2.5">{{ title }}</h2>
-        <ol>
-            <li v-for="(row, index) in shown" :key="row.key" class="flex items-center gap-x-3 border-t border-seam py-2 first:border-t-0 last:pb-0">
+        <ol :class="{ 'lg:-mb-2 lg:columns-2 lg:gap-x-6': wide }">
+            <li
+                v-for="(row, index) in shown"
+                :key="row.key"
+                class="flex items-center gap-x-3 border-t border-seam py-2 first:border-t-0 last:pb-0"
+                :class="{ 'break-inside-avoid lg:first:border-t lg:last:pb-2': wide }"
+            >
                 <span class="display w-5 shrink-0 text-ink-2">{{ index + 1 }}</span>
                 <ShipPicture v-if="row.ship" :ship="row.ship" empty class="cut h-10 w-[4.25rem] shrink-0 [--cut:0.5rem]" />
                 <Portrait v-else-if="row.portrait !== undefined" :name="row.name" :image="row.portrait" class="size-10 shrink-0 text-lg [--cut:0.5rem]" />

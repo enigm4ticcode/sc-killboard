@@ -78,9 +78,10 @@ const periods: Period[] = ['week', 'month', 'all'];
             </div>
         </div>
         <!-- Side by side, as wide as the page: kills and lost ships of the same organizations are read against each other. -->
-        <div v-if="organizations.length || organizationLosses.length" class="mt-6 grid items-start gap-6 min-[44rem]:grid-cols-2">
-            <RankList :title="t('leaderboards.organizations')" :rows="organizationRanks(organizations)" />
-            <RankList :title="t('leaderboards.organization_losses')" :rows="organizationLossRanks(organizationLosses)" losses />
+        <!-- An empty list leaves no element. The other one then takes the whole row: beside it half the page was blank. -->
+        <div v-if="organizations.length || organizationLosses.length" class="mt-6 grid items-start gap-6 min-[44rem]:grid-cols-2 [&>:only-child]:col-span-full">
+            <RankList :title="t('leaderboards.organizations')" :rows="organizationRanks(organizations)" :wide="!organizationLosses.length" />
+            <RankList :title="t('leaderboards.organization_losses')" :rows="organizationLossRanks(organizationLosses)" losses :wide="!organizations.length" />
         </div>
         <section v-if="biggest.length" class="mt-6">
             <h2 class="shade mb-2.5">{{ t('leaderboards.biggest') }}</h2>
