@@ -230,7 +230,8 @@ class PlaceNames
 
     /**
      * The log says which planet or moon the ship was near and which station was visited last. The station
-     * counts when the ship was there, or when nothing else is known.
+     * counts when the ship was there, or when nothing else is known. After a quantum jump to somewhere else the app
+     * sends no station until the log names the next one, so such a report often has no place at all.
      *
      * @param  array<string, mixed>  $place
      * @return array{system: string|null, place: string|null, place_code: string|null, place_source: string}|null

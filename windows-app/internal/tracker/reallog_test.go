@@ -24,11 +24,16 @@ func TestRealLog(t *testing.T) {
 
 	tracker := &Tracker{}
 	lines, used := 0, 0
+	places := placeTotals{}
 	err := gamelog.NewTailer(path).Poll(context.Background(), tracker.Reset, func(line []byte) {
 		lines++
 		if entry, ok := gamelog.Parse(line); ok {
 			used++
+			station := tracker.place.station
 			tracker.Log(entry)
+			if _, arrived := entry.Event.(gamelog.QuantumArrival); arrived && station != "" && tracker.place.station == "" {
+				places.forgotten++
+			}
 		}
 	})
 	if err != nil {
@@ -45,7 +50,9 @@ func TestRealLog(t *testing.T) {
 		if report.Kill.PilotShipClass != "" {
 			ships++
 		}
+		places.kill(report.Kill.Place)
 	}
+	t.Logf("places: %s", places)
 
 	summary := fmt.Sprintf("kills %d, losses %d, witnessed %d, with body %d, with own ship %d, held %d",
 		roles[api.RoleKiller], roles[api.RoleVictim], roles[api.RoleWitness], bodies, ships, tracker.Held())
@@ -53,4 +60,25 @@ func TestRealLog(t *testing.T) {
 	if want := os.Getenv("SC_KILLBOARD_REAL_LOG_WANT"); want != "" && want != summary {
 		t.Fatalf("want: %s", want)
 	}
+}
+
+// placeTotals tells where the kills of a real log happened, and how often a quantum jump left a station behind.
+type placeTotals struct{ bodies, stations, nowhere, forgotten int }
+
+func (p *placeTotals) kill(place *api.Place) {
+	if place == nil || place.Body == "" && place.Station == "" && len(place.Hierarchy) == 0 {
+		p.nowhere++
+		return
+	}
+	if place.Body != "" {
+		p.bodies++
+	}
+	if place.Station != "" {
+		p.stations++
+	}
+}
+
+func (p placeTotals) String() string {
+	return fmt.Sprintf("kills with body %d, with station %d, without a place %d, stations forgotten after a jump %d",
+		p.bodies, p.stations, p.nowhere, p.forgotten)
 }
