@@ -1,44 +1,82 @@
 <?php
 
-use App\Console\Commands\GetAllManufacturersCommand;
-use App\Console\Commands\GetAllVehiclesCommand;
-use App\Http\Middleware\ApiKey;
-use App\Http\Middleware\CacheResponse;
-use App\Http\Middleware\RsiNotVerified;
-use App\Http\Middleware\RsiVerified;
+use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\RedirectToOwnAddress;
+use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
-use App\Jobs\CheckRsiStatusJob;
-use Illuminate\Console\Scheduling\Schedule;
+use App\Http\Middleware\UseVerifiedClientAddress;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
+use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
+use Symfony\Component\HttpFoundation\Response;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
-        api: __DIR__.'/../routes/api.php',
+        api: __DIR__.'/../routes/app-api.php',
         commands: __DIR__.'/../routes/console.php',
-        health: '/up',
+        apiPrefix: 'api/app/v1',
+        then: function (): void {
+            // Pages of the machine itself and small public answers: no session, no cookies, no Inertia.
+            Route::group([], __DIR__.'/../routes/stateless.php');
+        },
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->web(append: [
-            SetLocale::class,
-        ]);
+        $middleware->prepend([SecurityHeaders::class, UseVerifiedClientAddress::class]);
 
-        $middleware->alias([
-            'rsi-verified' => RsiVerified::class,
-            'rsi-not-verified' => RsiNotVerified::class,
-            'api-key' => ApiKey::class,
-            'cache.response' => CacheResponse::class,
-        ]);
+        // Only the scheme is taken from the proxy; the address comes from UseVerifiedClientAddress.
+        $middleware->trustProxies(at: '*', headers: Request::HEADER_X_FORWARDED_PROTO);
+
+        // For every request, so error pages of unknown addresses and during a database outage have a language too.
+        $middleware->append(SetLocale::class);
+        $middleware->web(append: [HandleInertiaRequests::class], prepend: [RedirectToOwnAddress::class]);
+
+        $middleware->encryptCookies(except: [SetLocale::COOKIE]);
+
+        // What a token of the Windows app may do (routes/app-api.php).
+        $middleware->alias(['ability' => CheckForAnyAbility::class]);
+
+        $middleware->redirectGuestsTo(fn () => route('sign-in'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
-    })->withSchedule(function (Schedule $schedule): void {
-        $schedule->command(GetAllVehiclesCommand::class)->weekly()->thursdays()->at('23:00');
-        $schedule->command(GetAllManufacturersCommand::class)->monthly()->thursdays()->at('22:00');
-        $schedule->command('php artisan app:scrape-ship-icons')->monthly()->thursdays()->at('22:30');
-        $schedule->command('php artisan scout:queue-import "App\Models\Player"')->daily();
-        $schedule->command('php artisan scout:queue-import "App\Models\Organizations"')->daily();
-        $schedule->job(CheckRsiStatusJob::class)->everyFiveMinutes();
+        $exceptions->shouldRenderJsonWhen(
+            fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
+        );
+
+        // The usual message holds the values too, and those can be names and tokens.
+        $exceptions->report(function (QueryException $exception): bool {
+            Log::error('The database refused a query', [
+                'state' => $exception->getCode(),
+                'query' => $exception->getSql(),
+                'url' => request()->path(),
+            ]);
+
+            return false;
+        });
+
+        $exceptions->respond(function (Response $response, Throwable $exception, Request $request) {
+            if ($request->is('api/*') || $request->expectsJson() && ! $request->inertia()) {
+                return $response;
+            }
+
+            $status = $response->getStatusCode();
+
+            if ($status === 419) {
+                return back()->with('error', 'session_expired');
+            }
+
+            if (in_array($status, [403, 404, 429], true) || (! config('app.debug') && in_array($status, [500, 503], true))) {
+                $shared = Inertia::getShared('messages') === null ? HandleInertiaRequests::shareForErrorPage() : [];
+
+                return Inertia::render('ErrorPage', [...$shared, 'status' => $status])->toResponse($request)->setStatusCode($status);
+            }
+
+            return $response;
+        });
     })->create();

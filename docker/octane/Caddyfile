@@ -1,0 +1,111 @@
+# FrankenPHP (Caddy with PHP inside) for the production container. It serves the files in public/ itself and hands
+# everything else to Laravel Octane, which keeps the application booted. Fly's proxy in front of it ends TLS.
+#
+# Started directly by supervisord. "php artisan octane:frankenphp" would do the same, but stay as a second PHP process
+# (about 55 MB) only to watch this one. It follows Octane's own file: vendor/laravel/octane/src/Commands/stubs/Caddyfile.
+{
+	auto_https off
+	admin off
+	persist_config off
+
+	# On a stop, requests in flight get this long to finish. supervisord waits a little longer.
+	grace_period 10s
+
+	# Fly's proxy speaks HTTP/1.1 to the machine.
+	servers {
+		protocols h1
+	}
+
+	frankenphp {
+		worker {
+			file /var/www/html/public/frankenphp-worker.php
+
+			# Requests answered at the same time. Each worker keeps a database connection (config/database.php).
+			num 4
+
+			env APP_BASE_PATH /var/www/html
+			env APP_PUBLIC_PATH /var/www/html/public
+			env LARAVEL_OCTANE 1
+			# A worker starts afresh after this many requests, so a slow leak cannot grow.
+			env MAX_REQUESTS 500
+			# Seconds a request may take.
+			env REQUEST_MAX_EXECUTION_TIME 30
+		}
+	}
+}
+
+http://:8080 {
+	root /var/www/html/public
+
+	# One line per request, without what could identify a person or open an account: no query string (sign-in codes,
+	# searches), no headers, no addresses. Health checks, files and the page's own polling are left out.
+	@noise path /up /up/* /live /build/* /ship-images/*
+	log_skip @noise
+	log {
+		output stderr
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp \?.*$ ""
+				request>headers delete
+				request>remote_ip delete
+				request>remote_port delete
+				request>client_ip delete
+				request>proto delete
+				resp_headers delete
+			}
+		}
+	}
+
+	route {
+		header -Server
+
+		# The app's largest report (50 kills) is far below this.
+		request_body {
+			max_size 1MB
+		}
+
+		# App\Http\Middleware\SecurityHeaders marks every page "no-transform", so that Cloudflare never injects a script.
+		# "encode" obeys that mark too and would send pages uncompressed. So it is taken off before "encode" sees the
+		# answer (in the last block below) and put back on here, on the way out.
+		header >Cache-Control "^(.+)$" "$1, no-transform"
+		encode zstd br gzip
+
+		# Never served: dotfiles and PHP files. Every page goes through the rewrite at the end.
+		@private path */.* *.php *.php/*
+		respond @private 404
+
+		# Files whose name changes with their content: the build's, and ship pictures already written to this
+		# machine's disk. A ship picture that is not there yet falls through to ShipImageController.
+		@unchanging {
+			path /build/assets/* /ship-images/*.webp
+			file {path}
+		}
+		handle @unchanging {
+			header Cache-Control "public, max-age=31536000, immutable"
+			header X-Content-Type-Options nosniff
+			file_server
+		}
+
+		# Nothing else in /build is for browsers, and a missing file there is no page.
+		handle /build/* {
+			respond 404
+		}
+
+		@files {
+			path *.ico *.png *.jpg *.svg *.webp *.txt *.webmanifest
+			file {path}
+		}
+		handle @files {
+			header Cache-Control "public, max-age=86400"
+			header X-Content-Type-Options nosniff
+			file_server
+		}
+
+		handle {
+			header >Cache-Control ", no-transform" ""
+			rewrite * /frankenphp-worker.php
+			php
+		}
+	}
+}

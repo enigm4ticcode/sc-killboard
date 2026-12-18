@@ -2,64 +2,53 @@
 
 namespace App\Models;
 
-use App\Observers\ShipObserver;
-use Illuminate\Database\Eloquent\Attributes\ObservedBy;
-use Illuminate\Database\Eloquent\Casts\Attribute;
+use App\Enums\ShipKind;
+use Database\Factories\ShipFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Facades\Storage;
 
-#[ObservedBy([ShipObserver::class])]
+/**
+ * A ship or vehicle, keyed on the class name the game writes to its log (e.g. "AEGS_Gladius_Dunlevy").
+ * A variant without a picture of its own borrows the one of its base ship.
+ */
+#[Fillable([
+    'class_name', 'name', 'manufacturer_code', 'manufacturer_name', 'kind', 'length', 'beam', 'base_ship_id',
+    'image_source_url', 'image_hash', 'image_checked_at', 'details_synced_at',
+])]
 class Ship extends Model
 {
-    protected $table = 'ships';
+    /** @use HasFactory<ShipFactory> */
+    use HasFactory;
 
-    public $timestamps = false;
+    protected $attributes = ['kind' => 'ship'];
 
-    protected $fillable = [
-        'id',
-        'slug',
-        'name',
-        'class_name',
-        'description',
-        'price_uec',
-        'price_usd',
-        'icon',
-        'version',
-    ];
-
-    protected $appends = ['icon_url'];
-
-    public function deaths(): HasMany
+    protected function casts(): array
     {
-        return $this->hasMany(Kill::class, 'ship_id');
+        return [
+            'kind' => ShipKind::class,
+            'length' => 'float',
+            'beam' => 'float',
+            'image_checked_at' => 'datetime',
+            'details_synced_at' => 'datetime',
+        ];
     }
 
     /**
-     * Get the proper URL for the ship icon
-     * Handles both external URLs and storage paths (local or S3)
+     * @return BelongsTo<Ship, $this>
      */
-    protected function iconUrl(): Attribute
+    public function baseShip(): BelongsTo
     {
-        return Attribute::make(
-            get: function () {
-                if (! $this->icon) {
-                    return null;
-                }
+        return $this->belongsTo(Ship::class, 'base_ship_id');
+    }
 
-                // If it's already a full URL, return as-is
-                if (str_starts_with($this->icon, 'http://') || str_starts_with($this->icon, 'https://')) {
-                    return $this->icon;
-                }
-
-                // Handle legacy storage/ prefix (for backwards compatibility during migration)
-                $path = str_starts_with($this->icon, 'storage/')
-                    ? substr($this->icon, 8) // Remove 'storage/' prefix
-                    : $this->icon;
-
-                // Use Storage::url() to generate proper URLs (works for both local and S3)
-                return Storage::url($path);
-            }
-        );
+    /**
+     * @return HasMany<Kill, $this>
+     */
+    public function kills(): HasMany
+    {
+        return $this->hasMany(Kill::class);
     }
 }

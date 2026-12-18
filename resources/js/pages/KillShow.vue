@@ -1,0 +1,120 @@
+<script setup lang="ts">
+import { Link, usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
+import KillPlace from '@/components/KillPlace.vue';
+import KillScene from '@/components/KillScene.vue';
+import KillSentence from '@/components/KillSentence.vue';
+import KillTable from '@/components/KillTable.vue';
+import LongName from '@/components/LongName.vue';
+import PageHead from '@/components/PageHead.vue';
+import Portrait from '@/components/Portrait.vue';
+import RichText from '@/components/RichText.vue';
+import ShipPicture from '@/components/ShipPicture.vue';
+import { useCopy } from '@/composables/useCopy';
+import { useText } from '@/composables/useText';
+import { useTime } from '@/composables/useTime';
+import type { Kill, Pilot, Ship } from '@/types/models';
+
+const props = defineProps<{ kill: Kill; alsoToday: Kill[] }>();
+const page = usePage();
+const { t, n } = useText();
+const { exact, ago } = useTime();
+
+const title = computed(() =>
+    props.kill.ownLoss
+        ? t('kill.title_own', { pilot: props.kill.victim?.name ?? t('pilot.unknown'), ship: props.kill.ship.name })
+        : t('kill.title', {
+              killer: props.kill.killer?.name ?? t('pilot.unknown'),
+              ship: props.kill.ship.name,
+              victim: props.kill.victim?.name ?? t('pilot.unknown'),
+          }),
+);
+const KNOWN = ['Combat', 'SelfDestruct', 'Collision', 'Ejection'];
+const how = computed(() => (KNOWN.includes(props.kill.reason) ? t(`reason.${props.kill.ownLoss ? 'own.' : ''}${props.kill.reason}`) : null));
+
+interface Party {
+    label: string;
+    pilot: Pilot | null;
+    ship: Ship | null;
+    side: 'kill' | 'loss';
+}
+
+const sides = computed<Party[]>(() => {
+    const { killer, killerShip, victim, ship, ownLoss } = props.kill;
+    const loser: Party = { label: ownLoss ? 'kill.pilot' : 'kill.victim', pilot: victim, ship, side: 'loss' };
+
+    return ownLoss ? [loser] : [{ label: 'kill.killer', pilot: killer, ship: killerShip, side: 'kill' }, loser];
+});
+
+const address = computed(() => page.props.appUrl + props.kill.url);
+const { state: copyState, copy } = useCopy();
+</script>
+
+<template>
+    <PageHead :title="title" :image="kill.ship.image?.large" />
+    <article>
+        <KillScene :ship="kill.ship">
+            <h1 class="sentence text-[clamp(1.625rem,2.9vw,2.25rem)] leading-[1.2] font-medium md:py-12 [&_.display]:text-[1.3em] [&_.display]:leading-none [&_.display]:font-bold">
+                <KillSentence :kill="kill" />
+            </h1>
+        </KillScene>
+
+        <div class="panel board">
+            <p v-if="kill.testServer" class="pad border-b border-seam py-4">{{ t('kill.test_server_note', { name: kill.testServer }) }}</p>
+            <div class="grid" :class="{ 'md:grid-cols-2': sides.length > 1 }">
+                <section v-for="{ label, pilot, ship, side } in sides" :key="label" class="pad py-5" :class="`side-${side}`">
+                    <h2 class="text-base font-medium">{{ t(label) }}</h2>
+                    <div class="mt-2.5 flex items-start gap-4">
+                        <Portrait :name="pilot?.name ?? '?'" :image="pilot?.avatar ?? null" class="size-20 shrink-0 text-4xl" />
+                        <div class="min-w-0 flex-1">
+                            <Link v-if="pilot" :href="pilot.url" class="block text-2xl leading-tight hover:underline" :class="side === 'kill' ? 'text-kill' : 'text-loss'"
+                                ><LongName :name="pilot.name"
+                            /></Link>
+                            <span v-else class="block text-xl font-semibold">{{ t('pilot.unknown') }}</span>
+                            <p v-if="ship" class="mt-0.5">
+                                <RichText text="kill.flying"
+                                    ><template #ship
+                                        ><Link :href="ship.url" class="link font-semibold">{{ ship.name }}</Link></template
+                                    ></RichText
+                                >
+                            </p>
+                            <Link v-if="pilot?.organization" :href="pilot.organization.url" class="link">{{ pilot.organization.name }}</Link>
+                            <p v-if="!pilot" class="mt-1 max-w-[34rem]">{{ t('kill.unknown_victim_note') }}</p>
+                        </div>
+                        <ShipPicture v-if="ship" :ship="ship" class="cut hidden h-20 w-36 shrink-0 lg:block" />
+                    </div>
+                </section>
+            </div>
+            <dl class="pad grid gap-x-10 gap-y-5 border-t border-seam pt-5 sm:grid-cols-2 lg:grid-cols-[1fr_1.3fr_1fr_1fr]">
+                <div>
+                    <dt class="text-ink-2">{{ t('kill.place') }}</dt>
+                    <dd class="font-semibold"><KillPlace :kill="kill" linked /></dd>
+                </div>
+                <div>
+                    <dt class="text-ink-2">{{ t('kill.time') }}</dt>
+                    <dd class="font-semibold">
+                        <time :datetime="kill.destroyedAt" data-allow-mismatch>{{ exact(kill.destroyedAt) }}</time>
+                        <span class="block font-normal text-ink-2" data-allow-mismatch>{{ ago(kill.destroyedAt) }}</span>
+                    </dd>
+                </div>
+                <div v-if="how">
+                    <dt class="text-ink-2">{{ t('kill.how') }}</dt>
+                    <dd class="font-semibold">{{ how }}</dd>
+                </div>
+                <div v-if="!kill.ownLoss">
+                    <dt class="text-ink-2">{{ t('kill.source') }}</dt>
+                    <dd class="font-semibold">{{ n('kill.reports', kill.reports) }}</dd>
+                </div>
+            </dl>
+            <div class="pad pt-6">
+                <p v-if="copyState === 'failed'" class="w-fit max-w-full bg-field px-4 py-2.5 break-all select-all">{{ address }}</p>
+                <button v-else type="button" class="btn-quiet" @click="copy(address)">{{ copyState === 'copied' ? t('kill.copied') : t('kill.copy') }}</button>
+                <span class="sr-only" aria-live="polite">{{ copyState === 'copied' ? t('kill.copied') : '' }}</span>
+            </div>
+        </div>
+    </article>
+    <section v-if="alsoToday.length && kill.killer" class="panel board mt-6">
+        <h2 class="pad pt-[1.125rem] pb-2.5">{{ t('kill.also', { pilot: kill.killer.name }) }}</h2>
+        <KillTable :kills="alsoToday" :label="t('kill.also', { pilot: kill.killer.name })" />
+    </section>
+</template>

@@ -1,0 +1,34 @@
+<script setup lang="ts">
+import { Link, router, usePage } from '@inertiajs/vue3';
+import FanNotice from '@/components/FanNotice.vue';
+import { useText } from '@/composables/useText';
+
+const page = usePage();
+const { t } = useText();
+
+/** The language reaches every text on the page, so the page is loaded afresh. */
+function speak(event: Event): void {
+    router.post('/preferences', { locale: (event.target as HTMLSelectElement).value }, { preserveScroll: true, onSuccess: () => window.location.reload() });
+}
+</script>
+
+<template>
+    <footer class="mt-20 border-t border-seam bg-[rgb(4_14_30/0.88)]">
+        <div class="wrap grid gap-x-12 gap-y-8 py-9 lg:grid-cols-[minmax(0,1fr)_14rem]">
+            <FanNotice />
+            <div class="grid content-start gap-6">
+                <p class="flex flex-wrap gap-x-6 gap-y-2 font-semibold lg:grid">
+                    <Link href="/app" class="link">{{ t('nav.app') }}</Link>
+                    <Link href="/legal" class="link">{{ t('nav.legal') }}</Link>
+                    <a :href="page.props.links.github" class="link" rel="noopener">{{ t('nav.github') }}</a>
+                </p>
+                <label class="grid w-fit gap-1.5 text-[0.9375rem]">
+                    {{ t('footer.language') }}
+                    <select class="field min-w-44" :value="page.props.locale" @change="speak">
+                        <option v-for="(name, code) in page.props.locales" :key="code" :value="code" :lang="String(code)">{{ name }}</option>
+                    </select>
+                </label>
+            </div>
+        </div>
+    </footer>
+</template>

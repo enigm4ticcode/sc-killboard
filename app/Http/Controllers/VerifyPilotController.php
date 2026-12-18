@@ -1,0 +1,111 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\VerifyPilotRequest;
+use App\Jobs\RefreshPlayerProfile;
+use App\Models\Player;
+use App\Models\User;
+use App\Services\Kills\Pilots;
+use App\Services\Rsi\CitizenPage;
+use App\Services\Rsi\RsiUnreachable;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * Proves that a pilot belongs to an account: the person puts a code into the bio of their RSI profile, which
+ * only the owner of that profile can do. It also settles whose pilot it is when two accounts claim one.
+ */
+class VerifyPilotController extends Controller
+{
+    private const PROFILE_URL = 'https://robertsspaceindustries.com/account/profile';
+
+    public function show(Request $request): Response
+    {
+        $user = $request->user();
+
+        if ($user->rsi_code === null) {
+            $user->update(['rsi_code' => self::newCode()]);
+        }
+
+        return Inertia::render('VerifyPilot', [
+            'pilot' => $this->pilotToVerify($request),
+            'code' => "[sc-killboard:{$user->rsi_code}]",
+            'profileUrl' => self::PROFILE_URL,
+            'verified' => $user->players()->whereNotNull('verified_at')->orderBy('name_key')->pluck('name'),
+        ]);
+    }
+
+    public function store(VerifyPilotRequest $request, CitizenPage $rsi, Pilots $pilots): RedirectResponse
+    {
+        $user = $request->user();
+        $name = $request->validated('pilot');
+        $back = to_route('verify', ['pilot' => $name]);
+
+        try {
+            $profile = $rsi->find($name);
+        } catch (RsiUnreachable $exception) {
+            report($exception);
+
+            return $back->with('error', 'verify.unreachable');
+        }
+
+        if ($profile === null) {
+            return $back->with('error', 'verify.not_found');
+        }
+
+        if (! $this->hasCode($user, $profile->bio)) {
+            return $back->with('error', 'verify.code_missing');
+        }
+
+        $player = DB::transaction(function () use ($user, $pilots, $profile): Player {
+            $user->update(['rsi_code' => self::newCode()]);
+
+            return $pilots->award($user, $profile->name);
+        });
+
+        RefreshPlayerProfile::dispatch($player);
+
+        return to_route('account')->with('status', 'verify.done');
+    }
+
+    /**
+     * The pilot named in the link, else the first one of this account that is not verified yet.
+     */
+    private function pilotToVerify(Request $request): ?string
+    {
+        $name = $request->query('pilot');
+
+        if (is_string($name) && preg_match(Player::NAME_PATTERN, $name) === 1) {
+            return $name;
+        }
+
+        return $request->user()->players()->whereNull('verified_at')->oldest('id')->value('name');
+    }
+
+    private function hasCode(User $user, string $bio): bool
+    {
+        if ($user->rsi_code === null) {
+            return false;
+        }
+
+        preg_match_all('/\[sc-killboard:\s*([A-Za-z0-9]+)\s*\]/i', $bio, $matches);
+
+        foreach ($matches[1] as $code) {
+            if (hash_equals($user->rsi_code, Str::upper($code))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function newCode(): string
+    {
+        return Str::upper(Str::random(10));
+    }
+}

@@ -1,0 +1,7 @@
+# "npm run build" and "build/build.sh" write these.
+/frontend/node_modules
+/frontend/dist/*
+!/frontend/dist/.gitkeep
+/dist
+*.syso
+/build/notice.txt

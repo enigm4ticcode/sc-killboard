@@ -1,0 +1,58 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import { useAction, useApp } from '../app';
+import { has, t } from '../text';
+import ConnectCode from './ConnectCode.vue';
+import KillRow from './KillRow.vue';
+import Mark from './Mark.vue';
+import ProblemPanel from './ProblemPanel.vue';
+
+const { state } = useApp();
+const { run } = useAction();
+
+const note = computed(() => {
+    const key = `note.${state.problem?.code}`;
+    return has(key) ? t(key) : '';
+});
+</script>
+
+<template>
+    <section class="block" aria-live="polite">
+        <template v-if="state.account.state === 'linking'">
+            <h1>{{ t('mood.linking') }}</h1>
+            <ConnectCode />
+        </template>
+        <ProblemPanel v-else-if="state.problem && !state.problem.optional" />
+        <div v-else class="mood">
+            <span class="badge" :class="{ on: state.mood === 'recording' }"><Mark /></span>
+            <div>
+                <h1>{{ t(state.mood === 'recording' ? 'mood.recording' : 'mood.waiting') }}</h1>
+                <p>{{ t(state.mood === 'recording' ? 'mood.recording_text' : 'mood.waiting_text') }}</p>
+            </div>
+        </div>
+        <p v-if="note" class="note">{{ note }}</p>
+        <p v-if="state.newVersion && state.problem?.code !== 'update_required'" class="note">
+            {{ t('update.text', { version: state.newVersion.version }) }}
+            <button type="button" class="link" @click="run('OpenPage', 'update')">{{ t('update.button') }}</button>
+        </p>
+    </section>
+
+    <section v-if="state.pilot || state.account.name" class="block who">
+        <template v-if="state.pilot">
+            <h2 class="hidden">{{ t('pilot.title') }}</h2>
+            <!-- A long name breaks after "_" or "-". -->
+            <p class="display pilot"><template v-for="(part, index) in state.pilot.name.split(/(?<=[_-])/)" :key="index">{{ part }}<wbr /></template></p>
+        </template>
+        <p class="second">
+            <span v-if="state.pilot?.verified">{{ t('pilot.verified') }}</span>
+            <span v-if="state.account.name">{{ t('connect.done', { name: state.account.name }) }}</span>
+        </p>
+    </section>
+
+    <section class="block">
+        <h2>{{ t('kills.title') }}</h2>
+        <ul v-if="state.kills.length" class="kills"><KillRow v-for="kill in state.kills" :key="kill.key" :kill="kill" /></ul>
+        <p v-else class="second">{{ t('kills.empty') }}</p>
+        <button v-if="state.account.killsUrl" type="button" class="quiet wide" @click="run('OpenPage', 'kills')">{{ t('kills.website') }}</button>
+    </section>
+</template>

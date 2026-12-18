@@ -2,66 +2,101 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Casts\Attribute;
+use Database\Factories\PlayerFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
-use Laravel\Scout\Searchable;
 
+/**
+ * A Star Citizen pilot. Names keep the spelling the game uses; name_key is the lower-case form that
+ * makes them unique and that lookups go through. Somebody who asked to be removed stays as a pilot without
+ * their name; "removed_key" recognizes the name when it is reported again (App\Services\Kills\Moderation).
+ */
+#[Fillable(['name', 'user_id', 'organization_id', 'avatar', 'verified_at', 'profile_checked_at'])]
 class Player extends Model
 {
-    use Notifiable, Searchable;
+    /** @use HasFactory<PlayerFactory> */
+    use HasFactory;
 
-    protected $table = 'players';
+    /** Characters RSI allows in a handle. */
+    public const NAME_PATTERN = '/^[A-Za-z0-9_-]{1,60}$/';
 
-    protected $fillable = [
-        'id',
-        'user_id',
-        'game_id',
-        'name',
-        'organization_id',
-        'avatar',
-    ];
+    /** What a removed pilot is called from then on. Nobody can report under such a name or claim it. */
+    public const REMOVED_NAME_PATTERN = '/^Removed_Pilot_\d+$/i';
 
-    public function toSearchableArray(): array
+    protected function casts(): array
     {
         return [
-            'id' => (int) $this->id,
-            'game_id' => $this->game_id,
-            'name' => $this->name,
-            'organization_id' => $this->organization_id,
-            'avatar' => $this->avatar,
+            'verified_at' => 'datetime',
+            'profile_checked_at' => 'datetime',
         ];
     }
 
-    protected function avatar(): Attribute
+    protected static function booted(): void
     {
-        return Attribute::make(
-            get: fn (?string $value) => ! empty($value) && Str::contains($value, 'http')
-                ? $value
-                : "https://robertsspaceindustries.com/$value"
-        );
+        static::saving(function (Player $player): void {
+            $player->name_key = self::key($player->name);
+        });
     }
 
-    public function kills(): HasMany
+    public static function key(string $name): string
     {
-        return $this->hasMany(Kill::class, 'killer_id', 'id');
+        return Str::lower(trim($name));
     }
 
-    public function losses(): HasMany
+    /**
+     * Recognizes a removed pilot's name without keeping it.
+     */
+    public static function removedKey(string $name): string
     {
-        return $this->hasMany(Kill::class, 'victim_id', 'id');
+        return hash('sha256', self::key($name));
     }
 
+    public static function findByName(string $name): ?self
+    {
+        return self::query()->where('name_key', self::key($name))->first();
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'user_id', 'id');
+        return $this->belongsTo(User::class);
     }
 
+    /**
+     * @return BelongsTo<Organization, $this>
+     */
     public function organization(): BelongsTo
     {
-        return $this->belongsTo(Organization::class, 'organization_id', 'id');
+        return $this->belongsTo(Organization::class);
+    }
+
+    /**
+     * @return HasMany<PlayerGameId, $this>
+     */
+    public function gameIds(): HasMany
+    {
+        return $this->hasMany(PlayerGameId::class);
+    }
+
+    /**
+     * @return HasMany<Kill, $this>
+     */
+    public function kills(): HasMany
+    {
+        return $this->hasMany(Kill::class, 'killer_id');
+    }
+
+    /**
+     * @return HasMany<Kill, $this>
+     */
+    public function losses(): HasMany
+    {
+        return $this->hasMany(Kill::class, 'victim_id');
     }
 }

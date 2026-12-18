@@ -1,0 +1,166 @@
+<?php
+
+namespace App\Services\Kills;
+
+use App\Models\AppLink;
+use App\Models\Kill;
+use App\Models\KillReport;
+use App\Models\PlaceSighting;
+use App\Models\Player;
+use App\Models\PlayerGameId;
+use App\Models\Ship;
+use App\Models\User;
+use App\Services\Board;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * What the owner of the site does when a person cheats, or asks to be taken off the board.
+ */
+class Moderation
+{
+    public function __construct(
+        private readonly KillMerger $merger,
+        private readonly Pilots $pilots,
+        private readonly Board $board,
+    ) {}
+
+    /**
+     * Everything the account behind this report has reported, also after that account was deleted.
+     *
+     * @return Builder<KillReport>
+     */
+    public function reportsOfTheSameAccount(KillReport $report): Builder
+    {
+        return $report->user_id !== null
+            ? KillReport::query()->where('user_id', $report->user_id)
+            : KillReport::query()->where('former_account', $report->former_account ?? '');
+    }
+
+    /**
+     * Takes back everything the account behind this report has reported. Kills nobody else reported disappear; the
+     * others become what the remaining reports say.
+     *
+     * @return int how many kills disappeared
+     */
+    public function removeReports(KillReport $report): int
+    {
+        $removed = DB::transaction(function () use ($report): int {
+            $removed = 0;
+            $players = collect();
+            $ships = collect();
+
+            $this->reportsOfTheSameAccount($report)->with('kill')->lazyById()->each(
+                function (KillReport $report) use (&$removed, $players, $ships): void {
+                    $kill = $report->kill;
+                    $players->push($report->killer_id, $kill->killer_id, $kill->victim_id);
+                    $ships->push($kill->ship_id, $kill->killer_ship_id);
+                    $this->forgetNumber($report, $kill);
+                    $report->delete();
+
+                    if ($kill->reports()->exists()) {
+                        $this->merger->merge($kill);
+                    } else {
+                        $kill->delete();
+                        $removed++;
+                    }
+                },
+            );
+
+            PlaceSighting::query()->where('user_id', $report->user_id)->delete();
+            $this->deleteUnused($players, $ships);
+
+            return $removed;
+        });
+
+        $this->board->refresh();
+
+        return $removed;
+    }
+
+    /**
+     * Ends all access of an account and gives back its pilots. The account itself stays, or its owner could simply
+     * sign in again.
+     */
+    public function ban(User $user): void
+    {
+        DB::transaction(function () use ($user): void {
+            $user->forceFill(['banned_at' => now(), 'remember_token' => Str::random(60)])->save();
+            $user->tokens()->delete();
+            $user->players->each($this->release(...));
+            AppLink::query()->whereBelongsTo($user)->delete();
+            DB::table(config('session.table'))->where('user_id', $user->id)->delete();
+        });
+    }
+
+    /**
+     * Makes a pilot nobody's, with no game number, as if their app had never reported anything. Their kills stay.
+     */
+    public function release(Player $player): void
+    {
+        DB::transaction(function () use ($player): void {
+            $this->pilots->forgetNumbers($player);
+            $player->update(['user_id' => null, 'verified_at' => null]);
+        });
+
+        $this->board->refresh();
+    }
+
+    /**
+     * Takes a pilot's name, picture and organization off the board for good. Their kills stay, as those of a pilot
+     * without a name, and so will everything that is reported about them later.
+     */
+    public function anonymize(Player $player): void
+    {
+        $player->forceFill([
+            'removed_key' => Player::removedKey($player->name),
+            'name' => "Removed_Pilot_{$player->id}",
+            'user_id' => null,
+            'verified_at' => null,
+            'organization_id' => null,
+            'avatar' => null,
+        ])->save();
+
+        $this->board->refresh();
+    }
+
+    /**
+     * A name that was learned for a number from this report is as doubtful as the report. The report does not say
+     * which number that was, but a number it brought was stored in the same request, right before the report.
+     */
+    private function forgetNumber(KillReport $report, Kill $kill): void
+    {
+        $learned = PlayerGameId::query()->whereNull('confirmed_at')
+            ->where('environment', $kill->environment)->where('player_id', $report->killer_id)
+            ->whereBetween('created_at', [$report->created_at->copy()->subMinute(), $report->created_at])->get();
+
+        foreach ($learned as $number) {
+            Kill::query()->where('environment', $number->environment)->where('victim_game_id', $number->game_id)
+                ->where('victim_id', $number->player_id)->update(['victim_id' => null]);
+            $number->delete();
+        }
+    }
+
+    /**
+     * Pilots and ships that existed only because of the removed reports.
+     *
+     * @param  Collection<int, int|null>  $players
+     * @param  Collection<int, int|null>  $ships
+     */
+    private function deleteUnused(Collection $players, Collection $ships): void
+    {
+        Player::query()->whereKey($players->filter()->unique()->values())
+            ->whereNull('user_id')->whereNull('removed_key')
+            ->whereDoesntHave('kills')->whereDoesntHave('losses')
+            ->whereNotIn('id', KillReport::query()->select('killer_id')->whereNotNull('killer_id'))
+            ->whereDoesntHave('gameIds', fn (Builder $query) => $query->whereNotNull('confirmed_at'))
+            ->delete();
+
+        Ship::query()->whereKey($ships->filter()->unique()->values())->whereNull('details_synced_at')
+            ->whereNotIn('id', Kill::query()->select('ship_id'))
+            ->whereNotIn('id', Kill::query()->select('killer_ship_id')->whereNotNull('killer_ship_id'))
+            ->delete();
+    }
+}

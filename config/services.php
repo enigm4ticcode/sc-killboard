@@ -1,38 +1,24 @@
 <?php
 
+/*
+| Credentials of other services this site talks to.
+*/
+
 return [
 
-    /*
-    |--------------------------------------------------------------------------
-    | Third Party Services
-    |--------------------------------------------------------------------------
-    |
-    | This file is for storing the credentials for third party services such
-    | as Mailgun, Postmark, AWS and more. This file provides the de facto
-    | location for this type of information, allowing packages to have
-    | a conventional file to locate the various service credentials.
-    |
-    */
-
-    'postmark' => [
-        'token' => env('POSTMARK_TOKEN'),
+    'discord' => [
+        'client_id' => env('DISCORD_CLIENT_ID'),
+        'client_secret' => env('DISCORD_CLIENT_SECRET'),
+        'redirect' => env('DISCORD_REDIRECT_URI', rtrim((string) env('APP_URL', 'http://localhost'), '/').'/sign-in/discord/callback'),
+        'avatar_default_extension' => 'webp',
     ],
 
-    'resend' => [
-        'key' => env('RESEND_KEY'),
-    ],
-
-    'ses' => [
-        'key' => env('AWS_ACCESS_KEY_ID'),
-        'secret' => env('AWS_SECRET_ACCESS_KEY'),
-        'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
-    ],
-
-    'slack' => [
-        'notifications' => [
-            'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
-            'channel' => env('SLACK_BOT_USER_DEFAULT_CHANNEL'),
-        ],
+    // Copies of the database go to this private bucket in Cloudflare R2 (README, "Backups").
+    'backups' => [
+        'endpoint' => env('BACKUP_ENDPOINT'),
+        'bucket' => env('BACKUP_BUCKET'),
+        'key' => env('BACKUP_ACCESS_KEY_ID'),
+        'secret' => env('BACKUP_SECRET_ACCESS_KEY'),
     ],
 
 ];

@@ -1,280 +1,890 @@
-@import url('https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700;800;900&family=Rajdhani:wght@300;400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap&subset=latin,latin-ext,cyrillic,cyrillic-ext');
 @import 'tailwindcss';
+@import '@fontsource-variable/saira/wght.css';
 
-@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-@source '../../vendor/masmerise/livewire-toaster/resources/views/*.blade.php';
-@source '../../storage/framework/views/*.php';
-@source '../**/*.blade.php';
-@source '../**/*.js';
+@source '../js';
 
 /*
- |--------------------------------------------------------------------------
- | Theme variables (light / dark)
- |--------------------------------------------------------------------------
+ * One look: a ship computer seen against the stars outside. Everything is blue. Green means a kill and red a
+ * loss, and neither is used for anything else (red also marks what deletes or went wrong).
  */
 :root {
-    /* Light mode - enhanced palette */
-    --bg: 249 250 251; /* gray-50 - softer white */
-    --fg: 17 24 39; /* gray-900 */
-    --muted: 107 114 128; /* gray-500 */
-    --card: 255 255 255;
-    --card-border: 243 244 246; /* gray-100 - lighter separators */
-    --table-hover: 252 252 253; /* very light gray - subtle hover */
-    --table-header: 252 252 253; /* near white - subtle header */
-    --dropdown-hover: 248 250 252; /* slate-50 - very subtle dropdown hover */
-    --accent: 14 165 233; /* sky-500 - more vibrant */
-    --accent-hover: 2 132 199; /* sky-600 */
-    --accent-fg: 255 255 255; /* white for better contrast */
-    --success: 34 197 94; /* green-500 */
-    --warning: 234 179 8; /* yellow-500 */
-    --danger: 239 68 68; /* red-500 */
+    color-scheme: dark;
+    --space: #030b18;
+    --hull: #0a1e39;
+    --hull-2: #12315a;
+    --panel-top: rgb(12 35 65 / 0.87);
+    --panel-end: rgb(5 17 36 / 0.89);
+    --seam: rgb(104 168 226 / 0.3);
+    --seam-2: #6fbcf5;
+    --ink: #ebf6ff;
+    --ink-2: #adcbe8;
+    --field: rgb(2 10 23 / 0.82);
+    --cell: rgb(111 188 245 / 0.2);
+    --arc: #49b1ff;
+    --arc-2: #85d0ff;
+    --on-arc: #02101f;
+    --kill: #4ff3a3;
+    --loss: #ff7378;
 }
 
-/* Dark mode - Space Black (OLED/True Dark) */
-.dark[data-theme="space-black"] {
-    --bg: 10 10 10; /* near-black #0a0a0a */
-    --fg: 250 250 250; /* near-white text */
-    --muted: 163 163 163; /* gray-400 - muted text */
-    --card: 18 18 18; /* very dark gray card #121212 */
-    --card-border: 5 5 5; /* near-black border #050505 */
-    --table-hover: 25 25 25; /* subtle hover #191919 */
-    --table-header: 20 20 20; /* dark header #141414 */
-    --dropdown-hover: 30 30 30; /* dropdown hover #1e1e1e */
-    --accent: 56 189 248; /* sky-400 - bright cyan accent */
-    --accent-hover: 125 211 252; /* sky-300 - lighter cyan */
-    --accent-fg: 10 10 10; /* dark bg for contrast on accent */
-    --success: 74 222 128; /* green-400 */
-    --warning: 250 204 21; /* yellow-400 */
-    --danger: 248 113 113; /* red-400 */
+@theme inline {
+    --color-*: initial;
+    --color-space: var(--space);
+    --color-hull: var(--hull);
+    --color-hull-2: var(--hull-2);
+    --color-seam: var(--seam);
+    --color-ink: var(--ink);
+    --color-ink-2: var(--ink-2);
+    --color-field: var(--field);
+    --color-cell: var(--cell);
+    --color-arc: var(--arc);
+    --color-arc-2: var(--arc-2);
+    --color-on-arc: var(--on-arc);
+    --color-kill: var(--kill);
+    --color-loss: var(--loss);
+    --color-transparent: transparent;
+    --color-current: currentColor;
+    --font-sans: 'Saira Variable', system-ui, -apple-system, 'PingFang SC', 'PingFang TC', 'Microsoft YaHei', 'Microsoft JhengHei',
+        'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
 }
 
-/* Dark mode - Deep Space Blue */
-.dark[data-theme="space-blue"], .dark:not([data-theme]) {
-    --bg: 8 12 24; /* very dark space blue #080c18 */
-    --fg: 226 232 240; /* slate-200 - light blue-white text */
-    --muted: 148 163 184; /* slate-400 - muted text */
-    --card: 13 20 36; /* dark blue card #0d1424 */
-    --card-border: 6 10 20; /* very dark blue border #060a14 */
-    --table-hover: 17 27 45; /* blue hover #111b2d */
-    --table-header: 15 24 40; /* dark blue header #0f1828 */
-    --dropdown-hover: 20 32 52; /* blue dropdown hover #142034 */
-    --accent: 56 189 248; /* sky-400 - bright cyan accent */
-    --accent-hover: 125 211 252; /* sky-300 - lighter cyan */
-    --accent-fg: 8 12 24; /* dark bg for contrast on accent */
-    --success: 74 222 128; /* green-400 */
-    --warning: 250 204 21; /* yellow-400 */
-    --danger: 248 113 113; /* red-400 */
-}
-
-/*
- |--------------------------------------------------------------------------
- | Base styles & typography
- |--------------------------------------------------------------------------
- */
-html {
-    color-scheme: light dark;
-    scroll-behavior: smooth;
-}
-
-body {
-    @apply antialiased;
-    color: rgb(var(--fg));
-    background-color: rgb(var(--bg));
-    font-family: 'Rajdhani', 'Noto Sans SC', 'Noto Sans TC', 'Noto Sans KR', system-ui, -apple-system, sans-serif;
-    font-feature-settings: 'rlig' 1, 'calt' 1;
-    transition: background-color 0.3s ease, color 0.3s ease;
-}
-
-/* Headings use futuristic Exo 2 font with multi-language fallbacks */
-h1, h2, h3, h4, h5, h6,
-.heading-font {
-    font-family: 'Exo 2', 'Noto Sans SC', 'Noto Sans TC', 'Noto Sans KR', system-ui, -apple-system, sans-serif;
-    font-weight: 700;
-    letter-spacing: 0.01em;
-}
-
-.bg-container {
-    /* Ensures background covers the whole page and is fixed */
-    background-size: cover;
-    background-position: center;
-    background-attachment: fixed;
-    background-repeat: no-repeat;
-}
-
-/* Use relative paths so Vite processes assets for production */
-.bg-container { background-image: url('../images/background-mobile.jpg'); }
-
-.text-shadow-md { text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5); }
-
-/* Tablet */
-@media (min-width: 640px) {
-    .bg-container { background-image: url('../images/background-tablet.jpg'); }
-}
-
-/* Desktop */
-@media (min-width: 1024px) {
-    .bg-container { background-image: url('../images/background-pc.jpg'); }
-}
-
-/*
- |--------------------------------------------------------------------------
- | Utility: glass and card
- |--------------------------------------------------------------------------
- */
-.glass {
-    background-color: rgb(var(--card) / 0.75);
-    border: 1px solid rgb(var(--card-border) / 0.5);
-    -webkit-backdrop-filter: blur(12px) saturate(180%);
-    backdrop-filter: blur(12px) saturate(180%);
-    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
-    transition: all 0.3s ease;
-}
-
-.glass:hover {
-    background-color: rgb(var(--card) / 0.85);
-    box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
-}
-
-/* Opaque surface (no transparency, no backdrop blur) */
-.surface {
-    background-color: rgb(var(--card));
-    border-bottom: 1px solid rgb(var(--card-border));
-    box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
-    transition: background-color 0.3s ease;
-}
-
-.card {
-    @apply rounded-none sm:rounded-xl;
-    background-color: rgb(var(--card) / 0.9);
-    border: 1px solid rgb(var(--card-border) / 0.6);
-    border-left: 0;
-    border-right: 0;
-    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-@media (min-width: 640px) {
-    .card {
-        border: 1px solid rgb(var(--card-border) / 0.6);
+@layer base {
+    html {
+        background: var(--space);
+    }
+    body {
+        min-height: 100dvh;
+        color: var(--ink);
+        font: 400 1.0625rem/1.5 var(--font-sans);
+    }
+    /*
+     * Space. It stays where it is while the page moves over it, and follows a little, as far things do
+     * (only where the browser can tie that to the scroll position without any script).
+     */
+    body::before {
+        position: fixed;
+        z-index: -1;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 108vh;
+        height: 108lvh;
+        background: var(--space) image-set(url('../images/space-wide.avif') type('image/avif'), url('../images/space-wide.webp') type('image/webp')) 72% 50% / cover no-repeat;
+        content: '';
+    }
+    @media (max-aspect-ratio: 4/5) {
+        body::before {
+            background-image: image-set(url('../images/space-tall.avif') type('image/avif'), url('../images/space-tall.webp') type('image/webp'));
+        }
+    }
+    #app {
+        display: flex;
+        min-height: 100dvh;
+        flex-direction: column;
+    }
+    a {
+        text-underline-offset: 0.2em;
+        text-decoration-thickness: 1px;
+    }
+    :focus-visible {
+        outline: 2px solid var(--arc-2);
+        outline-offset: 3px;
+    }
+    button,
+    summary,
+    select {
+        cursor: pointer;
+    }
+    h1,
+    h2 {
+        overflow-wrap: anywhere;
+        text-wrap: balance;
+    }
+    h1 {
+        font-size: clamp(2rem, 4vw, 3rem);
+        font-weight: 700;
+        line-height: 1.08;
+    }
+    h2 {
+        font-size: 1.25rem;
+        font-weight: 600;
+        line-height: 1.2;
+    }
+    ::selection {
+        background: var(--arc);
+        color: var(--on-arc);
     }
 }
 
-.card:hover {
-    box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.15), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+@supports (animation-timeline: scroll()) {
+    @media (prefers-reduced-motion: no-preference) {
+        body::before {
+            animation: pass-by linear both;
+            animation-timeline: scroll(root);
+        }
+    }
 }
-
-@media (min-width: 640px) {
-    .card:hover {
-        transform: translateY(-2px);
+@keyframes pass-by {
+    to {
+        transform: translateY(-7.4%);
     }
 }
 
-.container-prose {
-    @apply max-w-[1920px] mx-auto px-0 sm:px-4 md:px-6 lg:px-8 xl:px-12;
+@layer components {
+    /* Names and numbers. */
+    .display {
+        font-family: var(--font-sans);
+        font-weight: 600;
+        /* "anywhere" also lets a column get narrower than the longest name in it. */
+        overflow-wrap: anywhere;
+    }
+    .wrap {
+        width: 100%;
+        max-width: 90rem;
+        margin-inline: auto;
+        padding-inline: max(1rem, env(safe-area-inset-left));
+    }
+    @media (min-width: 48rem) {
+        .wrap {
+            padding-inline: 1.75rem;
+        }
+    }
+
+    /*
+     * The one edge of this site: the lower right corner is cut off, and a bright line closes the cut. Panels,
+     * pictures, buttons and fields all have it, each with a --cut of its own size.
+     */
+    .cut,
+    .panel,
+    .btn,
+    .btn-quiet,
+    .field {
+        clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%);
+    }
+    .cut {
+        --cut: 0.75rem;
+    }
+    .panel,
+    .btn-quiet,
+    .field {
+        --edge: 1.5px;
+        border: 1px solid var(--seam);
+        background-image:
+            linear-gradient(-45deg, transparent calc(var(--cut) * 0.7071), var(--seam-2) 0 calc(var(--cut) * 0.7071 + var(--edge)), transparent 0),
+            linear-gradient(var(--fill, transparent), var(--fill-end, var(--fill, transparent)));
+        background-origin: border-box;
+        background-position: right bottom;
+        background-repeat: no-repeat;
+        background-size:
+            calc(var(--cut) * 1.5) calc(var(--cut) * 1.5),
+            auto;
+    }
+    .panel {
+        --cut: 1.5rem;
+        --fill: var(--panel-top);
+        --fill-end: var(--panel-end);
+        padding: 1.125rem 1rem 1.5rem;
+    }
+    @media (min-width: 40rem) {
+        .panel {
+            padding: 1.125rem 1.25rem 1.5rem;
+        }
+    }
+
+    .link {
+        color: var(--arc-2);
+        text-decoration-line: underline;
+        text-decoration-color: rgb(133 208 255 / 0.5);
+    }
+    .link:hover {
+        text-decoration-color: currentColor;
+    }
+
+    .btn,
+    .btn-quiet {
+        --cut: 0.75rem;
+        display: inline-flex;
+        min-height: 2.875rem;
+        align-items: center;
+        justify-content: center;
+        gap: 0.6rem;
+        padding: 0.375rem 1.5rem;
+        font-weight: 650;
+        line-height: 1.2;
+        text-align: center;
+        transition:
+            background-color 0.15s,
+            border-color 0.15s;
+    }
+    /* The one main action of a page. */
+    .btn {
+        background-color: var(--arc);
+        color: var(--on-arc);
+        font-weight: 700;
+        text-shadow: none;
+    }
+    .btn:hover {
+        background-color: var(--arc-2);
+    }
+    .btn-quiet {
+        --fill: rgb(10 30 57 / 0.72);
+        border-color: rgb(111 188 245 / 0.6);
+    }
+    .btn-quiet:hover {
+        --fill: var(--hull-2);
+        border-color: var(--seam-2);
+    }
+    /* The cut would cut an outline off too, so here it runs inside. */
+    .btn:focus-visible,
+    .btn-quiet:focus-visible,
+    .field:focus-visible {
+        outline-offset: -5px;
+    }
+    .btn:focus-visible {
+        outline-color: var(--on-arc);
+    }
+    .btn:disabled,
+    .btn-quiet:disabled {
+        cursor: progress;
+        opacity: 0.65;
+    }
+    .field {
+        --cut: 0.75rem;
+        --fill: var(--field);
+        width: 100%;
+        min-height: 2.875rem;
+        border-color: rgb(111 188 245 / 0.5);
+        background-color: transparent;
+        color: var(--ink);
+        padding-inline: 1rem;
+        text-overflow: ellipsis;
+    }
+    .field:hover {
+        border-color: var(--seam-2);
+    }
+    .field:focus-visible {
+        outline-offset: -3px;
+    }
+    .field::placeholder {
+        color: var(--ink-2);
+        opacity: 1;
+    }
+    .field option {
+        background: var(--hull);
+        color: var(--ink);
+    }
+    /* Our own arrow: the browser's sticks to the edge of a padded field. */
+    select.field {
+        appearance: none;
+        padding-right: 2.75rem;
+        background-image:
+            linear-gradient(-45deg, transparent calc(var(--cut) * 0.7071), var(--seam-2) 0 calc(var(--cut) * 0.7071 + var(--edge)), transparent 0),
+            linear-gradient(45deg, transparent 50%, var(--ink) 50%), linear-gradient(-45deg, transparent 50%, var(--ink) 50%),
+            linear-gradient(var(--field), var(--field));
+        background-position:
+            right bottom,
+            right 1.5rem center,
+            right 1.125rem center,
+            0 0;
+        background-size:
+            calc(var(--cut) * 1.5) calc(var(--cut) * 1.5),
+            0.375rem 0.375rem,
+            0.375rem 0.375rem,
+            auto;
+    }
+
+    /* Tabs: one bar, the chosen one lit. */
+    .tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem;
+    }
+    .tabs > a {
+        --cut: 0.625rem;
+        display: flex;
+        min-height: 2.75rem;
+        align-items: center;
+        padding: 0.375rem 1.125rem;
+        border: 1px solid var(--seam);
+        background: rgb(6 20 41 / 0.84);
+        clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%);
+        color: var(--ink-2);
+        font-weight: 600;
+    }
+    @media (max-width: 39.99rem) {
+        .tabs > a {
+            padding-inline: 0.75rem;
+            font-size: 0.9375rem;
+        }
+    }
+    .tabs > a:hover {
+        background: var(--hull-2);
+        color: var(--ink);
+    }
+    .tabs > a[aria-current] {
+        border-color: var(--arc-2);
+        background: var(--arc-2);
+        color: var(--on-arc);
+    }
+    .tabs > a:focus-visible {
+        outline-offset: -5px;
+    }
+    .tabs > a[aria-current]:focus-visible {
+        outline-color: var(--on-arc);
+    }
+
+    /* The two sides keep their colors when they are the chosen tab. */
+    .tabs > a.tab-kills[aria-current] {
+        border-color: var(--kill);
+        background: var(--kill);
+    }
+    .tabs > a.tab-losses[aria-current] {
+        border-color: var(--loss);
+        background: var(--loss);
+    }
+
+    /* A panel whose rows reach from edge to edge; what is not a row gets its space from .pad. */
+    .board {
+        padding: 0 0 1.75rem;
+    }
+    .pad {
+        padding-inline: 1rem;
+    }
+    @media (min-width: 40rem) {
+        .pad {
+            padding-inline: 1.25rem;
+        }
+    }
+    .side-lists {
+        display: grid;
+        align-items: start;
+        gap: 1.5rem;
+    }
+    @media (min-width: 44rem) and (max-width: 63.99rem) {
+        .side-lists {
+            grid-template-columns: 1fr 1fr;
+        }
+    }
+
+    /* The title of a page that has no ship outside the window. */
+    .page-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 1rem 2rem;
+        padding-block: 2rem 1.25rem;
+    }
+    /* Words straight on the sky carry a soft shadow of their own, so the nebula may be as bright as it likes. */
+    .page-head > h1,
+    .page-head > label,
+    .shade {
+        position: relative;
+        width: fit-content;
+        max-width: 100%;
+        text-shadow:
+            0 0 1.5rem rgb(3 11 24 / 0.9),
+            0 0 0.5rem rgb(3 11 24 / 0.7);
+    }
+    .page-head > h1::before,
+    .page-head > label::before,
+    .shade::before {
+        position: absolute;
+        z-index: -1;
+        inset: -1rem -1rem;
+        background: rgb(3 11 24 / 0.58);
+        filter: blur(0.9rem);
+        content: '';
+    }
+    @media (min-width: 48rem) {
+        .page-head {
+            padding-block: 2.75rem 1.5rem;
+        }
+    }
+
+    /*
+     * The view through the window. The picture has no edge, it dissolves into space. The words in front of it
+     * keep a shade of their own, so they stay readable before a white hull, a desert or the nebula.
+     */
+    .scene {
+        position: relative;
+        display: grid;
+        gap: 1.5rem;
+        padding-block: 2rem 1.75rem;
+    }
+    .scene-view {
+        margin: -2rem -1rem 0;
+        aspect-ratio: 16 / 9;
+    }
+    .has-ship .scene-words {
+        margin-top: -5.5rem;
+    }
+    .sight {
+        position: relative;
+        mask-image: linear-gradient(to right, transparent, #000 30%, #000 78%, transparent), linear-gradient(to bottom, transparent, #000 16%, #000 62%, transparent);
+        mask-composite: intersect;
+    }
+    .sight::after {
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(to top, rgb(3 11 24 / 0.94) 24%, transparent 60%);
+        content: '';
+    }
+    .scene-words {
+        min-width: 0;
+    }
+    .scene-words.shade {
+        width: auto;
+    }
+    .scene-words.shade::before {
+        inset: -2rem -1rem;
+        background: radial-gradient(closest-side, rgb(3 11 24 / 0.66) 40%, transparent);
+        filter: none;
+    }
+    .scene-beside {
+        position: relative;
+    }
+    @media (min-width: 64rem) {
+        .scene {
+            min-height: 16rem;
+            align-items: center;
+            padding-block: 2rem;
+        }
+        .scene-view {
+            position: absolute;
+            inset: 0 0 0 auto;
+            width: 62%;
+            margin: 0;
+            aspect-ratio: auto;
+        }
+        .has-ship .scene-words {
+            margin-top: 0;
+        }
+        .scene-words {
+            max-width: 41rem;
+        }
+        .scene-words.shade::before {
+            inset: -3rem -5rem;
+        }
+        .has-beside {
+            grid-template-columns: minmax(0, 1fr) minmax(0, 28.5rem);
+            column-gap: 2.5rem;
+            padding-block: 1.5rem;
+        }
+        .has-beside .scene-view {
+            right: 20rem;
+            width: 56%;
+        }
+        /* Long names break before they reach the bright part of the ship. */
+        .has-ship .scene-words {
+            max-width: min(41rem, 48%);
+        }
+        .has-ship.has-beside .scene-words {
+            max-width: 33rem;
+        }
+        .sight::after {
+            background: linear-gradient(to right, rgb(3 11 24 / 0.94) 10%, transparent 55%);
+        }
+    }
+
+    /* Between a small laptop and a desktop the words need the left half for themselves: the ship moves to the right of them. */
+    @media (min-width: 64rem) and (max-width: 86.99rem) {
+        .has-beside {
+            grid-template-columns: minmax(0, 1fr) minmax(0, 26rem);
+        }
+        .has-ship.has-beside .scene-words {
+            max-width: 30rem;
+        }
+        .has-beside .scene-view {
+            right: calc(8rem + (100vw - 64rem) * 0.5625);
+            width: 50%;
+        }
+    }
+
+    /* A ship without a picture: an unlit screen. */
+    .plate {
+        display: grid;
+        width: 100%;
+        height: 100%;
+        align-content: center;
+        justify-items: center;
+        padding: 0.375rem;
+        background: radial-gradient(120% 140% at 50% 130%, rgb(38 92 158 / 0.6), transparent 70%), var(--hull);
+        box-shadow: inset 0 0 0 1px var(--seam);
+        text-align: center;
+    }
+
+    /*
+     * The kill table. A row is a grid, so that the same cells become two or three tight lines where the table is
+     * narrow. How narrow is up to the table, not the screen: it also stands beside a column of rankings.
+     */
+    .kills-box {
+        container-type: inline-size;
+    }
+    .kills,
+    .kills > thead,
+    .kills > tbody {
+        display: block;
+    }
+    .kills > thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+    .kills-day {
+        display: block;
+        border-block: 1px solid var(--seam);
+        background: rgb(73 140 214 / 0.16);
+    }
+    .kills-day > th {
+        display: block;
+        padding: 0.3125rem 0.75rem;
+        line-height: 1.35;
+        text-align: left;
+    }
+    .kills > tbody:first-of-type > .kills-day {
+        border-top-color: transparent;
+    }
+    .kill {
+        position: relative;
+        display: grid;
+        grid-template: 'picture victim' auto 'picture killer' auto 'time where' auto / 5.25rem minmax(0, 1fr);
+        gap: 0.125rem 0.75rem;
+        padding: 0.5625rem 0.75rem;
+        border-top: 1px solid var(--seam);
+        line-height: 1.3;
+    }
+    .kills-day + .kill {
+        border-top: 0;
+    }
+    .kill:hover {
+        background-color: rgb(38 92 158 / 0.34);
+    }
+    .kill > td {
+        display: block;
+        min-width: 0;
+        padding: 0;
+    }
+    /* The link to the kill lies over the whole row; the links to everything else lie over it. */
+    .kill-open::after {
+        position: absolute;
+        inset: 0;
+        content: '';
+    }
+    .kill-open:focus-visible {
+        outline: none;
+    }
+    .kill-open:focus-visible::after {
+        outline: 2px solid var(--arc-2);
+        outline-offset: -3px;
+    }
+    .kill a:not(.kill-open) {
+        position: relative;
+        z-index: 1;
+    }
+    .kill a:not(.kill-open):hover {
+        text-decoration-line: underline;
+    }
+    .kill-time {
+        grid-area: time;
+        font-size: 0.9375rem;
+    }
+    /* "Kill 09:32" side by side, or one above the other where the word is longer ("Abschuss"). */
+    .kill > .kill-time {
+        display: flex;
+        flex-wrap: wrap;
+        align-content: start;
+        column-gap: 0.375rem;
+    }
+    .kill-ago {
+        display: none;
+        color: var(--ink-2);
+        font-size: 0.8438rem;
+    }
+    .kill-picture {
+        grid-area: picture;
+        height: 2.9375rem;
+    }
+    .kill-where {
+        grid-area: where;
+    }
+    .kill-victim {
+        grid-area: victim;
+    }
+    .kill-killer {
+        grid-area: killer;
+    }
+    .kill > .kill-where,
+    .kill-party {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        column-gap: 0.5rem;
+        font-size: 0.9375rem;
+    }
+    .kill > .kill-victim,
+    .kill > .kill-killer {
+        display: grid;
+        grid-template-columns: 3.625rem minmax(0, 1fr);
+        align-items: baseline;
+    }
+    .kill-name {
+        text-wrap: balance;
+    }
+    .kill-more {
+        display: contents;
+    }
+    .kill-picture .plate {
+        padding: 0.125rem 0.25rem;
+    }
+    .kill-picture .plate > .display {
+        font-size: 0.6875rem;
+    }
+    .kill-place .display {
+        font: inherit;
+    }
+    .kill-org {
+        color: var(--ink-2);
+    }
+    .kill-org:hover {
+        color: var(--ink);
+    }
+    .kill-role {
+        color: var(--ink-2);
+        font-size: 0.8438rem;
+    }
+    .kill-test {
+        border: 1px solid var(--seam-2);
+        padding-inline: 0.3125rem;
+        font-size: 0.8125rem;
+        line-height: 1.4;
+    }
+    /* In the tight lines only what is needed to tell the kill; the rest is one tap away. */
+    @container (max-width: 43.99rem) {
+        .kill-victim .kill-org,
+        .kill-killer .kill-more {
+            display: none;
+        }
+    }
+    @container (min-width: 44rem) {
+        .kills > thead {
+            position: static;
+            width: auto;
+            height: auto;
+            clip-path: none;
+        }
+        .kills > thead > tr,
+        .kill {
+            display: grid;
+            grid-template: none / 4.5rem 5.75rem minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1.5fr);
+            align-items: center;
+            gap: 0 0.875rem;
+            padding-inline: 1.25rem;
+        }
+        .kills > thead th {
+            padding-bottom: 0.375rem;
+            color: var(--ink-2);
+            font-size: 0.9063rem;
+            font-weight: 500;
+            text-align: left;
+        }
+        .board > .kills-box:first-child > .kills > thead {
+            padding-top: 0.875rem;
+        }
+        .kills-day > th {
+            padding-inline: 1.25rem;
+        }
+        .kill {
+            min-height: 3.875rem;
+            padding-block: 0.3125rem;
+            line-height: 1.25;
+        }
+        .kill > td {
+            grid-area: auto;
+        }
+        .kill > .kill-time {
+            display: block;
+            font-size: 1rem;
+        }
+        .kill-time > strong,
+        .kill-ago {
+            display: block;
+        }
+        .kill-picture {
+            height: 3.25rem;
+        }
+        .kill > .kill-where,
+        .kill > .kill-victim,
+        .kill > .kill-killer,
+        .kill-party {
+            display: block;
+        }
+        .kill-role {
+            display: none;
+        }
+        .kill-name,
+        .kill-place {
+            display: block;
+            font-size: 1rem;
+        }
+        .kill-place {
+            font-weight: 550;
+        }
+        .kill-more {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            column-gap: 0.625rem;
+            font-size: 0.9063rem;
+        }
+    }
+
+    /* On the pages of a pilot, an organization and a ship the whole row says which side it was on. */
+    .is-kill,
+    .side-kill {
+        background-image: linear-gradient(90deg, rgb(14 132 76 / 0.56), rgb(14 132 76 / 0.32));
+    }
+    .is-loss,
+    .side-loss {
+        background-image: linear-gradient(90deg, rgb(168 24 28 / 0.56), rgb(168 24 28 / 0.34));
+    }
+    .is-kill .kill-org,
+    .is-loss .kill-org {
+        color: #c6dcf2;
+    }
+
+    /* In a running sentence a name goes to the next line as a whole, if it fits there, and keeps its "’s" beside it. */
+    .sentence {
+        text-wrap: wrap;
+    }
+    .sentence .display {
+        display: inline-block;
+        max-width: 100%;
+        text-wrap: balance;
+    }
+    .glued {
+        white-space: nowrap;
+    }
+    .glued .display {
+        white-space: normal;
+    }
+    /* A name that needs two lines anyway flows on, so that the "’s" follows its last letter. */
+    .sentence .glued .is-long {
+        display: inline;
+    }
+    @media (max-width: 22.5rem) {
+        .sentence .glued .display {
+            display: inline;
+        }
+    }
+    .sentence a:hover .display {
+        text-decoration-line: underline;
+    }
+
+    /* Six ships side by side: one long window with thin bars, and the one cut corner of every panel here. */
+    .window {
+        --cut: 1.5rem;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 2px;
+        clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%);
+    }
+    .pane {
+        position: relative;
+        display: grid;
+        min-height: 9.5rem;
+        align-items: end;
+        overflow: hidden;
+        background: var(--hull);
+    }
+    .pane-picture {
+        position: absolute;
+        inset: 0;
+        transition: scale 0.35s;
+    }
+    .pane:hover .pane-picture {
+        scale: 1.05;
+    }
+    /* No position of its own, so that the link inside can reach over the whole pane. */
+    .pane-words {
+        z-index: 1;
+        padding: 1.75rem 0.75rem 0.5625rem;
+        background: linear-gradient(to top, rgb(3 11 24 / 0.9) 40%, rgb(3 11 24 / 0.66) 72%, transparent);
+        line-height: 1.25;
+    }
+    .pane-words a:not(.pane-open) {
+        position: relative;
+        z-index: 1;
+    }
+    .pane-words .display {
+        font-weight: 600;
+    }
+    .pane-open {
+        font-size: 1.0625rem;
+    }
+    .pane-open::after {
+        position: absolute;
+        inset: 0;
+        content: '';
+    }
+    .pane-open:focus-visible {
+        outline: none;
+    }
+    .pane-open:focus-visible::after {
+        outline: 2px solid var(--arc-2);
+        outline-offset: -4px;
+    }
+    .pane-who {
+        margin-top: 0.125rem;
+        font-size: 0.875rem;
+    }
+    .pane .plate {
+        align-content: start;
+        padding-top: 1.25rem;
+    }
+    @media (min-width: 40rem) {
+        .window {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+    }
+    @media (min-width: 64rem) {
+        .window:not(.is-narrow) {
+            grid-template-columns: repeat(max(var(--panes, 6), 4), minmax(0, 1fr));
+        }
+    }
+
+    /* A kill that came in while the page was open lights up once. */
+    @media (prefers-reduced-motion: no-preference) {
+        .arrived {
+            animation: arrive 2.4s ease-out;
+        }
+    }
+}
+@keyframes arrive {
+    0% {
+        background-color: rgb(73 177 255 / 0.42);
+    }
 }
 
-/*
- |--------------------------------------------------------------------------
- | Forms & buttons
- |--------------------------------------------------------------------------
- */
-.btn-primary {
-    @apply inline-flex items-center justify-center px-5 py-2.5 rounded-lg font-medium transition-all duration-200;
-    color: rgb(var(--accent-fg));
-    background-color: rgb(var(--accent));
-    box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+/* Inertia's progress bar; its own <style> element would break the Content-Security-Policy. */
+#nprogress {
+    pointer-events: none;
 }
-
-.btn-primary:hover {
-    background-color: rgb(var(--accent-hover));
-    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
-    transform: translateY(-1px);
+#nprogress .bar {
+    position: fixed;
+    z-index: 50;
+    inset: 0 0 auto 0;
+    height: 3px;
+    background: var(--arc);
 }
-
-.btn-primary:active {
-    transform: translateY(0);
-    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-}
-
-.btn-primary:focus-visible {
-    @apply outline-none ring-2 ring-offset-2;
-    ring-color: rgb(var(--accent) / 0.5);
-    ring-offset-color: rgb(var(--bg));
-}
-
-.input {
-    @apply w-full rounded-lg border px-4 py-2.5 outline-none transition-all duration-200;
-    border-color: rgb(var(--card-border));
-    background-color: rgb(var(--card));
-    color: rgb(var(--fg));
-    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-}
-
-.input:hover {
-    border-color: rgb(var(--muted));
-}
-
-.input:focus {
-    @apply ring-2;
-    ring-color: rgb(var(--accent) / 0.3);
-    border-color: rgb(var(--accent));
-    box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1);
-}
-
-.input::placeholder {
-    color: rgb(var(--muted));
-}
-
-/*
- |--------------------------------------------------------------------------
- | Star Citizen HUD-inspired styling (Angular Brackets)
- |--------------------------------------------------------------------------
- */
-
-/* Angular HUD header with SC MobiGlas aesthetic */
-.sc-hud-header {
-    position: relative;
-    letter-spacing: 0.025em;
-    clip-path: polygon(
-        0 0,
-        calc(100% - 8px) 0,
-        100% 8px,
-        100% 100%,
-        8px 100%,
-        0 calc(100% - 8px)
-    );
-}
-
-/* Subtle grid pattern background */
-.sc-grid-pattern {
-    background-image:
-        linear-gradient(0deg, transparent 95%, rgb(var(--accent) / 0.015) 100%),
-        linear-gradient(90deg, transparent 95%, rgb(var(--accent) / 0.015) 100%);
-    background-size: 20px 20px;
-}
-
-/* Holographic glow effect for Deep Space Blue theme only */
-.dark[data-theme="space-blue"] .sc-hud-glow {
-    box-shadow:
-        0 0 8px rgb(var(--accent) / 0.08),
-        inset 0 1px 0 rgb(var(--accent) / 0.08),
-        inset 0 -1px 0 rgb(var(--accent) / 0.05);
-}
-
-/* Optional: Add layered border effect */
-.sc-layered-border {
-    border-top: 1px solid rgb(var(--accent) / 0.15);
-    border-bottom: 1px solid rgb(var(--accent) / 0.15);
-}
-
-/*
- |--------------------------------------------------------------------------
- | Accessibility & motion
- |--------------------------------------------------------------------------
- */
-[x-cloak] { display: none !important; }
 
 @media (prefers-reduced-motion: reduce) {
-    * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
-    .scan-line::after { animation: none !important; }
+    *,
+    ::before,
+    ::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+    }
 }

@@ -1,0 +1,23 @@
+<script setup lang="ts">
+import { Head, usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
+
+const props = defineProps<{ title?: string; description?: string; image?: string | null }>();
+const page = usePage();
+const url = computed(() => page.props.appUrl + page.url.split('?')[0]);
+const picture = computed(() => page.props.appUrl + (props.image ?? '/share.png'));
+</script>
+
+<template>
+    <Head :title="title">
+        <meta v-if="description" head-key="description" name="description" :content="description" />
+        <link head-key="canonical" rel="canonical" :href="url" />
+        <meta head-key="og:type" property="og:type" content="website" />
+        <meta head-key="og:site_name" property="og:site_name" content="SC Killboard" />
+        <meta head-key="og:title" property="og:title" :content="title ?? 'SC Killboard'" />
+        <meta v-if="description" head-key="og:description" property="og:description" :content="description" />
+        <meta head-key="og:url" property="og:url" :content="url" />
+        <meta head-key="og:image" property="og:image" :content="picture" />
+        <meta head-key="twitter:card" name="twitter:card" content="summary_large_image" />
+    </Head>
+</template>

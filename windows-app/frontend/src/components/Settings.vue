@@ -1,0 +1,129 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import { useAction, useApp } from '../app';
+import community from '../assets/made-by-the-community.webp';
+import { t, type TextKey } from '../text';
+
+const { state } = useApp();
+const log = useAction();
+const telemetry = useAction();
+const source = useAction();
+const choice = useAction();
+const account = useAction();
+
+const telemetryIs = computed<TextKey | null>(() => {
+    if (['waiting', 'live', 'locked'].includes(state.telemetry.state)) {
+        return 'settings.telemetry_is_on';
+    }
+    if (state.telemetry.switchedOn) {
+        return state.telemetry.state === 'not_offered' ? 'settings.telemetry_missing' : 'settings.telemetry_restart';
+    }
+
+    return state.telemetry.canSwitchOn ? null : 'settings.telemetry_unknown';
+});
+
+const sure = ref(false);
+async function disconnect(): Promise<void> {
+    await account.run('Disconnect');
+    sure.value = false;
+}
+
+/** A choice that could not be saved is not made, so the checkbox goes back. */
+async function set(method: 'SetStartWithWindows' | 'SetNotifications' | 'SetLogOnly', event: Event, action = choice): Promise<void> {
+    const box = event.target as HTMLInputElement;
+    const wanted = box.checked;
+    await action.run(method, wanted);
+    if (action.failure.value) {
+        box.checked = !wanted;
+    }
+}
+</script>
+
+<template>
+    <div class="settings">
+        <h1>{{ t('app.settings') }}</h1>
+
+        <section class="block">
+            <h2>{{ t('settings.log') }}</h2>
+            <p class="second">{{ t('settings.log_text') }}</p>
+            <template v-if="state.gameLog.path">
+                <p class="path">{{ state.gameLog.path }}</p>
+                <p class="second">{{ t(state.gameLog.automatic ? 'settings.log_automatic' : 'settings.log_chosen') }}</p>
+            </template>
+            <p v-else>{{ t('settings.log_none') }}</p>
+            <p class="actions">
+                <button type="button" class="quiet" :disabled="log.busy.value" @click="log.run('ChooseGameLog')">
+                    {{ t(state.gameLog.path ? 'settings.log_choose' : 'action.choose') }}
+                </button>
+                <button v-if="!state.gameLog.automatic" type="button" class="link" :disabled="log.busy.value" @click="log.run('FindGame')">
+                    {{ t('settings.log_find') }}
+                </button>
+            </p>
+            <p v-if="log.failure.value" class="failure" role="alert">{{ log.failure.value }}</p>
+        </section>
+
+        <section class="block">
+            <h2>{{ t('settings.telemetry') }}</h2>
+            <p class="second">{{ t('settings.telemetry_text') }}</p>
+            <p v-if="state.telemetry.logOnlyForAll">{{ t('settings.log_only_for_all') }}</p>
+            <template v-else>
+                <template v-if="!state.telemetry.logOnly">
+                    <p v-if="telemetryIs">{{ t(telemetryIs) }}</p>
+                    <button v-else type="button" class="quiet" :disabled="telemetry.busy.value" @click="telemetry.run('EnableTelemetry')">
+                        {{ t('settings.telemetry_on') }}
+                    </button>
+                    <p v-if="telemetry.failure.value" class="failure" role="alert">{{ telemetry.failure.value }}</p>
+                </template>
+                <label class="check">
+                    <input type="checkbox" :checked="state.telemetry.logOnly" @change="set('SetLogOnly', $event, source)" />
+                    {{ t('settings.log_only') }}
+                </label>
+                <p v-if="source.failure.value" class="failure" role="alert">{{ source.failure.value }}</p>
+            </template>
+        </section>
+
+        <section class="block">
+            <label class="check">
+                <input type="checkbox" :checked="state.startWithWindows" @change="set('SetStartWithWindows', $event)" />
+                {{ t('settings.start') }}
+            </label>
+            <label class="check">
+                <input type="checkbox" :checked="state.notifications" @change="set('SetNotifications', $event)" />
+                {{ t('settings.notifications') }}
+            </label>
+            <p v-if="choice.failure.value" class="failure" role="alert">{{ choice.failure.value }}</p>
+        </section>
+
+        <section class="block">
+            <h2>{{ t('settings.account') }}</h2>
+            <template v-if="state.account.state === 'connected'">
+                <p>{{ state.account.name ? t('connect.done', { name: state.account.name }) : t('connect.done_nameless') }}</p>
+                <button v-if="!sure" type="button" class="quiet" @click="sure = true">{{ t('settings.disconnect') }}</button>
+                <template v-else>
+                    <p>{{ t('settings.disconnect_sure') }}</p>
+                    <p class="actions">
+                        <button type="button" class="quiet danger" :disabled="account.busy.value" @click="disconnect">{{ t('settings.disconnect_yes') }}</button>
+                        <button type="button" class="link" @click="sure = false">{{ t('settings.disconnect_no') }}</button>
+                    </p>
+                </template>
+            </template>
+            <p v-else>{{ t('settings.account_none') }}</p>
+            <p v-if="account.failure.value" class="failure" role="alert">{{ account.failure.value }}</p>
+        </section>
+
+        <section class="block">
+            <p>{{ t('settings.version', { version: state.version }) }}</p>
+            <p v-if="state.newVersion">
+                {{ t('update.text', { version: state.newVersion.version }) }}
+                <button type="button" class="link" @click="account.run('OpenPage', 'update')">{{ t('update.button') }}</button>
+            </p>
+            <div class="fan">
+                <img :src="community" alt="Star Citizen, made by the community" width="72" height="72" />
+                <div>
+                    <p>{{ t('settings.fan_project') }}</p>
+                    <p>{{ t('settings.fan') }}</p>
+                </div>
+            </div>
+        </section>
+    </div>
+</template>

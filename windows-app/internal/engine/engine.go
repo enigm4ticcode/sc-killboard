@@ -1,0 +1,517 @@
+// Package engine is the whole app without a window: it finds the game, follows Game.log and the telemetry, and
+// reports kills to the site.
+//
+// # For the shell
+//
+//	e, err := engine.New(engine.Options{
+//		Version:  version,
+//		OnStatus: func(s engine.Status) { ... }, // after every change, one call at a time
+//		OnKill:   func(k engine.Kill) { ... },   // show a notification for this kill
+//	})
+//	e.Start()
+//	defer e.Stop()
+//
+// New fails only when the app cannot work at all: no folder for its files, or a wrong address of the site.
+// OnStatus and OnKill run on the engine's own goroutines. They may call Status, but must not wait for Stop.
+//
+// Methods for the window; all are safe to call from any goroutine:
+//
+// Call Start before StartLink.
+//
+//	Status() Status                      the current state, the same value OnStatus gets
+//	StartLink(ctx) (Link, error)         ask the site for a code; open Link.ConnectURL in the browser right away.
+//	                                     The status becomes "linking", then "connected" by itself
+//	CancelLink()                         stop waiting for the approval
+//	Disconnect(ctx) error                forget the account on this PC; waiting kills stay
+//	SetGameLogPath(path) error           a Game.log, a channel folder or the StarCitizen folder picked by hand;
+//	                                     game.ErrNotTheGame when it is none of these, and nothing changes
+//	UseAutomaticPath() error             find the game again
+//	SetLogOnly(bool) error               use Game.log alone and leave the telemetry out
+//	EnableTelemetry() error              write the setting into the game's user.cfg. Only call it when the person
+//	                                     clicked the button. The game has to be restarted afterwards
+//	SetNotifications(bool) error
+//	SetStartWithWindows(bool) error      only remembers the choice; the shell registers the app with Windows
+//	FinishSetup() error                  the person has been through the first start
+//	TellAboutTray() bool                 true once: say that the app goes on without its window
+//	Retry()                              send waiting kills now, e.g. when the window opens
+//
+// Status.Problem is the one thing to show. Its codes, and what the person can do:
+//
+//	update_required     this version is too old for the site           button: URL, the new version
+//	link_expired        nobody approved the code in 15 minutes         button: StartLink
+//	reconnect           the site forgot this PC ("Connect this PC again")  button: StartLink
+//	not_connected       first start                                    button: StartLink
+//	game_not_found      no Star Citizen folder, or the picked one is gone  button: pick a folder, SetGameLogPath
+//	log_unreadable      Windows does not let the app open Game.log     tell them to check the folder's permissions
+//	log_not_understood  kills are held back, the log does not say who plays; a new version of the app is needed.
+//	                    It finds those since the game's last start, because it reads the log from the beginning
+//	name_taken          another account uses this pilot name           button: URL, the page that settles it.
+//	                                                                   Kills are kept, and go out when it is settled
+//	offline             the site cannot be reached, kills wait         nothing to do          (optional)
+//	restart_game        telemetry is on from the game's next start     restart the game       (optional)
+//	telemetry_off       place and ship would be more exact with it     button: EnableTelemetry (optional)
+//	telemetry_locked    the game refuses the saved passphrase          restart the game       (optional)
+//
+// URLs in Status come from the site and are https (or this computer during development), so they can be opened.
+// Names of pilots contain only letters, digits, "_" and "-".
+package engine
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/api"
+	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/game"
+	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/gamelog"
+	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/queue"
+	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/secret"
+	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/settings"
+	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/telemetry"
+	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/tracker"
+)
+
+var (
+	pollEvery = 500 * time.Millisecond
+	// How often to look which channel is played and whether the game runs.
+	lookEvery = 5 * time.Second
+	// How often to look for installed games and at the telemetry setting.
+	searchEvery = time.Minute
+	// A game that started this long ago would have its telemetry up.
+	telemetryStartup = 2 * time.Minute
+	sessionEvery     = time.Hour
+	sessionRetry     = time.Minute
+	// How often a frame of the telemetry is read.
+	frameEvery = telemetry.SampleEvery
+)
+
+const (
+	maxKills = 20
+	// Older kills, e.g. from a log that is read late, do not pop up.
+	newsAge = 10 * time.Minute
+	// Opening the log may fail for a moment while the game replaces it.
+	toleratedFailures = 6
+)
+
+// Options configure an engine. Only Version is required.
+type Options struct {
+	// Version of this app: numbers with dots, e.g. "1.0.0". The site refuses anything else.
+	Version string
+	// Folder for settings and waiting kills. Default: %APPDATA%\SC Killboard.
+	Folder string
+	// BaseURL of the site. Default: the address built into the app.
+	BaseURL string
+
+	OnStatus func(Status)
+	// OnKill is called once for each new kill by or of the pilot that the site accepted, while notifications are on.
+	OnKill func(Kill)
+	// Logger gets technical messages without names, ids, passphrases or tokens. Default: none.
+	Logger *slog.Logger
+
+	// For development without the game.
+	TelemetryAddress string
+	GameRunning      func() bool
+	GameRoots        func() []string
+}
+
+// Engine is the app without a window.
+type Engine struct {
+	options Options
+	log     *slog.Logger
+	api     *api.Client
+	store   secret.Store
+	queue   *queue.Queue
+	sender  *queue.Sender
+
+	ctx    context.Context
+	cancel context.CancelFunc
+	work   sync.WaitGroup
+
+	changed        chan struct{} // there may be a new status
+	look           chan struct{} // look for the game now
+	refreshSession chan struct{}
+
+	mu       sync.Mutex
+	settings settings.Settings
+
+	token       string
+	revoked     bool
+	session     api.Session
+	link        *Link
+	cancelLink  context.CancelFunc
+	linkExpired bool
+
+	logPath     string
+	logState    LogState
+	gameFolder  string
+	gameRunning bool
+	gameStarted time.Time
+	tracker     *tracker.Tracker
+
+	telemetryState   telemetry.State
+	telemetryOn      bool
+	telemetryChanged time.Time // when user.cfg was last written
+
+	kills          []Kill
+	updateRequired *api.UpdateRequiredError
+	nameTaken      *api.NameTakenError
+	nameTakenPilot string
+	offline        bool
+}
+
+// New prepares an engine. Nothing happens before Start.
+func New(options Options) (*Engine, error) {
+	if options.Folder == "" {
+		folder, err := settings.Folder()
+		if err != nil {
+			return nil, err
+		}
+		options.Folder = folder
+	}
+	if options.TelemetryAddress == "" {
+		options.TelemetryAddress = telemetry.DefaultAddress
+	}
+	if options.GameRunning == nil {
+		options.GameRunning = game.Running
+	}
+	if options.GameRoots == nil {
+		options.GameRoots = game.Roots
+	}
+	if options.Logger == nil {
+		options.Logger = slog.New(slog.DiscardHandler)
+	}
+	if options.OnStatus == nil {
+		options.OnStatus = func(Status) {}
+	}
+	if options.OnKill == nil {
+		options.OnKill = func(Kill) {}
+	}
+
+	client, err := api.New(options.BaseURL, options.Version)
+	if err != nil {
+		return nil, err
+	}
+	waiting, err := queue.Open(filepath.Join(options.Folder, "queue.json"))
+	if err != nil {
+		return nil, err
+	}
+
+	e := &Engine{
+		options:        options,
+		log:            options.Logger,
+		api:            client,
+		store:          secret.New(options.Folder, client.Host()),
+		queue:          waiting,
+		changed:        make(chan struct{}, 1),
+		look:           make(chan struct{}, 1),
+		refreshSession: make(chan struct{}, 1),
+		logState:       LogSearching,
+		telemetryState: telemetry.Off,
+		tracker:        &tracker.Tracker{},
+	}
+	e.sender = queue.NewSender(waiting, e.send, e.answered)
+	e.sender.OnGivenUp = e.givenUp
+
+	if e.settings, err = settings.Load(e.settingsPath()); err != nil {
+		e.log.Error("the settings cannot be read, using the defaults", "error", err)
+	}
+	if e.token, err = e.store.Load(); err != nil {
+		e.log.Error("the saved connection cannot be read", "error", err)
+	}
+	for _, report := range waiting.Waiting() {
+		e.listKill(report)
+	}
+
+	return e, nil
+}
+
+func (e *Engine) settingsPath() string { return filepath.Join(e.options.Folder, "settings.json") }
+
+// Start begins the work. An engine runs once.
+func (e *Engine) Start() {
+	e.ctx, e.cancel = context.WithCancel(context.Background())
+	e.work.Go(func() { e.publish(e.ctx.Done()) })
+	e.work.Go(e.followGame)
+	e.work.Go(e.keepSession)
+	e.work.Go(func() { e.sender.Run(e.ctx) })
+}
+
+// Stop ends all work and waits for it. Kills that are not sent yet are on disk.
+func (e *Engine) Stop() {
+	if e.cancel == nil {
+		return
+	}
+	e.cancel()
+	e.work.Wait()
+}
+
+// followGame finds the log, reads it as it grows and connects to the telemetry while the game runs.
+func (e *Engine) followGame() {
+	var (
+		tailer        *gamelog.Tailer
+		installs      []string
+		lastSearch    time.Time
+		lastLook      time.Time
+		searchedFor   string
+		failures      int
+		stopTelemetry context.CancelFunc
+	)
+	ticker := time.NewTicker(pollEvery)
+	defer ticker.Stop()
+	defer func() {
+		if stopTelemetry != nil {
+			stopTelemetry()
+		}
+	}()
+
+	for {
+		if time.Since(lastLook) >= lookEvery {
+			lastLook = time.Now()
+			if time.Since(lastSearch) >= searchEvery {
+				lastSearch, searchedFor = time.Now(), ""
+				installs = game.Installs(e.options.GameRoots())
+			}
+
+			path := e.findLog(installs)
+			if tailer == nil || tailer.Path() != path {
+				tailer, failures, searchedFor = gamelog.NewTailer(path), 0, ""
+				e.newLog(path)
+			}
+
+			running := e.options.GameRunning()
+			e.mu.Lock()
+			e.gameRunning = running
+			logOnly := e.logOnly()
+			e.mu.Unlock()
+			switch wanted := running && !logOnly; {
+			case wanted && stopTelemetry == nil:
+				stopTelemetry = e.startTelemetry()
+			case !wanted && stopTelemetry != nil:
+				stopTelemetry()
+				stopTelemetry = nil
+			}
+			if logOnly {
+				e.mu.Lock()
+				e.tracker.ForgetTelemetry()
+				e.mu.Unlock()
+			}
+			e.change()
+		}
+
+		if tailer.Path() != "" {
+			failures = e.readLog(tailer, failures)
+		}
+
+		// The setting depends on the game's version, which the log has just told.
+		if release := e.release(); release != searchedFor {
+			searchedFor = release
+			e.checkTelemetrySetting()
+		}
+
+		select {
+		case <-e.ctx.Done():
+			return
+		case <-e.look:
+			lastLook, lastSearch = time.Time{}, time.Time{}
+		case <-ticker.C:
+		}
+	}
+}
+
+// logOnly tells whether Game.log is the only source, by the person's choice or the site's. e.mu is held.
+func (e *Engine) logOnly() bool { return e.settings.LogOnly || e.settings.LogOnlyForAll }
+
+func (e *Engine) release() string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	return e.tracker.Release()
+}
+
+func (e *Engine) findLog(installs []string) string {
+	e.mu.Lock()
+	picked := e.settings.GameLogPath
+	e.mu.Unlock()
+	if picked == "" {
+		return game.NewestLog(installs)
+	}
+
+	path, err := game.LogFor(picked)
+	if err != nil {
+		return ""
+	}
+
+	return path
+}
+
+// newLog starts over with another file.
+func (e *Engine) newLog(path string) {
+	e.log.Info("reading another log", "found", path != "")
+
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.tracker.Reset()
+	e.logPath, e.logState, e.gameFolder, e.gameStarted, e.telemetryOn = path, LogNotFound, "", time.Time{}, false
+	if path != "" {
+		e.logState, e.gameFolder = LogWaiting, game.FolderOf(path)
+	}
+}
+
+// readLog reads what is new and returns how often in a row it failed.
+func (e *Engine) readLog(tailer *gamelog.Tailer, failures int) int {
+	news := false
+	onNewLog := func() {
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		e.tracker.Reset()
+		e.gameStarted, news = time.Time{}, true
+	}
+	onLine := func(line []byte) {
+		entry, ok := gamelog.Parse(line)
+		if !ok {
+			return
+		}
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		if e.gameStarted.IsZero() {
+			e.gameStarted = entry.Time
+		}
+		e.tracker.Log(entry)
+		news = true
+	}
+	err := tailer.Poll(e.ctx, onNewLog, onLine)
+
+	e.mu.Lock()
+	before := e.logState
+	switch {
+	case err == nil:
+		failures, e.logState = 0, LogReading
+	case errors.Is(err, fs.ErrNotExist):
+		failures, e.logState = 0, LogWaiting
+	default:
+		failures++
+		if failures == toleratedFailures {
+			e.logState = LogUnreadable
+			e.log.Error("the log cannot be read", "error", err)
+		}
+	}
+	reports := e.tracker.Flush()
+	for _, report := range reports {
+		e.listKill(report)
+	}
+	news = news || len(reports) > 0 || e.logState != before
+	e.mu.Unlock()
+
+	if len(reports) > 0 {
+		if err := e.queue.Add(reports...); err != nil {
+			e.log.Error("kills cannot be saved to disk, they are kept in memory", "error", err)
+		}
+		e.log.Info("kills found", "count", len(reports))
+		e.sender.Wake()
+	}
+	if news {
+		e.change()
+	}
+
+	return failures
+}
+
+// checkTelemetrySetting looks whether the game serves telemetry when it starts.
+func (e *Engine) checkTelemetrySetting() {
+	e.mu.Lock()
+	folder, release := e.gameFolder, e.tracker.Release()
+	e.mu.Unlock()
+
+	on, changed := false, time.Time{}
+	if folder != "" {
+		on = game.TelemetryEnabled(folder, release)
+		if info, err := os.Stat(filepath.Join(folder, "user.cfg")); err == nil {
+			changed = info.ModTime()
+		}
+	}
+
+	e.mu.Lock()
+	e.telemetryOn, e.telemetryChanged = on, changed
+	e.mu.Unlock()
+	e.change()
+}
+
+// startTelemetry connects to the game until the returned function is called.
+func (e *Engine) startTelemetry() context.CancelFunc {
+	ctx, cancel := context.WithCancel(e.ctx)
+	setState := func(state telemetry.State) {
+		e.mu.Lock()
+		changed := e.telemetryState != state
+		e.telemetryState = state
+		e.mu.Unlock()
+		if changed {
+			e.log.Info("telemetry", "state", state)
+			e.change()
+		}
+	}
+	client := &telemetry.Client{
+		Address: e.options.TelemetryAddress,
+		Every:   frameEvery,
+		Passphrase: func() string {
+			e.mu.Lock()
+			folder := e.gameFolder
+			e.mu.Unlock()
+			if folder == "" {
+				return ""
+			}
+
+			return game.TelemetryPassphrase(folder)
+		},
+		OnState: setState,
+		OnSnapshot: func(s telemetry.Snapshot) {
+			e.mu.Lock()
+			before := e.tracker.Pilot()
+			e.tracker.Telemetry(s)
+			changed := e.tracker.Pilot() != before
+			e.mu.Unlock()
+			if changed {
+				e.change()
+			}
+		},
+	}
+
+	done := make(chan struct{})
+	e.work.Go(func() {
+		defer close(done)
+		if err := client.Run(ctx); err != nil && ctx.Err() == nil {
+			e.log.Error("telemetry is not read", "error", err)
+		}
+	})
+
+	return func() {
+		cancel()
+		<-done
+		setState(telemetry.Off)
+	}
+}
+
+// listKill puts a kill on the list of last kills, newest first. e.mu is held, or e is not shared yet.
+func (e *Engine) listKill(report api.Report) {
+	if slices.ContainsFunc(e.kills, func(k Kill) bool { return k.Key == report.Kill.Key }) {
+		return
+	}
+
+	at, _ := time.Parse(time.RFC3339, report.Kill.DestroyedAt)
+	e.kills = append(e.kills, Kill{
+		Key:         report.Kill.Key,
+		At:          at,
+		Role:        report.Role(),
+		ShipClass:   report.Kill.VehicleClass,
+		Killer:      report.Kill.Killer.Name,
+		Environment: report.Environment,
+		Status:      KillWaiting,
+	})
+	slices.SortStableFunc(e.kills, func(a, b Kill) int { return b.At.Compare(a.At) })
+	e.kills = e.kills[:min(len(e.kills), maxKills)]
+}

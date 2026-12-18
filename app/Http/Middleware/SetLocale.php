@@ -6,68 +6,43 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
+/**
+ * Uses the language the visitor picked (a cookie), else the best match for the browser's languages.
+ */
 class SetLocale
 {
-    /**
-     * Available locales for the application.
-     */
-    protected array $availableLocales = ['en', 'ru', 'uk', 'es', 'fr', 'de', 'ko', 'zh-TW', 'zh-CN'];
+    public const COOKIE = 'locale';
 
-    /**
-     * Handle an incoming request.
-     *
-     * @param  \Closure(\Illuminate\Http\Request): (\Symfony\Component\HttpFoundation\Response)  $next
-     */
     public function handle(Request $request, Closure $next): Response
     {
-        if (session()->has('locale')) {
-            // User has manually selected a locale, use that
-            app()->setLocale(session('locale'));
-        } else {
-            // Auto-detect locale from browser's Accept-Language header
-            $detectedLocale = $this->detectLocale($request);
-
-            if ($detectedLocale) {
-                app()->setLocale($detectedLocale);
-            }
-            // Otherwise, falls back to config default ('en')
-        }
+        app()->setLocale($this->chosen($request) ?? $this->detected($request) ?? config('app.fallback_locale'));
 
         return $next($request);
     }
 
-    /**
-     * Detect the user's preferred locale from browser settings.
-     */
-    protected function detectLocale(Request $request): ?string
+    private function chosen(Request $request): ?string
     {
-        $preferredLanguages = $request->getLanguages();
+        $locale = $request->cookie(self::COOKIE);
 
-        foreach ($preferredLanguages as $language) {
-            // Direct match (e.g., 'en', 'ru', 'uk')
-            if (in_array($language, $this->availableLocales)) {
-                return $language;
-            }
+        return is_string($locale) && array_key_exists($locale, config('killboard.locales')) ? $locale : null;
+    }
 
-            // Match language part (e.g., 'en-US' -> 'en', 'zh-Hans' -> 'zh')
-            $languageCode = substr($language, 0, 2);
-            if (in_array($languageCode, $this->availableLocales)) {
-                return $languageCode;
-            }
+    private function detected(Request $request): ?string
+    {
+        foreach ($request->getLanguages() as $language) {
+            $language = str_replace('_', '-', $language);
 
-            // Special handling for Chinese variants
             if (str_starts_with($language, 'zh')) {
-                // Traditional Chinese: zh-TW, zh-HK, zh-Hant
-                if (in_array($language, ['zh-TW', 'zh-HK']) || str_contains($language, 'Hant')) {
-                    return 'zh-TW';
-                }
-                // Simplified Chinese: zh-CN, zh-Hans
-                if (in_array($language, ['zh-CN', 'zh-SG']) || str_contains($language, 'Hans')) {
-                    return 'zh-CN';
-                }
+                return preg_match('/TW|HK|MO|Hant/i', $language) === 1 ? 'zh-TW' : 'zh-CN';
+            }
+
+            $code = strtolower(explode('-', $language)[0]);
+
+            if (array_key_exists($code, config('killboard.locales'))) {
+                return $code;
             }
         }
 
-        return null; // No match found, will use config default
+        return null;
     }
 }

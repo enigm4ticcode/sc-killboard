@@ -1,0 +1,16 @@
+#!/bin/sh
+# "artisan <command>" from anywhere in the container, always as the user the site runs as: files written by a command
+# that ran as root would be out of the site's reach.
+#
+#   fly ssh console -C "artisan migrate:status"
+set -eu
+cd /var/www/html
+
+# Tinker wants a writable home directory.
+export HOME=/tmp
+
+if [ "$(id -u)" = "0" ]; then
+    exec setpriv --reuid=www-data --regid=www-data --init-groups php artisan "$@"
+fi
+
+exec php artisan "$@"

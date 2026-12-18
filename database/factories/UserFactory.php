@@ -2,28 +2,25 @@
 
 namespace Database\Factories;
 
+use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Str;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\User>
+ * @extends Factory<User>
  */
 class UserFactory extends Factory
 {
     /**
-     * Define the model's default state.
-     *
      * @return array<string, mixed>
      */
     public function definition(): array
     {
         return [
-            'username' => fake()->userName(),
-            'discriminator' => (string) fake()->numberBetween(1000, 9999),
-            'email' => fake()->unique()->safeEmail(),
-            'avatar' => fake()->optional()->sha256(),
-            'verified' => fake()->boolean(),
-            'locale' => fake()->randomElement(['en', 'en-US', 'de', 'fr']),
-            'mfa_enabled' => fake()->boolean(),
+            'discord_id' => (string) fake()->unique()->numberBetween(10 ** 16, 10 ** 17),
+            'name' => fake()->userName(),
+            'avatar' => null,
+            'remember_token' => Str::random(10),
         ];
     }
 }

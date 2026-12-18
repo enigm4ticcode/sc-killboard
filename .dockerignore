@@ -1,0 +1,43 @@
+# What the image build never sees. Packages and bundles are made inside the image.
+
+# Secrets and local settings
+**/.env
+**/.env.*
+auth.json
+
+# Local data
+storage
+bootstrap/cache/*
+database/*.sqlite*
+public/ship-images
+public/storage
+
+# Built or installed in the image
+vendor
+node_modules
+public/build
+public/hot
+bootstrap/ssr
+**/frankenphp-worker.php
+
+# Not part of the site
+.git
+.github
+.claude
+.idea
+.junie
+.mcp.json
+.vscode
+tests
+windows-app
+scripts
+*.md
+boost.json
+compose.yaml
+fly.toml
+Dockerfile
+.dockerignore
+phpunit.xml
+public/.htaccess
+**/*.log
+**/.DS_Store

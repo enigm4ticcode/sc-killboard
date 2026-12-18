@@ -1,0 +1,18 @@
+# Looks once a day whether the database was copied to Cloudflare R2 in the last two hours (README, "Backups"). When this
+# fails, GitHub sends an e-mail to whoever changed the schedule below last.
+name: Backup check
+
+on:
+  schedule:
+    - cron: '23 16 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  backup:
+    name: The last backup is recent
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - run: curl --fail --silent --show-error --retry 5 --retry-all-errors --retry-delay 60 https://sc-killboard.com/up/backup

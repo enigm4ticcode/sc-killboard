@@ -1,0 +1,284 @@
+package engine
+
+import (
+	"reflect"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/api"
+	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/telemetry"
+)
+
+// Status is everything the window and the tray icon show.
+type Status struct {
+	Account          Account     `json:"account"`
+	Pilot            *Pilot      `json:"pilot"` // null until the log says who is playing
+	GameRunning      bool        `json:"gameRunning"`
+	GameLog          GameLog     `json:"gameLog"`
+	Telemetry        Telemetry   `json:"telemetry"`
+	Waiting          int         `json:"waiting"` // kills the site does not have yet
+	Kills            []Kill      `json:"kills"`   // newest first, at most 20
+	Problem          *Problem    `json:"problem"` // the one thing to show, or null
+	NewVersion       *NewVersion `json:"newVersion"`
+	StartWithWindows bool        `json:"startWithWindows"`
+	Notifications    bool        `json:"notifications"`
+	SetupDone        bool        `json:"setupDone"` // the person has been through the first start
+}
+
+// AccountState is how this PC stands with the site.
+type AccountState string
+
+const (
+	Disconnected AccountState = "disconnected"
+	Linking      AccountState = "linking"   // Link is set; the person has to approve it in the browser
+	Connected    AccountState = "connected" // Name is "" until the site answered for the first time
+)
+
+// Account is the person's account on the site.
+type Account struct {
+	State    AccountState `json:"state"`
+	Name     string       `json:"name"`
+	KillsURL string       `json:"killsUrl"`
+	Link     *Link        `json:"link"`
+}
+
+// Link is the code the person approves in the browser.
+type Link struct {
+	Code       string    `json:"code"`
+	ConnectURL string    `json:"connectUrl"`
+	ExpiresAt  time.Time `json:"expiresAt"`
+}
+
+// Pilot is who is playing.
+type Pilot struct {
+	Name     string `json:"name"`
+	Verified bool   `json:"verified"`
+}
+
+// LogState is what the app can do with Game.log.
+type LogState string
+
+const (
+	LogSearching  LogState = "searching"  // the app has just started; a disk that sleeps takes a moment
+	LogNotFound   LogState = "not_found"  // no game folder
+	LogWaiting    LogState = "waiting"    // the folder is there, the file comes when the game starts
+	LogReading    LogState = "reading"    // all is well, also while the game is closed
+	LogUnreadable LogState = "unreadable" // Windows refuses to open it
+)
+
+// GameLog is the file the kills come from.
+type GameLog struct {
+	State     LogState `json:"state"`
+	Path      string   `json:"path"`
+	Automatic bool     `json:"automatic"` // false when the person picked it
+	Channel   string   `json:"channel"`   // "LIVE", "PTU", ... or ""
+	Version   string   `json:"version"`
+}
+
+// Telemetry is the live data of the game. Kills are reported without it too, with less detail.
+type Telemetry struct {
+	State telemetry.State `json:"state"`
+	// SwitchedOn means that the game serves telemetry from its next start on.
+	SwitchedOn bool `json:"switchedOn"`
+	// CanSwitchOn means that EnableTelemetry would work.
+	CanSwitchOn bool `json:"canSwitchOn"`
+	// LogOnly means that the app does not use telemetry: Game.log is the only source.
+	LogOnly bool `json:"logOnly"`
+	// LogOnlyForAll means that the site decided so for everybody. Then the person's own choice changes nothing.
+	LogOnlyForAll bool `json:"logOnlyForAll"`
+}
+
+// Kill is one line of the list of last kills.
+type Kill struct {
+	Key         string    `json:"key"`
+	At          time.Time `json:"at"`
+	Role        api.Role  `json:"role"` // "killer", "victim" or "witness"
+	ShipClass   string    `json:"shipClass"`
+	Killer      string    `json:"killer"`
+	Environment string    `json:"environment"`
+	Status      string    `json:"status"` // "waiting", "recorded", "confirmed", "duplicate" or "ignored"
+	URL         string    `json:"url"`
+	Message     string    `json:"message"`
+}
+
+// KillWaiting is the status of a kill the site has not answered about.
+const KillWaiting = "waiting"
+
+// Problem is something the person should know or do. Optional problems do not stop kills from being reported.
+type Problem struct {
+	Code     string `json:"code"`
+	Message  string `json:"message"` // the site's own words, often ""
+	URL      string `json:"url"`     // the page that solves it, or ""
+	Optional bool   `json:"optional"`
+}
+
+// The codes of Problem, most important first. The package comment says what each one asks for.
+const (
+	ProblemUpdateRequired   = "update_required"
+	ProblemLinkExpired      = "link_expired"
+	ProblemReconnect        = "reconnect"
+	ProblemNotConnected     = "not_connected"
+	ProblemGameNotFound     = "game_not_found"
+	ProblemLogUnreadable    = "log_unreadable"
+	ProblemLogNotUnderstood = "log_not_understood"
+	ProblemNameTaken        = "name_taken"
+	ProblemOffline          = "offline"
+	ProblemRestartGame      = "restart_game"
+	ProblemTelemetryOff     = "telemetry_off"
+	ProblemTelemetryLocked  = "telemetry_locked"
+)
+
+// NewVersion is a newer app, if the site knows one.
+type NewVersion struct {
+	Version string `json:"version"`
+	URL     string `json:"url"`
+}
+
+// Status returns the current state.
+func (e *Engine) Status() Status {
+	waiting := len(e.queue.Waiting())
+
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	status := Status{
+		Account:     Account{State: Disconnected, KillsURL: e.session.KillsURL},
+		GameRunning: e.gameRunning,
+		GameLog: GameLog{
+			State:     e.logState,
+			Path:      e.logPath,
+			Automatic: e.settings.GameLogPath == "",
+			Channel:   e.tracker.Environment(),
+			Version:   e.tracker.Version(),
+		},
+		Telemetry: Telemetry{
+			State:      e.telemetryState,
+			SwitchedOn: e.telemetryOn,
+			// Some players have switched it on in another way. Then it answers, and there is nothing to do.
+			CanSwitchOn: !e.logOnly() && e.gameFolder != "" && e.tracker.Release() != "" && !e.telemetryOn &&
+				(e.telemetryState == telemetry.Off || e.telemetryState == telemetry.NotOffered),
+			LogOnly:       e.logOnly(),
+			LogOnlyForAll: e.settings.LogOnlyForAll,
+		},
+		Waiting:          waiting,
+		Kills:            append([]Kill{}, e.kills...),
+		StartWithWindows: e.settings.StartWithWindows,
+		Notifications:    e.settings.Notifications,
+		SetupDone:        e.settings.SetupDone,
+	}
+
+	switch {
+	case e.link != nil:
+		status.Account.State, status.Account.Link = Linking, new(*e.link)
+	case e.token != "" && !e.revoked:
+		status.Account.State, status.Account.Name = Connected, e.session.Account.Name
+	}
+
+	if name := e.tracker.Pilot().Name; name != "" {
+		status.Pilot = &Pilot{Name: name}
+		for _, claimed := range e.session.Pilots {
+			if strings.EqualFold(claimed.Name, name) {
+				status.Pilot.Verified = claimed.Verified
+			}
+		}
+	}
+
+	if latest := e.session.Latest; latest != nil && newer(latest.Version, e.options.Version) {
+		status.NewVersion = &NewVersion{Version: latest.Version, URL: latest.URL}
+	}
+
+	// The game has been up for a while with telemetry on, and still nothing answers: this build has none.
+	restartNeeded := !e.gameStarted.IsZero() && e.telemetryChanged.After(e.gameStarted)
+	if e.gameRunning && !e.logOnly() && e.telemetryOn && e.telemetryState == telemetry.Off && !restartNeeded &&
+		!e.gameStarted.IsZero() && time.Since(e.gameStarted) > telemetryStartup {
+		status.Telemetry.State = telemetry.NotOffered
+	}
+
+	status.Problem = e.problem(status, restartNeeded)
+
+	return status
+}
+
+// newer compares versions such as "1.10.0" and "1.9.2".
+func newer(version, than string) bool {
+	numbers := func(version string) (result [3]int) {
+		for i, part := range strings.SplitN(strings.TrimPrefix(version, "v"), ".", 3) {
+			result[i], _ = strconv.Atoi(part)
+		}
+
+		return result
+	}
+	a, b := numbers(version), numbers(than)
+
+	return slices.Compare(a[:], b[:]) > 0
+}
+
+// problem picks the one thing to show. e.mu is held.
+func (e *Engine) problem(status Status, restartNeeded bool) *Problem {
+	switch {
+	case e.updateRequired != nil:
+		problem := &Problem{Code: ProblemUpdateRequired, Message: e.updateRequired.Message}
+		if latest := e.updateRequired.Latest; latest != nil {
+			problem.URL = latest.URL
+		}
+		return problem
+	case status.Account.State == Linking:
+		return nil // one thing at a time: the person is in the browser now
+	case e.linkExpired:
+		return &Problem{Code: ProblemLinkExpired}
+	case e.revoked:
+		return &Problem{Code: ProblemReconnect}
+	case status.Account.State == Disconnected:
+		return &Problem{Code: ProblemNotConnected}
+	case e.logState == LogNotFound:
+		return &Problem{Code: ProblemGameNotFound}
+	case e.logState == LogUnreadable:
+		return &Problem{Code: ProblemLogUnreadable}
+	case e.tracker.Held() > 0:
+		return &Problem{Code: ProblemLogNotUnderstood}
+	case e.nameTaken != nil && (status.Pilot == nil || status.Pilot.Name == e.nameTakenPilot):
+		return &Problem{Code: ProblemNameTaken, Message: e.nameTaken.Message, URL: e.nameTaken.VerifyURL}
+	case e.offline && status.Waiting > 0:
+		return &Problem{Code: ProblemOffline, Optional: true}
+	case status.Telemetry.LogOnly:
+		return nil // the rest is about telemetry
+	case status.Telemetry.CanSwitchOn:
+		return &Problem{Code: ProblemTelemetryOff, Optional: true}
+	case e.gameRunning && e.telemetryOn && e.telemetryState == telemetry.Off && restartNeeded:
+		return &Problem{Code: ProblemRestartGame, Optional: true}
+	case e.telemetryState == telemetry.Locked:
+		return &Problem{Code: ProblemTelemetryLocked, Optional: true}
+	default:
+		return nil
+	}
+}
+
+// publish hands every new status to the shell, from one goroutine and never twice the same.
+func (e *Engine) publish(done <-chan struct{}) {
+	var last Status
+	first := true
+	for {
+		if status := e.Status(); first || !reflect.DeepEqual(status, last) {
+			last, first = status, false
+			e.options.OnStatus(status)
+		}
+
+		select {
+		case <-done:
+			return
+		case <-e.changed:
+		}
+	}
+}
+
+// change asks for a new status. Many changes at once lead to one status.
+func (e *Engine) change() { signal(e.changed) }
+
+func signal(c chan struct{}) {
+	select {
+	case c <- struct{}{}:
+	default:
+	}
+}

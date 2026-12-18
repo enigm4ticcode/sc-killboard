@@ -1,8 +1,50 @@
 <?php
 
-use Illuminate\Foundation\Inspiring;
-use Illuminate\Support\Facades\Artisan;
+use App\Jobs\RefreshServerStatus;
+use App\Jobs\RenameKillPlaces;
+use App\Models\AppLink;
+use App\Models\Place;
+use App\Models\Ship;
+use App\Services\Backups\BackupStore;
+use App\Services\Places\PlaceRenamer;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schedule;
 
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
+/*
+| What the site does by itself. "onOneServer" matters as soon as there is more than one machine.
+*/
+
+// Whatever happens to the database, at most the last quarter of an hour is lost.
+Schedule::command('database:backup')->everyFifteenMinutes()->withoutOverlapping(30)->onOneServer()
+    ->when(fn (): bool => app(BackupStore::class)->isSetUp());
+
+// New ships appear with the patches, every other week; a day is early enough.
+Schedule::command('ships:sync')->dailyAt('05:30')->withoutOverlapping(60)->onOneServer();
+
+// A new installation gets its pictures within minutes instead of the next morning.
+Schedule::command('ships:sync')->everyFifteenMinutes()->withoutOverlapping(60)->onOneServer()
+    ->when(fn (): bool => Ship::query()->whereNotNull('details_synced_at')->doesntExist());
+
+// New places come with the patches too, and the same goes for an installation without any.
+Schedule::command('places:sync')->dailyAt('05:15')->withoutOverlapping(60)->onOneServer();
+
+Schedule::command('places:sync')->everyFifteenMinutes()->withoutOverlapping(60)->onOneServer()
+    ->when(fn (): bool => Place::query()->doesntExist());
+
+// Corrections in config/places.php arrive with a deploy; the kills that are already stored should not wait for the night.
+Schedule::job(new RenameKillPlaces)->everyFifteenMinutes()->onOneServer()
+    ->when(fn (): bool => app(PlaceRenamer::class)->hasNewCorrections());
+
+Schedule::job(new RefreshServerStatus)->everyFiveMinutes()->onOneServer();
+
+Schedule::call(fn () => AppLink::query()->where('expires_at', '<', now())->delete())
+    ->name('delete expired app links')->dailyAt('04:10')->onOneServer();
+
+// The database only drops what expired when somebody asks for that very entry, and rate limits are rarely asked for twice.
+Schedule::call(function (): void {
+    foreach (['table', 'lock_table'] as $table) {
+        DB::table(config("cache.stores.database.{$table}"))->where('expiration', '<', now()->getTimestamp())->delete();
+    }
+})->name('delete expired cache entries')->dailyAt('04:15')->onOneServer();
+
+Schedule::command('queue:prune-failed', ['--hours' => 24 * 14])->dailyAt('04:20')->onOneServer();
