@@ -24,7 +24,10 @@ const sideOf = (kill: Kill) => (kill.killer?.name === props.pilot.name ? 'kill' 
 </script>
 
 <template>
-    <PageHead :title="pilot.name" :description="`${n('kills', tally.kills)}, ${n('losses', tally.losses)}`" />
+    <PageHead
+        :title="t('head.pilot.title', { pilot: pilot.name })"
+        :description="t('head.pilot.description', { pilot: pilot.name, kills: n('kills', tally.kills), losses: n('losses', tally.losses) })"
+    />
     <!-- Outside the window: the ship this pilot flies most, of those that have a picture. -->
     <EntityPage
         :name="pilot.name"

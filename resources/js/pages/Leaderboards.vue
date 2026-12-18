@@ -23,7 +23,7 @@ const periods: Period[] = ['week', 'month', 'all'];
 </script>
 
 <template>
-    <PageHead :title="t('leaderboards.title')" :description="t('leaderboards.description')" />
+    <PageHead :title="t('head.leaderboards.title')" :description="t('head.leaderboards.description')" />
     <div class="page-head">
         <h1>{{ t('leaderboards.title') }}</h1>
         <nav class="tabs" :aria-label="t('leaderboards.period')">

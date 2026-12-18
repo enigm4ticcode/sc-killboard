@@ -22,10 +22,13 @@ const props = defineProps<{
 const { t, n } = useText();
 const here = computed(() => props.place ?? props.system);
 const PERIODS: (keyof PlaceTally)[] = ['day', 'week', 'all'];
+// A place and a whole star system are told about in different words.
+const head = computed(() => (props.place ? 'head.place' : 'head.system'));
+const names = computed(() => ({ place: props.place?.name ?? '', system: props.system.name }));
 </script>
 
 <template>
-    <PageHead :title="place ? `${place.name}, ${system.name}` : system.name" :description="`${n('kills', tally.all)}`" />
+    <PageHead :title="t(`${head}.title`, names)" :description="n(`${head}.description`, tally.all, names)" />
     <EntityPage :name="here.name" :url="here.url" :feed="feed" :label="t('home.feed')">
         <template #facts>
             <span v-if="place"

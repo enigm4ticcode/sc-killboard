@@ -26,7 +26,7 @@ function choose(event: Event): void {
 </script>
 
 <template>
-    <PageHead :title="t('kills.title')" :description="t('home.pitch')" />
+    <PageHead :title="t('head.kills.title')" :description="t('head.kills.description')" />
     <div class="page-head">
         <h1>{{ title }}</h1>
         <label v-if="systems.length > 1" class="grid gap-1.5 text-[0.9375rem]">

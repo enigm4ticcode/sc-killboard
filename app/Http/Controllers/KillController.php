@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Concerns\ReadsQueryText;
 use App\Services\Board;
 use App\Support\Present;
+use App\Support\StructuredData;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -45,6 +46,9 @@ class KillController extends Controller
                 'day' => (int) config('killboard.counting.most_in_a_day'),
                 'sameVictim' => (int) config('killboard.counting.most_of_one_victim_in_a_day'),
             ],
-        ]);
+        ])->withViewData('structuredData', StructuredData::breadcrumbs(
+            [StructuredData::text('nav.kills'), route('kills.index', absolute: false)],
+            [StructuredData::killName($found), route('kills.show', $found->id, absolute: false)],
+        ));
     }
 }

@@ -18,7 +18,7 @@ const PROMISES = ['data', 'kills', 'rights'];
 </script>
 
 <template>
-    <PageHead :title="t('legal.title')" />
+    <PageHead :title="t('legal.title')" :description="t('head.legal.description')" />
     <div class="shade pt-10 pb-7 md:pt-14">
         <h1>{{ t('legal.title') }}</h1>
         <p class="mt-3">{{ t('legal.updated') }}</p>

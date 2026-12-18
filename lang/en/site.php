@@ -3,6 +3,9 @@
 /*
 | Every text of the site. {names} are filled in by the page. Counted texts have one key per plural form of the
 | language: .one, .few, .many, .other (https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html).
+|
+| The "head." texts are what search engines and link previews show, where long ones are cut off: a title has room for
+| about 45 characters before " | SC Killboard" is added, a description for about 160.
 */
 
 return [
@@ -14,6 +17,37 @@ return [
     'nav.sign_in' => 'Sign in',
     'nav.legal' => 'Legal and privacy',
     'nav.github' => 'Source code on GitHub',
+
+    'head.home.title' => 'Star Citizen killboard: latest ship kills',
+    'head.home.description' => 'SC Killboard lists Star Citizen ship kills as they happen: who destroyed whose ship, where and when. With leaderboards for pilots, organizations and ships.',
+    'head.kills.title' => 'Latest Star Citizen ship kills',
+    'head.kills.description' => 'The newest ship kills in Star Citizen, reported by the players’ own apps: who destroyed which ship, where and when. The list updates by itself.',
+    'head.leaderboards.title' => 'Star Citizen kill leaderboards',
+    'head.leaderboards.description' => 'The Star Citizen pilots and organizations with the most confirmed ship kills, the ships destroyed most often and the places where most ships go down.',
+    'head.app.title' => 'Star Citizen kill tracker for Windows',
+    'head.app.description' => 'A small Windows app that sits next to the clock, notices your Star Citizen ship kills while you play and puts them on the board. You set it up once.',
+    'head.legal.description' => 'SC Killboard is an unofficial Star Citizen fan site. What it stores about you, what the board shows, which cookies it uses and how to have data removed.',
+    'head.pilot.title' => '{pilot}: Star Citizen kills',
+    'head.pilot.description' => '{pilot} has {kills} and {losses} on the Star Citizen killboard. See every ship they destroyed or lost, where and when, and the ships they fly.',
+    'head.organization.title' => '{name}: Star Citizen organization',
+    'head.organization.description' => 'The pilots of {name} ({sid}), a Star Citizen organization, have {kills} and {losses}. See its top pilots and the ships they destroy most.',
+    'head.ship.title' => '{ship}: Star Citizen kills',
+    'head.ship.lost.one' => 'On the Star Citizen killboard, the {ship} has been destroyed {count} time.',
+    'head.ship.lost.other' => 'On the Star Citizen killboard, the {ship} has been destroyed {count} times.',
+    'head.ship.kills.one' => 'Pilots scored {count} kill with it.',
+    'head.ship.kills.other' => 'Pilots scored {count} kills with it.',
+    'head.ship.description' => '{lost} {kills} See who destroys it most and where.',
+    'head.system.title' => '{system} system: Star Citizen ship kills',
+    'head.system.description.one' => 'Players have reported {count} ship kill in Star Citizen’s {system} system. See the latest kills, the places where most ships go down and who destroys the most.',
+    'head.system.description.other' => 'Players have reported {count} ship kills in Star Citizen’s {system} system. See the latest kills, the places where most ships go down and who destroys the most.',
+    'head.place.title' => '{place}, {system}: Star Citizen ship kills',
+    'head.place.description.one' => 'Players have reported {count} ship kill near {place} in Star Citizen’s {system} system. See the latest kills, who scores most here and which ships go down.',
+    'head.place.description.other' => 'Players have reported {count} ship kills near {place} in Star Citizen’s {system} system. See the latest kills, who scores most here and which ships go down.',
+    'head.kill.description' => '{sentence} in Star Citizen. {where}',
+    'head.kill.where.near_in' => 'It happened near {place} in the {system} system on {date}.',
+    'head.kill.where.near' => 'It happened near {place} on {date}.',
+    'head.kill.where.in' => 'It happened in the {system} system on {date}.',
+    'head.kill.where.unknown' => 'It happened on {date}. The place is not known.',
 
     'search.placeholder' => 'Find a pilot, organization, ship or place',
     'search.title' => 'Search results for “{query}”',
@@ -151,7 +185,6 @@ return [
     'organization.pilots' => 'Top pilots',
 
     'leaderboards.title' => 'Leaderboards',
-    'leaderboards.description' => 'The Star Citizen pilots and organizations with the most ship kills.',
     'leaderboards.period' => 'Period',
     'period.week' => 'Last 7 days',
     'period.month' => 'Last 30 days',

@@ -28,6 +28,14 @@ return [
         'cache_seconds' => [60, 600],
     ],
 
+    // The lists of addresses for search engines (/sitemap.xml).
+    'sitemap' => [
+        // The most addresses search engines read from one file.
+        'addresses_per_file' => 50000,
+        // An hour: search engines ask now and then, and a new pilot is found through the kills pages before that.
+        'cache_seconds' => 3600,
+    ],
+
     'app' => [
         // Shown on the download page; null until the first release is published.
         'download_url' => env('KILLBOARD_APP_DOWNLOAD_URL'),

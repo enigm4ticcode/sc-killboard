@@ -50,7 +50,7 @@ const nameCap = computed(() => {
 </script>
 
 <template>
-    <PageHead :description="t('home.pitch')" :image="latest?.ship.image?.large" />
+    <PageHead :title="t('head.home.title')" :description="t('head.home.description')" :image="latest?.ship.image?.large" />
 
     <KillScene :ship="latest?.ship ?? fleet[0] ?? null">
         <h1 v-if="latest" class="sentence @container text-[1.375rem] leading-snug font-medium md:text-[1.625rem]">

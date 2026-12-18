@@ -3,6 +3,9 @@
 /*
 | Every text of the site. {names} are filled in by the page. Counted texts have one key per plural form of the
 | language: .one, .few, .many, .other (https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html).
+|
+| The "head." texts are what search engines and link previews show, where long ones are cut off: a title has room for
+| about 45 characters before " | SC Killboard" is added, a description for about 160.
 */
 
 return [
@@ -14,6 +17,45 @@ return [
     'nav.sign_in' => 'Увійти',
     'nav.legal' => 'Правова інформація та конфіденційність',
     'nav.github' => 'Вихідний код на GitHub',
+
+    'head.home.title' => 'Кілборд Star Citizen: останні фраги',
+    'head.home.description' => 'SC Killboard показує знищені кораблі у Star Citizen одразу після бою: хто чий корабель знищив, де і коли. А ще рейтинги пілотів та організацій.',
+    'head.kills.title' => 'Останні фраги у Star Citizen',
+    'head.kills.description' => 'Найсвіжіші фраги у Star Citizen, про які повідомили застосунки самих гравців: хто який корабель знищив, де і коли. Список оновлюється сам.',
+    'head.leaderboards.title' => 'Рейтинги фрагів Star Citizen',
+    'head.leaderboards.description' => 'Пілоти й організації Star Citizen, у яких найбільше підтверджених фрагів, кораблі, які знищують найчастіше, і найнебезпечніші місця.',
+    'head.app.title' => 'Лічильник фрагів Star Citizen для Windows',
+    'head.app.description' => 'Невеликий застосунок для Windows, який живе біля годинника. Поки ви граєте у Star Citizen, він помічає знищені вами кораблі й додає їх на сайт.',
+    'head.legal.description' => 'SC Killboard — неофіційний фан-сайт Star Citizen. Які дані про вас він зберігає, що видно на сайті, які файли cookie використовуються і як видалити свої дані.',
+    'head.pilot.title' => '{pilot}: фраги у Star Citizen',
+    'head.pilot.description' => 'На рахунку пілота {pilot} — {kills} і {losses} на кілборді Star Citizen. Дивіться кожен знищений і втрачений корабель, місце й час бою.',
+    'head.organization.title' => '{name}: організація Star Citizen',
+    'head.organization.description' => 'На рахунку пілотів організації {name} ({sid}) у Star Citizen — {kills} і {losses}. Дивіться її найкращих пілотів і що вони знищують найчастіше.',
+    'head.ship.title' => '{ship}: фраги у Star Citizen',
+    'head.ship.lost.one' => 'На кілборді Star Citizen корабель {ship} знищили {count} раз.',
+    'head.ship.lost.few' => 'На кілборді Star Citizen корабель {ship} знищили {count} рази.',
+    'head.ship.lost.many' => 'На кілборді Star Citizen корабель {ship} знищили {count} разів.',
+    'head.ship.lost.other' => 'На кілборді Star Citizen корабель {ship} знищили {count} раза.',
+    'head.ship.kills.one' => 'Пілоти на ньому зробили {count} фраг.',
+    'head.ship.kills.few' => 'Пілоти на ньому зробили {count} фраги.',
+    'head.ship.kills.many' => 'Пілоти на ньому зробили {count} фрагів.',
+    'head.ship.kills.other' => 'Пілоти на ньому зробили {count} фрага.',
+    'head.ship.description' => '{lost} {kills} Дивіться, хто знищує його найчастіше і де.',
+    'head.system.title' => 'Система {system}: фраги у Star Citizen',
+    'head.system.description.one' => 'На кілборді Star Citizen — {count} фраг у системі {system}. Дивіться останні з них, найнебезпечніші місця й пілотів, у яких тут найбільше фрагів.',
+    'head.system.description.few' => 'На кілборді Star Citizen — {count} фраги в системі {system}. Дивіться останні з них, найнебезпечніші місця й пілотів, у яких тут найбільше фрагів.',
+    'head.system.description.many' => 'На кілборді Star Citizen — {count} фрагів у системі {system}. Дивіться останні з них, найнебезпечніші місця й пілотів, у яких тут найбільше фрагів.',
+    'head.system.description.other' => 'На кілборді Star Citizen — {count} фрага в системі {system}. Дивіться останні з них, найнебезпечніші місця й пілотів, у яких тут найбільше фрагів.',
+    'head.place.title' => '{place}, {system}: фраги у Star Citizen',
+    'head.place.description.one' => 'На кілборді Star Citizen — {count} фраг біля {place} у системі {system}. Дивіться останні з них і хто знищує тут найбільше.',
+    'head.place.description.few' => 'На кілборді Star Citizen — {count} фраги біля {place} у системі {system}. Дивіться останні з них і хто знищує тут найбільше.',
+    'head.place.description.many' => 'На кілборді Star Citizen — {count} фрагів біля {place} у системі {system}. Дивіться останні з них і хто знищує тут найбільше.',
+    'head.place.description.other' => 'На кілборді Star Citizen — {count} фрага біля {place} у системі {system}. Дивіться останні з них і хто знищує тут найбільше.',
+    'head.kill.description' => 'Star Citizen: {sentence}. {where}',
+    'head.kill.where.near_in' => 'Це сталося {date} біля {place} у системі {system}.',
+    'head.kill.where.near' => 'Це сталося {date} біля {place}.',
+    'head.kill.where.in' => 'Це сталося {date} у системі {system}.',
+    'head.kill.where.unknown' => 'Місце невідоме. Дата бою: {date}',
 
     'search.placeholder' => 'Пілот, організація, корабель або місце',
     'search.title' => 'Результати пошуку: «{query}»',
@@ -157,7 +199,6 @@ return [
     'organization.pilots' => 'Найкращі пілоти',
 
     'leaderboards.title' => 'Рейтинги',
-    'leaderboards.description' => 'Пілоти й організації Star Citizen, які знищили найбільше кораблів.',
     'leaderboards.period' => 'Період',
     'period.week' => 'За 7 днів',
     'period.month' => 'За 30 днів',

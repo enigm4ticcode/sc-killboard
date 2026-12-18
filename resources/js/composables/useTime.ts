@@ -64,6 +64,14 @@ export function useTime() {
         return new Intl.DateTimeFormat(page.props.locale, { dateStyle: 'long', timeStyle: 'medium', timeZone }).format(new Date(iso));
     }
 
+    /**
+     * "December 17, 2956", the day by the clock of the game's servers (UTC): for texts that everybody has to get the
+     * same, such as the description a link preview shows.
+     */
+    function day(iso: string): string {
+        return new Intl.DateTimeFormat(page.props.locale, { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(iso));
+    }
+
     /** "3 min. ago", for tight columns. Nothing once it is more than a day ago: the day is in the heading then. */
     function agoShort(iso: string): string {
         const seconds = Math.max(0, (now.value - Date.parse(iso)) / 1000);
@@ -104,5 +112,5 @@ export function useTime() {
         return new Intl.DateTimeFormat(page.props.locale, { weekday: 'long', month: 'long', day: 'numeric', year, timeZone: zone.value }).format(new Date(iso));
     }
 
-    return { ago, agoShort, clockTime, dayKey, dayName, exact };
+    return { ago, agoShort, clockTime, day, dayKey, dayName, exact };
 }
