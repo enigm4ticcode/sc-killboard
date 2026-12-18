@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\KillStanding;
 use App\Enums\ShipKind;
 use App\Models\Kill;
 use App\Models\Organization;
@@ -15,6 +16,7 @@ use Closure;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -193,14 +195,15 @@ class Board
     }
 
     /**
-     * How much happened in the past seven days.
+     * How much happened in the past seven days. This is no ranking and nobody's total, so it is everything the apps
+     * reported, confirmed or not: it says how busy the board is.
      *
      * @return array{kills: int, pilots: int, organizations: int, ships: int, places: int}
      */
     public function activity(): array
     {
         return $this->keepFresh('board.activity', function (): array {
-            $kills = fn (): Builder => $this->countedKills('week');
+            $kills = fn (): Builder => $this->reportedKills('week');
             $pilots = $kills()->whereNotNull('killer_id')->select('killer_id')->toBase()
                 ->union($kills()->whereNotNull('victim_id')->select('victim_id')->toBase());
 
@@ -242,13 +245,19 @@ class Board
     }
 
     /**
-     * @return array{kills: int, losses: int}
+     * "waiting" are this pilot's kills and losses that are listed but not counted, because only one of the two apps
+     * has sent them so far.
+     *
+     * @return array{kills: int, losses: int, waiting: int}
      */
     public function pilotTally(Player $player): array
     {
+        $waiting = fn (HasMany $kills): int => $kills->live()->where('standing', KillStanding::Unconfirmed)->count();
+
         return [
-            'kills' => $player->kills()->live()->count(),
-            'losses' => $player->losses()->live()->count(),
+            'kills' => $player->kills()->counted()->count(),
+            'losses' => $player->losses()->counted()->count(),
+            'waiting' => $waiting($player->kills()) + $waiting($player->losses()),
         ];
     }
 
@@ -259,7 +268,7 @@ class Board
      */
     public function pilotMarks(Player $player): array
     {
-        return $this->shipCounts($player->kills()->getQuery()->live(), self::PILOT_MARKS);
+        return $this->shipCounts($player->kills()->getQuery()->counted(), self::PILOT_MARKS);
     }
 
     /**
@@ -270,7 +279,7 @@ class Board
     public function pilotFlown(Player $player): array
     {
         return $this->shipCounts(
-            $player->kills()->getQuery()->live()->whereNotNull('killer_ship_id'), self::SIDE_LIST, 'killer_ship_id',
+            $player->kills()->getQuery()->counted()->whereNotNull('killer_ship_id'), self::SIDE_LIST, 'killer_ship_id',
         );
     }
 
@@ -281,7 +290,7 @@ class Board
      */
     public function pilotPlaces(Player $player): array
     {
-        return $this->rankedPlaces(fn (): Builder => $player->kills()->getQuery()->live(), self::SIDE_LIST);
+        return $this->rankedPlaces(fn (): Builder => $player->kills()->getQuery()->counted(), self::SIDE_LIST);
     }
 
     /**
@@ -579,11 +588,30 @@ class Board
     }
 
     /**
-     * Kills that count: on a real server, within the period.
+     * Kills that count within the period: every ranking and every total is made of these, and of no others.
      *
      * @return Builder<Kill>
      */
     private function countedKills(string $period): Builder
+    {
+        return $this->within(Kill::query()->counted(), $period);
+    }
+
+    /**
+     * Everything the apps reported from a real server within the period, counted or not.
+     *
+     * @return Builder<Kill>
+     */
+    private function reportedKills(string $period): Builder
+    {
+        return $this->within(Kill::query()->live(), $period);
+    }
+
+    /**
+     * @param  Builder<Kill>  $kills
+     * @return Builder<Kill>
+     */
+    private function within(Builder $kills, string $period): Builder
     {
         $days = match ($period) {
             'day' => 1,
@@ -592,7 +620,7 @@ class Board
             'all' => null,
         };
 
-        return Kill::query()->live()
+        return $kills
             ->when($days !== null, fn (Builder $query) => $query->where('destroyed_at', '>=', self::storedTime(now()->subDays((int) $days))));
     }
 

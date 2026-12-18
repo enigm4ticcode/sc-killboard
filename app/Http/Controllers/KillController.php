@@ -39,6 +39,12 @@ class KillController extends Controller
         return Inertia::render('KillShow', [
             'kill' => Present::kill($found),
             'alsoToday' => fn (): array => $board->aroundTheSameTime($found),
+            // For the sentence that says why a confirmed kill is not counted.
+            'limits' => [
+                'tenMinutes' => (int) config('killboard.counting.most_in_ten_minutes'),
+                'day' => (int) config('killboard.counting.most_in_a_day'),
+                'sameVictim' => (int) config('killboard.counting.most_of_one_victim_in_a_day'),
+            ],
         ]);
     }
 }

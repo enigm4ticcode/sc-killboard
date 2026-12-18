@@ -42,7 +42,11 @@ const sideOf = (kill: Kill) => (kill.killer?.name === props.pilot.name ? 'kill' 
             <span v-if="pilot.verified" class="font-semibold">{{ t('pilot.verified') }}</span>
             <Link v-else-if="isViewer" :href="`/verify?pilot=${pilot.name}`" class="link">{{ t('pilot.verify') }}</Link>
         </template>
-        <template #numbers><ScoreLine :tally="tally" :kills="n('kills', tally.kills)" :losses="n('losses', tally.losses)" /></template>
+        <template #numbers><ScoreLine
+                :tally="tally"
+                :kills="n('kills', tally.kills)"
+                :losses="n('losses', tally.losses)"
+                :note="tally.waiting ? t('pilot.waiting', { count: tally.waiting }) : undefined" /></template>
         <template #side>
             <RankList :title="t('pilot.marks')" :rows="shipRanks(marks)" :max="8" />
             <RankList :title="t('pilot.flown')" :rows="shipRanks(flown)" />

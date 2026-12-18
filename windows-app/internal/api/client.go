@@ -29,6 +29,9 @@ const BaseURLVariable = "SC_KILLBOARD_URL"
 // MaxKills is how many kills fit in one request.
 const MaxKills = 50
 
+// apiPath is where the app's part of the site begins. A signature names the path from here on.
+const apiPath = "/api/app/v1"
+
 const (
 	requestTimeout  = 20 * time.Second
 	maxResponseSize = 1 << 20
@@ -132,8 +135,14 @@ func webAddress(address string) string {
 	return address
 }
 
-// CreateLink asks for a code the person approves in the browser.
+// CreateLink asks for a code the person approves in the browser, and makes the key that will sign this PC's
+// requests once it is connected.
 func (c *Client) CreateLink(ctx context.Context, deviceName string) (Link, error) {
+	publicKey, seed, err := newKey()
+	if err != nil {
+		return Link{}, err
+	}
+
 	var answer struct {
 		DeviceCode string `json:"device_code"`
 		UserCode   string `json:"user_code"`
@@ -141,7 +150,7 @@ func (c *Client) CreateLink(ctx context.Context, deviceName string) (Link, error
 		Interval   int    `json:"interval"`
 		ExpiresIn  int    `json:"expires_in"`
 	}
-	request := map[string]string{"device_name": deviceName, "app_version": c.version}
+	request := map[string]string{"device_name": deviceName, "app_version": c.version, "public_key": publicKey}
 	if _, err := c.call(ctx, http.MethodPost, "/links", "", request, &answer); err != nil {
 		return Link{}, err
 	}
@@ -152,6 +161,7 @@ func (c *Client) CreateLink(ctx context.Context, deviceName string) (Link, error
 		ConnectURL: webAddress(answer.ConnectURL),
 		Interval:   max(time.Duration(answer.Interval)*time.Second, time.Second),
 		ExpiresAt:  time.Now().Add(time.Duration(answer.ExpiresIn) * time.Second),
+		seed:       seed,
 	}
 	if link.DeviceCode == "" || link.ConnectURL == "" {
 		return Link{}, errors.New("the site sent an incomplete answer")
@@ -160,13 +170,14 @@ func (c *Client) CreateLink(ctx context.Context, deviceName string) (Link, error
 	return link, nil
 }
 
-// FetchToken returns the token once the person approved the link, and an empty one until then.
-func (c *Client) FetchToken(ctx context.Context, deviceCode string) (token, accountName string, err error) {
+// FetchToken returns the token once the person approved the link, and an empty one until then. The token comes
+// together with the key of the link: every later request needs both.
+func (c *Client) FetchToken(ctx context.Context, link Link) (token, accountName string, err error) {
 	var answer struct {
 		Token   string  `json:"token"`
 		Account Account `json:"account"`
 	}
-	status, err := c.call(ctx, http.MethodPost, "/links/token", "", map[string]string{"device_code": deviceCode}, &answer)
+	status, err := c.call(ctx, http.MethodPost, "/links/token", "", map[string]string{"device_code": link.DeviceCode}, &answer)
 	if status == http.StatusGone {
 		return "", "", ErrLinkExpired
 	}
@@ -174,7 +185,7 @@ func (c *Client) FetchToken(ctx context.Context, deviceCode string) (token, acco
 		return "", "", err
 	}
 
-	return answer.Token, answer.Account.Name, nil
+	return withKey(answer.Token, link.seed), answer.Account.Name, nil
 }
 
 // Session tells who this token belongs to and whether there is a newer app.
@@ -241,18 +252,21 @@ func safeRelease(release *Release) *Release {
 	return release
 }
 
-// call sends one request and turns every answer but 2xx into one of the errors above.
+// call sends one request and turns every answer but 2xx into one of the errors above. token is what the app keeps:
+// the site's token and, when the PC was connected with one, the key that signs the request.
 func (c *Client) call(ctx context.Context, method, path, token string, request, answer any) (int, error) {
 	var body io.Reader
+	var encoded []byte
 	if request != nil {
-		encoded, err := json.Marshal(request)
-		if err != nil {
+		var err error
+		if encoded, err = json.Marshal(request); err != nil {
 			return 0, err
 		}
 		body = bytes.NewReader(encoded)
 	}
+	token, key := apart(token)
 
-	httpRequest, err := http.NewRequestWithContext(ctx, method, c.base.String()+"/api/app/v1"+path, body)
+	httpRequest, err := http.NewRequestWithContext(ctx, method, c.base.String()+apiPath+path, body)
 	if err != nil {
 		return 0, err
 	}
@@ -263,6 +277,9 @@ func (c *Client) call(ctx context.Context, method, path, token string, request, 
 	}
 	if token != "" {
 		httpRequest.Header.Set("Authorization", "Bearer "+token)
+	}
+	if key != nil {
+		httpRequest.Header.Set(signatureHeader, signature(key, method, apiPath+path, encoded))
 	}
 
 	response, err := c.http.Do(httpRequest)

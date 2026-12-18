@@ -3,17 +3,18 @@
 use App\Http\Controllers\Api\AppLinkController;
 use App\Http\Controllers\Api\KillReportController;
 use App\Http\Controllers\Api\SessionController;
+use App\Http\Middleware\VerifyAppSignature;
 use Illuminate\Support\Facades\Route;
 
 /*
 | The private API of the Windows app (prefix /api/app/v1). Everything except connecting a new app needs the
-| token the app received when its owner approved it.
+| token the app received when its owner approved it, and the signature of the PC that was connected then.
 */
 
 Route::post('/links', [AppLinkController::class, 'store'])->middleware('throttle:app-link')->name('app-api.links.store');
 Route::post('/links/token', [AppLinkController::class, 'token'])->middleware('throttle:app-link-poll')->name('app-api.links.token');
 
-Route::middleware(['auth:sanctum', 'ability:report-kills', 'throttle:app-api'])->group(function (): void {
+Route::middleware(['auth:sanctum', 'ability:report-kills', VerifyAppSignature::class, 'throttle:app-api'])->group(function (): void {
     Route::get('/session', [SessionController::class, 'show'])->name('app-api.session.show');
     Route::delete('/session', [SessionController::class, 'destroy'])->name('app-api.session.destroy');
     Route::post('/kills', KillReportController::class)->name('app-api.kills.store');

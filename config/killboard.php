@@ -50,6 +50,16 @@ return [
         'max_age_days' => 14,
     ],
 
+    // A kill counts once the killer's app and the victim's app have both sent it, unless it is one too many:
+    // App\Services\Kills\Standings.
+    'counting' => [
+        // More ships than one pilot plausibly destroys within ten minutes, and within 24 hours.
+        'most_in_ten_minutes' => 15,
+        'most_in_a_day' => 60,
+        // How many ships of the same victim count for one pilot within 24 hours.
+        'most_of_one_victim_in_a_day' => 5,
+    ],
+
     'environments' => ['LIVE', 'HOTFIX', 'PTU', 'EPTU', 'TECH-PREVIEW'],
 
     'rsi' => [

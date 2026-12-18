@@ -82,7 +82,7 @@ func (e *Engine) waitForApproval(ctx context.Context, link api.Link) {
 		case <-time.After(wait):
 		}
 
-		token, name, err := e.api.FetchToken(ctx, link.DeviceCode)
+		token, name, err := e.api.FetchToken(ctx, link)
 		if ctx.Err() != nil {
 			return
 		}

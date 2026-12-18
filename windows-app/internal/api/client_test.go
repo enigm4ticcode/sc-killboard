@@ -2,6 +2,10 @@ package api
 
 import (
 	"context"
+	"crypto/ed25519"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -122,8 +126,12 @@ func TestLinking(t *testing.T) {
 	if err != nil || link.DeviceCode != "dev" || link.UserCode != "KRT-4921" || link.Interval != 3*time.Second || time.Until(link.ExpiresAt) < 14*time.Minute {
 		t.Fatalf("got %+v, %v", link, err)
 	}
-	if want := `{"app_version":"1.2.3","device_name":"Test PC"}`; *sent != want {
+	var asked map[string]string
+	if err := json.Unmarshal([]byte(*sent), &asked); err != nil || len(asked) != 3 || asked["app_version"] != "1.2.3" || asked["device_name"] != "Test PC" {
 		t.Fatalf("sent %s", *sent)
+	}
+	if key, err := base64.StdEncoding.DecodeString(asked["public_key"]); err != nil || len(key) != ed25519.PublicKeySize {
+		t.Fatalf("sent no usable key: %s", *sent)
 	}
 
 	client, _, _ = answering(t, 201, nil, `{"device_code":"dev","connect_url":"http://example.com/connect"}`)
@@ -142,10 +150,98 @@ func TestLinking(t *testing.T) {
 		"expired":   {410, `{"status":"expired"}`, "", ErrLinkExpired},
 	} {
 		client, _, sent := answering(t, test.status, nil, test.body)
-		token, _, err := client.FetchToken(context.Background(), "dev")
+		token, _, err := client.FetchToken(context.Background(), Link{DeviceCode: "dev"})
 		if token != test.token || !errors.Is(err, test.err) || *sent != `{"device_code":"dev"}` {
 			t.Errorf("%s: got %q, %v after %s", name, token, err, *sent)
 		}
+	}
+}
+
+// The site as far as signing goes: it answers every request and keeps the last one of each path.
+func signingSite(t *testing.T) (*Client, map[string]*http.Request, map[string]string) {
+	t.Helper()
+	requests, bodies := map[string]*http.Request{}, map[string]string{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		content, _ := io.ReadAll(r.Body)
+		requests[r.URL.Path], bodies[r.URL.Path] = r, string(content)
+		switch r.URL.Path {
+		case "/api/app/v1/links":
+			w.WriteHeader(http.StatusCreated)
+			_, _ = io.WriteString(w, `{"device_code":"dev","user_code":"KRT-4921","connect_url":"https://example.com/connect","interval":3,"expires_in":900}`)
+		case "/api/app/v1/links/token":
+			_, _ = io.WriteString(w, `{"status":"connected","token":"1|abc","account":{"name":"Sample"}}`)
+		case "/api/app/v1/kills":
+			_, _ = io.WriteString(w, `{"results":[]}`)
+		default:
+			_, _ = io.WriteString(w, `{}`)
+		}
+	}))
+	t.Cleanup(server.Close)
+	client, err := New(server.URL, "1.2.3")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return client, requests, bodies
+}
+
+func TestRequestsAreSignedByTheConnectedPC(t *testing.T) {
+	client, requests, bodies := signingSite(t)
+	link, err := client.CreateLink(context.Background(), "Test PC")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var asked struct {
+		PublicKey string `json:"public_key"`
+	}
+	_ = json.Unmarshal([]byte(bodies["/api/app/v1/links"]), &asked)
+	publicKey, _ := base64.StdEncoding.DecodeString(asked.PublicKey)
+
+	for _, path := range []string{"/api/app/v1/links", "/api/app/v1/links/token"} {
+		if path == "/api/app/v1/links/token" {
+			if _, _, err := client.FetchToken(context.Background(), link); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if requests[path].Header.Get(signatureHeader) != "" {
+			t.Errorf("%s is signed, but the site does not know the key yet", path)
+		}
+	}
+
+	token, _, _ := client.FetchToken(context.Background(), link)
+	if _, err := client.Session(context.Background(), token); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.SendKills(context.Background(), token, []Report{report}); err != nil {
+		t.Fatal(err)
+	}
+	if err := client.Revoke(context.Background(), token); err != nil {
+		t.Fatal(err)
+	}
+
+	for path, method := range map[string]string{"/api/app/v1/session": http.MethodDelete, "/api/app/v1/kills": http.MethodPost} {
+		request := requests[path]
+		sum := sha256.Sum256([]byte(bodies[path]))
+		signed := "sc-killboard-app-v1\n" + method + "\n" + path + "\n" + hex.EncodeToString(sum[:])
+		given, err := base64.StdEncoding.DecodeString(request.Header.Get(signatureHeader))
+		if err != nil || request.Method != method || !ed25519.Verify(publicKey, []byte(signed), given) {
+			t.Errorf("%s %s is not signed with the key of the link: %q", request.Method, path, request.Header.Get(signatureHeader))
+		}
+		// The key never travels: the site gets the token alone.
+		if got := request.Header.Get("Authorization"); got != "Bearer 1|abc" {
+			t.Errorf("%s: got Authorization %q", path, got)
+		}
+	}
+}
+
+func TestATokenFromBeforeSigningStillWorks(t *testing.T) {
+	client, requests, _ := signingSite(t)
+	if _, err := client.Session(context.Background(), "1|abc"); err != nil {
+		t.Fatal(err)
+	}
+	request := requests["/api/app/v1/session"]
+	if request.Header.Get("Authorization") != "Bearer 1|abc" || request.Header.Get(signatureHeader) != "" {
+		t.Fatalf("got Authorization %q and signature %q", request.Header.Get("Authorization"), request.Header.Get(signatureHeader))
 	}
 }
 

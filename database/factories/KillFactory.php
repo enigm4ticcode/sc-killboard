@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\KillStanding;
 use App\Models\Kill;
 use App\Models\Player;
 use App\Models\Ship;
@@ -30,8 +31,17 @@ class KillFactory extends Factory
             'place' => 'Daymar',
             'place_source' => 'log',
             'game_version' => '4.10.3',
-            'reports_count' => 1,
+            'reports_count' => 2,
+            'standing' => KillStanding::Counted,
         ];
+    }
+
+    /**
+     * Reported by one account's app only, so it is listed but does not count.
+     */
+    public function unconfirmed(): static
+    {
+        return $this->state(['reports_count' => 1, 'standing' => KillStanding::Unconfirmed]);
     }
 
     public function testServer(): static

@@ -106,7 +106,8 @@ it('sends a kill in the agreed shape and nothing private', function () {
             'place' => 'Daymar',
             'placeUrl' => '/systems/Stanton/Daymar',
             'testServer' => 'PTU',
-            'reports' => 1,
+            'reports' => 2,
+            'standing' => 'counted',
         ]));
 
     expect($response->getContent())->not->toContain('100000000002')
@@ -226,6 +227,8 @@ it('shows one kill with others of the same pilot from around that time', functio
     $this->get("/kills/{$kill->id}")->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
         ->component('KillShow', false)
         ->where('kill.id', $kill->id)
+        ->where('kill.standing', 'counted')
+        ->where('limits', ['tenMinutes' => 15, 'day' => 60, 'sameVictim' => 5])
         ->has('alsoToday', 1)
         ->where('alsoToday.0.id', $near->id));
 });
@@ -244,11 +247,14 @@ it('shows a pilot', function () {
     Kill::factory()->testServer()->create(['killer_id' => $pilot->id]);
     Kill::factory()->create(['victim_id' => $pilot->id]);
     $latestLoss = Kill::factory()->create(['victim_id' => $pilot->id, 'destroyed_at' => now()]);
+    // Listed, but in no number: only one of the two apps has sent these.
+    Kill::factory()->unconfirmed()->create(['killer_id' => $pilot->id, 'destroyed_at' => now()->subDays(6)]);
+    Kill::factory()->unconfirmed()->create(['victim_id' => $pilot->id, 'destroyed_at' => now()->subDays(6)]);
 
     $this->get('/players/Sample_Vex')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
         ->component('PlayerShow', false)
         ->where('pilot.name', 'Sample_Vex')
-        ->where('tally', ['kills' => 3, 'losses' => 2])
+        ->where('tally', ['kills' => 3, 'losses' => 2, 'waiting' => 2])
         ->has('marks', 2)
         ->where('marks.0.ship.name', 'Gladius')
         ->where('marks.0.count', 2)
@@ -258,15 +264,15 @@ it('shows a pilot', function () {
             ['system' => 'Stanton', 'place' => 'Daymar', 'url' => '/systems/Stanton/Daymar', 'kills' => 1],
         ])
         ->where('show', 'all')
-        ->has('feed.data', 6)
+        ->has('feed.data', 8)
         ->where('feed.data.0.id', $latestLoss->id)
         ->where('isViewer', false));
 
-    expect($this->get('/players/Sample_Vex?show=kills')->inertiaProps('feed.data'))->toHaveCount(4);
+    expect($this->get('/players/Sample_Vex?show=kills')->inertiaProps('feed.data'))->toHaveCount(5);
 
     $this->actingAs($user)->get('/players/Sample_Vex?show=losses')->assertInertia(fn (AssertableInertia $page) => $page
         ->where('show', 'losses')
-        ->has('feed.data', 2)
+        ->has('feed.data', 3)
         ->where('feed.data.0.id', $latestLoss->id)
         ->where('isViewer', true));
 });

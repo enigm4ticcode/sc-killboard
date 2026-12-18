@@ -29,7 +29,9 @@ use Throwable;
  * to its own owner (a self-destruct nobody caused, a crash) is nobody's kill and nobody's loss.
  *
  * The apps of several pilots see the same explosion. Their reports describe one kill when the server, the
- * vehicle and (within some minutes) the time are the same. KillMerger decides what the kill looks like then.
+ * vehicle and (within some minutes) the time are the same. KillMerger decides what the kill looks like then, and
+ * the kill counts only once the killer's app and the victim's app have both sent it, from two accounts: one account
+ * alone can say anything. Nobody has to do anything for that.
  */
 class KillIngestor
 {
@@ -207,6 +209,7 @@ class KillIngestor
                 'role' => $role,
                 'key' => $item['key'],
                 'killer_id' => $killer->id,
+                'victim_game_id' => $item['owner_id'],
                 'is_trusted' => $role !== ReporterRole::Witness && $reporter->wasKnownBefore($kill->created_at->toImmutable()),
                 'payload' => [
                     ...Arr::only($item, ['destroyed_at', 'vehicle_class', 'reason', 'pilot_ship_class', 'place']),

@@ -38,6 +38,7 @@ class AppLinkController extends Controller
                 'user_code' => self::userCode(),
                 'device_name' => $request->validated('device_name'),
                 'app_version' => $request->validated('app_version'),
+                'public_key' => $request->validated('public_key'),
                 'expires_at' => now()->addMinutes($minutes),
             ])),
             when: fn (Throwable $exception): bool => $exception instanceof UniqueConstraintViolationException,
@@ -73,9 +74,13 @@ class AppLinkController extends Controller
                 return response()->json(['status' => 'expired'], 410);
             }
 
+            $token = $link->user->createToken($link->device_name, ['report-kills']);
+            // From now on this token is good only together with the signature of the PC that asked for it.
+            $token->accessToken->forceFill(['public_key' => $link->public_key])->save();
+
             return response()->json([
                 'status' => 'connected',
-                'token' => $link->user->createToken($link->device_name, ['report-kills'])->plainTextToken,
+                'token' => $token->plainTextToken,
                 'account' => ['name' => $link->user->name],
             ]);
         });

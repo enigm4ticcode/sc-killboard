@@ -120,6 +120,8 @@ type Link struct {
 	ConnectURL string
 	Interval   time.Duration
 	ExpiresAt  time.Time
+	// The secret half of the key made for this connection (sign.go). The site has the public half.
+	seed []byte
 }
 
 // Session is what the site knows about this connection.

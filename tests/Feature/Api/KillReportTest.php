@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\KillStanding;
 use App\Enums\ReporterRole;
 use App\Jobs\RefreshPlayerProfile;
 use App\Models\Kill;
@@ -105,6 +106,7 @@ it('records a kill', function (): void {
         ->place_source->toBe('log')
         ->game_version->toBe('4.10.3')
         ->reports_count->toBe(1)
+        ->standing->toBe(KillStanding::Unconfirmed)
         ->and($kill->destroyed_at->format('Y-m-d H:i:s.v'))->toBe('2026-12-03 09:00:00.065')
         ->and($kill->killer)->name->toBe('Sample_Vex')->user_id->toBe($user->id)
         ->and($kill->ship->class_name)->toBe('RSI_Mantis')
@@ -190,12 +192,141 @@ it('merges what the killer, the victim and a witness saw', function (array $orde
         ->killerShip->class_name->toBe('AEGS_Gladius')
         ->place->toBe('Daymar')
         ->reports_count->toBe(3)
+        ->standing->toBe(KillStanding::Counted)
         ->and($kill->reports()->pluck('role')->sortBy('value')->values()->all())
         ->toBe([ReporterRole::Killer, ReporterRole::Victim, ReporterRole::Witness]);
 })->with([
     [['witness', 'killer', 'victim']], [['witness', 'victim', 'killer']], [['killer', 'witness', 'victim']],
     [['killer', 'victim', 'witness']], [['victim', 'witness', 'killer']], [['victim', 'killer', 'witness']],
 ]);
+
+it('counts a kill once the app of the killer and the app of the victim have both sent it', function (array $first, array $second): void {
+    reportKills(User::factory()->create(), $first, destroyed());
+
+    expect(Kill::query()->sole())->standing->toBe(KillStanding::Unconfirmed);
+
+    reportKills(User::factory()->create(), $second, destroyed());
+
+    expect(Kill::query()->sole())->standing->toBe(KillStanding::Counted);
+})->with(['the killer first' => [VEX, MARU], 'the victim first' => [MARU, VEX]]);
+
+it('does not count a kill on the word of bystanders', function (array $side): void {
+    reportKills(User::factory()->create(), $side, destroyed());
+    reportKills(User::factory()->create(), ORRIN, destroyed());
+    reportKills(User::factory()->create(), ['name' => 'Quiet_Watcher', 'game_id' => '100000000005'], destroyed());
+
+    expect(Kill::query()->sole())->reports_count->toBe(3)->standing->toBe(KillStanding::Unconfirmed);
+})->with(['beside the killer' => [VEX], 'beside the victim' => [MARU]]);
+
+it('does not count a kill the two apps tell differently', function (array $pilot, array $changes): void {
+    reportKills(User::factory()->create(), VEX, destroyed());
+    reportKills(User::factory()->create(), $pilot, destroyed($changes));
+
+    expect(Kill::query()->sole())
+        ->killer->name->toBe('Sample_Vex')
+        ->victim_game_id->toBe(MARU['game_id'])
+        ->reports_count->toBe(2)
+        ->standing->toBe(KillStanding::Unconfirmed);
+})->with([
+    'another killer' => [MARU, ['killer' => ['name' => 'Another_Pilot', 'game_id' => '100000000004']]],
+    'another owner' => [ORRIN, ['owner_id' => ORRIN['game_id']]],
+]);
+
+it('does not let one account be the killer and the victim', function (): void {
+    $user = User::factory()->create();
+
+    reportKills($user, VEX, destroyed());
+    reportKills($user, MARU, destroyed())->assertJsonPath('results.0.status', 'duplicate');
+
+    expect(Kill::query()->sole())->reports_count->toBe(1)->standing->toBe(KillStanding::Unconfirmed);
+});
+
+it('goes by what most accounts say when no pilot of the kill was known before', function (): void {
+    reportKills(User::factory()->create(), ORRIN, destroyed(['killer' => ['name' => 'Wrong_Pilot', 'game_id' => '100000000004']]));
+    reportKills(User::factory()->create(), ['name' => 'Quiet_Watcher', 'game_id' => '100000000005'], destroyed());
+
+    // One says one thing and one another: the earlier report stays.
+    expect(Kill::query()->sole())->killer->name->toBe('Wrong_Pilot');
+
+    reportKills(User::factory()->create(), ['name' => 'Third_Watcher', 'game_id' => '100000000006'], destroyed());
+
+    expect(Kill::query()->sole())->killer->name->toBe('Sample_Vex')->reports_count->toBe(3);
+});
+
+/**
+ * Vex destroys a ship of Maru's, and the apps of both send it.
+ */
+function confirmedKill(User $vex, User $maru, string $vehicleId, string $destroyedAt): void
+{
+    $kill = destroyed(['vehicle_id' => $vehicleId, 'destroyed_at' => $destroyedAt]);
+
+    reportKills($vex, VEX, $kill)->assertOk();
+    reportKills($maru, MARU, $kill)->assertOk();
+}
+
+/**
+ * @return list<KillStanding> the earliest kill first
+ */
+function standings(): array
+{
+    return Kill::query()->orderBy('destroyed_at')->get()->pluck('standing')->all();
+}
+
+it('counts only so many ships of the same victim for one pilot within a day', function (): void {
+    config(['killboard.counting.most_of_one_victim_in_a_day' => 2]);
+    [$vex, $maru] = User::factory(2)->create()->all();
+
+    confirmedKill($vex, $maru, '900000000201', '2026-12-03T06:00:00.000Z');
+    confirmedKill($vex, $maru, '900000000202', '2026-12-03T07:00:00.000Z');
+    confirmedKill($vex, $maru, '900000000203', '2026-12-03T08:00:00.000Z');
+
+    expect(standings())->toBe([KillStanding::Counted, KillStanding::Counted, KillStanding::SameVictim]);
+
+    // A day after the first two, there is room again.
+    $this->travelTo('2026-12-04 09:00:00');
+    confirmedKill($vex, $maru, '900000000204', '2026-12-04T07:30:00.000Z');
+
+    expect(standings())->toBe([KillStanding::Counted, KillStanding::Counted, KillStanding::SameVictim, KillStanding::Counted]);
+});
+
+it('judges the kills after it again when a kill arrives late', function (): void {
+    config(['killboard.counting.most_of_one_victim_in_a_day' => 2]);
+    [$vex, $maru] = User::factory(2)->create()->all();
+
+    confirmedKill($vex, $maru, '900000000202', '2026-12-03T07:00:00.000Z');
+    confirmedKill($vex, $maru, '900000000203', '2026-12-03T08:00:00.000Z');
+
+    expect(standings())->toBe([KillStanding::Counted, KillStanding::Counted]);
+
+    confirmedKill($vex, $maru, '900000000201', '2026-12-03T06:00:00.000Z');
+
+    expect(standings())->toBe([KillStanding::Counted, KillStanding::Counted, KillStanding::SameVictim]);
+});
+
+it('does not count more ships than one pilot plausibly destroys', function (string $limit, array $times): void {
+    config(['killboard.counting.most_of_one_victim_in_a_day' => 99, "killboard.counting.{$limit}" => 2]);
+    [$vex, $maru] = User::factory(2)->create()->all();
+
+    foreach ($times as $index => $time) {
+        confirmedKill($vex, $maru, "90000000020{$index}", "{$time}.000Z");
+    }
+
+    // The third is one too many. The fourth comes when the others are long enough ago.
+    expect(standings())->toBe([KillStanding::Counted, KillStanding::Counted, KillStanding::TooMany, KillStanding::Counted]);
+})->with([
+    'within ten minutes' => ['most_in_ten_minutes', ['2026-12-03T08:40:00', '2026-12-03T08:44:00', '2026-12-03T08:48:00', '2026-12-03T08:59:00']],
+    'within a day' => ['most_in_a_day', ['2026-12-01T10:00:00', '2026-12-01T20:00:00', '2026-12-02T08:00:00', '2026-12-03T09:00:00']],
+]);
+
+it('leaves kills that are not confirmed out of the reckoning', function (): void {
+    config(['killboard.counting.most_of_one_victim_in_a_day' => 1]);
+    [$vex, $maru] = User::factory(2)->create()->all();
+
+    reportKills($vex, VEX, destroyed(['vehicle_id' => '900000000201', 'destroyed_at' => '2026-12-03T06:00:00.000Z']));
+    confirmedKill($vex, $maru, '900000000202', '2026-12-03T07:00:00.000Z');
+
+    expect(standings())->toBe([KillStanding::Unconfirmed, KillStanding::Counted]);
+});
 
 it('never wipes what an earlier report knew', function (): void {
     reportKills(User::factory()->create(), ORRIN, destroyed(['place' => near('Stanton_2b_Daymar')]));

@@ -51,6 +51,11 @@ export interface Kill {
     /** "PTU" and the like when it happened on a test server, else null. */
     testServer: string | null;
     reports: number;
+    /**
+     * Whether the kill is in the rankings and totals. It is once the killer's app and the victim's app have both sent
+     * it ("counted"), unless the killer has too many kills around that time or of that victim's ships.
+     */
+    standing: 'unconfirmed' | 'counted' | 'too_many' | 'same_victim';
 }
 
 export interface KillPage {
@@ -62,6 +67,8 @@ export interface KillPage {
 export interface Tally {
     kills: number;
     losses: number;
+    /** A pilot's kills and losses that only one side has sent so far. They are in neither number above. */
+    waiting?: number;
 }
 
 /** One ship type in a pilot's marks: the ship, and how many of it. */
