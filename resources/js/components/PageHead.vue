@@ -8,7 +8,8 @@ import { computed } from 'vue';
  */
 const props = defineProps<{ title?: string; description?: string; image?: string | null; noindex?: boolean }>();
 const page = usePage();
-const url = computed(() => page.props.appUrl + page.url.split('?')[0]);
+// Without the query and without a slash at the end: "/kills/" shows the page of "/kills" and names that address.
+const url = computed(() => page.props.appUrl + page.url.split('?')[0].replace(/(.)\/+$/, '$1'));
 const picture = computed(() => page.props.appUrl + (props.image ?? '/share.png'));
 </script>
 

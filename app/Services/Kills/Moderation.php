@@ -11,6 +11,7 @@ use App\Models\PlayerGameId;
 use App\Models\Ship;
 use App\Models\User;
 use App\Services\Board;
+use App\Services\Sitemap;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -25,6 +26,7 @@ class Moderation
         private readonly KillMerger $merger,
         private readonly Pilots $pilots,
         private readonly Board $board,
+        private readonly Sitemap $sitemap,
     ) {}
 
     /**
@@ -111,7 +113,8 @@ class Moderation
 
     /**
      * Takes a pilot's name, picture and organization off the board for good. Their kills stay, as those of a pilot
-     * without a name, and so will everything that is reported about them later.
+     * without a name, and so will everything that is reported about them later. The lists for search engines are
+     * built anew, so the name is in none of them any more.
      */
     public function anonymize(Player $player): void
     {
@@ -125,6 +128,7 @@ class Moderation
         ])->save();
 
         $this->board->refresh();
+        $this->sitemap->refresh();
     }
 
     /**

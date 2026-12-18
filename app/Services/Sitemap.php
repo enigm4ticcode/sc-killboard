@@ -10,6 +10,7 @@ use Closure;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 
 /**
  * The lists of addresses search engines are given: an index (/sitemap.xml) that names one or more files for every
@@ -20,13 +21,16 @@ use Illuminate\Support\Facades\Cache;
  */
 class Sitemap
 {
-    /** The kinds of pages; each has numbered files of its own, such as "pilots-2". */
+    /** The kinds of pages; each has numbered files of its own, such as "sitemap-pilots-2.xml". */
     public const array KINDS = ['pages', 'ships', 'places', 'organizations', 'pilots'];
 
     /** The pages that are always there, by the names of their routes. */
     private const array FIXED_PAGES = ['home', 'kills.index', 'leaderboards', 'app', 'legal'];
 
     private const string XML_NAMESPACE = 'http://www.sitemaps.org/schemas/sitemap/0.9';
+
+    /** Holds the name the lists are kept under now. refresh() changes it, and no list kept before is read again. */
+    private const string EDITION_KEY = 'sitemap.edition';
 
     /**
      * The index: the address of every file there is.
@@ -58,6 +62,16 @@ class Sitemap
         return $this->remembered("sitemap.{$kind}.{$number}", fn (): string => self::document(
             'urlset', 'url', $this->addresses($kind, ($number - 1) * self::perFile(), self::perFile()),
         ));
+    }
+
+    /**
+     * Has every list built anew for the next request. For a pilot who was taken off the board: their name must not
+     * stay in a list until the hour is over. It reaches the machines that share the cache store; with the file store
+     * that is the machine this runs on, and the others follow within the hour.
+     */
+    public function refresh(): void
+    {
+        $this->cache()->forever(self::EDITION_KEY, Str::random(8));
     }
 
     private function filesOf(string $kind): int
@@ -123,6 +137,9 @@ class Sitemap
      * Every star system a kill was reported from, each followed by its places. Their pages exist because of the kills
      * alone, so the kills are asked; the answer is kept, because finding it means going through all of them.
      *
+     * Only the live servers are asked, like the numbers on these pages: a place that is known from a test server
+     * alone has a page that counts no kills, and that is nothing to send a search engine to.
+     *
      * @return list<string>
      */
     private function places(): array
@@ -131,7 +148,7 @@ class Sitemap
             $addresses = [];
             $system = null;
 
-            $found = Kill::query()->whereNotNull('system')->select('system', 'place')->distinct()
+            $found = Kill::query()->live()->whereNotNull('system')->select('system', 'place')->distinct()
                 ->orderBy('system')->orderBy('place')->toBase()->get();
 
             foreach ($found as $row) {
@@ -181,6 +198,9 @@ class Sitemap
     }
 
     /**
+     * Kept under the name of the current edition. A request that was still building a list when refresh() ran keeps
+     * it under the old name, where nobody reads it.
+     *
      * @template T
      *
      * @param  Closure(): T  $build
@@ -188,7 +208,9 @@ class Sitemap
      */
     private function remembered(string $key, Closure $build): mixed
     {
-        return $this->cache()->remember($key, (int) config('killboard.sitemap.cache_seconds'), $build);
+        $edition = (string) $this->cache()->get(self::EDITION_KEY);
+
+        return $this->cache()->remember("{$key}.{$edition}", (int) config('killboard.sitemap.cache_seconds'), $build);
     }
 
     private function cache(): Repository

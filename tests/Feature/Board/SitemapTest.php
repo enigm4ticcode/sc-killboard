@@ -45,24 +45,24 @@ it('names a file for every kind of page, at the site’s own address', function 
     $response = $this->get('https://another.example/sitemap.xml');
 
     expect(addressesIn($response))->toBe([
-        'https://killboard.example/sitemaps/pages-1.xml',
-        'https://killboard.example/sitemaps/ships-1.xml',
-        'https://killboard.example/sitemaps/places-1.xml',
-        'https://killboard.example/sitemaps/organizations-1.xml',
-        'https://killboard.example/sitemaps/pilots-1.xml',
+        'https://killboard.example/sitemap-pages-1.xml',
+        'https://killboard.example/sitemap-ships-1.xml',
+        'https://killboard.example/sitemap-places-1.xml',
+        'https://killboard.example/sitemap-organizations-1.xml',
+        'https://killboard.example/sitemap-pilots-1.xml',
     ])
         ->and($response->headers->get('Cache-Control'))->toContain('public')->toContain('max-age=3600')
         ->and($response->headers->getCookies())->toBe([]);
 });
 
 it('names no file for a kind of page that does not exist yet', function () {
-    expect(pathsIn($this->get('/sitemap.xml')))->toBe(['/sitemaps/pages-1.xml']);
+    expect(pathsIn($this->get('/sitemap.xml')))->toBe(['/sitemap-pages-1.xml']);
 
-    $this->get('/sitemaps/pilots-1.xml')->assertNotFound()->assertContent('');
+    $this->get('/sitemap-pilots-1.xml')->assertNotFound()->assertContent('');
 });
 
 it('lists the pages that are always there', function () {
-    expect(pathsIn($this->get('/sitemaps/pages-1.xml')))->toBe(['/', '/kills', '/leaderboards', '/app', '/legal']);
+    expect(pathsIn($this->get('/sitemap-pages-1.xml')))->toBe(['/', '/kills', '/leaderboards', '/app', '/legal']);
 });
 
 it('lists every ship that has a page of its own', function () {
@@ -70,7 +70,7 @@ it('lists every ship that has a page of its own', function () {
     Ship::factory()->create(['class_name' => 'ANVL_Carrack_BIS2950', 'listed_as_id' => $carrack->id]);
     Ship::factory()->create(['class_name' => 'AEGS_Gladius']);
 
-    expect(pathsIn($this->get('/sitemaps/ships-1.xml')))->toBe(['/ships/ANVL_Carrack', '/ships/AEGS_Gladius']);
+    expect(pathsIn($this->get('/sitemap-ships-1.xml')))->toBe(['/ships/ANVL_Carrack', '/ships/AEGS_Gladius']);
 });
 
 it('lists every star system and every place a kill was reported from', function () {
@@ -79,7 +79,7 @@ it('lists every star system and every place a kill was reported from', function 
     Kill::factory()->create(['system' => 'Castra', 'place' => 'Cascade & Sons Outpost #9']);
     Kill::factory()->create(['system' => null, 'place' => 'Nowhere']);
 
-    $response = $this->get('/sitemaps/places-1.xml');
+    $response = $this->get('/sitemap-places-1.xml');
 
     expect(pathsIn($response))->toBe([
         '/systems/Castra', '/systems/Castra/Cascade%20&%20Sons%20Outpost%20%239', '/systems/Pyro', '/systems/Pyro/Ruin%20Station',
@@ -90,11 +90,19 @@ it('lists every star system and every place a kill was reported from', function 
     }
 });
 
+it('leaves out a star system and a place that are known from a test server only', function () {
+    Kill::factory()->create(['system' => 'Pyro', 'place' => 'Ruin Station']);
+    Kill::factory()->testServer()->create(['system' => 'Pyro', 'place' => 'Test Only Moon']);
+    Kill::factory()->testServer()->create(['system' => 'Castra', 'place' => null]);
+
+    expect(pathsIn($this->get('/sitemap-places-1.xml')))->toBe(['/systems/Pyro', '/systems/Pyro/Ruin%20Station']);
+});
+
 it('lists every organization', function () {
     Organization::factory()->create(['spectrum_id' => 'TESTORG']);
     Organization::factory()->create(['spectrum_id' => 'SAMPLE-2']);
 
-    expect(pathsIn($this->get('/sitemaps/organizations-1.xml')))->toBe(['/organizations/TESTORG', '/organizations/SAMPLE-2']);
+    expect(pathsIn($this->get('/sitemap-organizations-1.xml')))->toBe(['/organizations/TESTORG', '/organizations/SAMPLE-2']);
 });
 
 it('lists every pilot except those who were taken off the board', function () {
@@ -103,10 +111,28 @@ it('lists every pilot except those who were taken off the board', function () {
     Player::factory()->create(['name' => 'Sample-Orin']);
     app(Moderation::class)->anonymize($removed);
 
-    $response = $this->get('/sitemaps/pilots-1.xml');
+    $response = $this->get('/sitemap-pilots-1.xml');
 
     expect(pathsIn($response))->toBe(['/players/Sample_Vex', '/players/Sample-Orin'])
         ->and($response->getContent())->not->toContain('Removed_Pilot');
+});
+
+it('takes a pilot out of the lists at once when they are taken off the board, not when the hour is over', function () {
+    config(['killboard.sitemap.addresses_per_file' => 2]);
+    Player::factory()->create(['name' => 'Sample_Vex']);
+    $removed = Player::factory()->create(['name' => 'Test-Maru']);
+    Player::factory()->create(['name' => 'Sample-Orin']);
+
+    expect(pathsIn($this->get('/sitemap.xml')))->toContain('/sitemap-pilots-2.xml')
+        ->and(pathsIn($this->get('/sitemap-pilots-1.xml')))->toBe(['/players/Sample_Vex', '/players/Test-Maru'])
+        ->and(pathsIn($this->get('/sitemap-pilots-2.xml')))->toBe(['/players/Sample-Orin']);
+
+    app(Moderation::class)->anonymize($removed);
+
+    expect(pathsIn($this->get('/sitemap.xml')))->toContain('/sitemap-pilots-1.xml')->not->toContain('/sitemap-pilots-2.xml')
+        ->and(pathsIn($this->get('/sitemap-pilots-1.xml')))->toBe(['/players/Sample_Vex', '/players/Sample-Orin']);
+
+    $this->get('/sitemap-pilots-2.xml')->assertNotFound();
 });
 
 it('splits a long list into numbered files, always in the same order', function () {
@@ -116,35 +142,35 @@ it('splits a long list into numbered files, always in the same order', function 
     }
 
     expect(pathsIn($this->get('/sitemap.xml')))->toBe([
-        '/sitemaps/pages-1.xml', '/sitemaps/pages-2.xml', '/sitemaps/pages-3.xml',
-        '/sitemaps/pilots-1.xml', '/sitemaps/pilots-2.xml', '/sitemaps/pilots-3.xml',
+        '/sitemap-pages-1.xml', '/sitemap-pages-2.xml', '/sitemap-pages-3.xml',
+        '/sitemap-pilots-1.xml', '/sitemap-pilots-2.xml', '/sitemap-pilots-3.xml',
     ])
-        ->and(pathsIn($this->get('/sitemaps/pilots-1.xml')))->toBe(['/players/Sample_One', '/players/Sample_Two'])
-        ->and(pathsIn($this->get('/sitemaps/pilots-2.xml')))->toBe(['/players/Sample_Three', '/players/Sample_Four'])
-        ->and(pathsIn($this->get('/sitemaps/pilots-3.xml')))->toBe(['/players/Sample_Five']);
+        ->and(pathsIn($this->get('/sitemap-pilots-1.xml')))->toBe(['/players/Sample_One', '/players/Sample_Two'])
+        ->and(pathsIn($this->get('/sitemap-pilots-2.xml')))->toBe(['/players/Sample_Three', '/players/Sample_Four'])
+        ->and(pathsIn($this->get('/sitemap-pilots-3.xml')))->toBe(['/players/Sample_Five']);
 
-    $this->get('/sitemaps/pilots-4.xml')->assertNotFound()->assertContent('');
+    $this->get('/sitemap-pilots-4.xml')->assertNotFound()->assertContent('');
 });
 
 it('answers 404 for a file there cannot be', function (string $path) {
     $this->get($path)->assertNotFound();
-})->with(['/sitemaps/pilots-0.xml', '/sitemaps/kills-1.xml', '/sitemaps/pilots.xml', '/sitemaps/pilots-1234567.xml']);
+})->with(['/sitemap-pilots-0.xml', '/sitemap-kills-1.xml', '/sitemap-pilots.xml', '/sitemap-pilots-1234567.xml']);
 
 it('keeps a list for an hour and does not ask the database in between', function () {
     Player::factory()->create(['name' => 'Sample_Vex']);
     $this->get('/sitemap.xml')->assertOk();
-    $this->get('/sitemaps/pilots-1.xml')->assertOk();
+    $this->get('/sitemap-pilots-1.xml')->assertOk();
 
     Player::factory()->create(['name' => 'Test-Maru']);
     DB::enableQueryLog();
 
-    expect(pathsIn($this->get('/sitemaps/pilots-1.xml')))->toBe(['/players/Sample_Vex'])
-        ->and(pathsIn($this->get('/sitemap.xml')))->toBe(['/sitemaps/pages-1.xml', '/sitemaps/pilots-1.xml'])
+    expect(pathsIn($this->get('/sitemap-pilots-1.xml')))->toBe(['/players/Sample_Vex'])
+        ->and(pathsIn($this->get('/sitemap.xml')))->toBe(['/sitemap-pages-1.xml', '/sitemap-pilots-1.xml'])
         ->and(DB::getQueryLog())->toBe([]);
 
     $this->travel(61)->minutes();
 
-    expect(pathsIn($this->get('/sitemaps/pilots-1.xml')))->toBe(['/players/Sample_Vex', '/players/Test-Maru']);
+    expect(pathsIn($this->get('/sitemap-pilots-1.xml')))->toBe(['/players/Sample_Vex', '/players/Test-Maru']);
 });
 
 it('is named in robots.txt and lists nothing that robots.txt keeps search engines away from', function () {
@@ -160,7 +186,7 @@ it('is named in robots.txt and lists nothing that robots.txt keeps search engine
     $listed = [];
 
     foreach (Sitemap::KINDS as $kind) {
-        array_push($listed, ...addressesIn($this->get("/sitemaps/{$kind}-1.xml")));
+        array_push($listed, ...addressesIn($this->get("/sitemap-{$kind}-1.xml")));
     }
 
     expect($forbidden)->not->toBeEmpty()->and(count($listed))->toBeGreaterThan(8);
