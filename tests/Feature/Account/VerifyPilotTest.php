@@ -88,6 +88,23 @@ it('takes the pilot from an account that claimed it before', function (bool $ver
         ->and($kill->fresh()->killer_id)->toBe($player->id);
 })->with(['not verified' => false, 'verified' => true]);
 
+it('takes the ships the other account\'s app listed as lost off the pilot\'s page at once', function (): void {
+    $player = Player::factory()->for(User::factory())->create(['name' => 'Sample_Vex']);
+    Kill::factory()->create(['victim_id' => $player->id]);
+    $user = User::factory()->create(['rsi_code' => 'ABCDEFGHJK']);
+    rsiAnswers('[sc-killboard:ABCDEFGHJK]');
+
+    expect($this->get('/players/Sample_Vex')->inertiaProps('tally.losses'))->toBe(1)
+        ->and($this->get('/players/Sample_Vex')->inertiaProps('feed.data'))->toHaveCount(1)
+        ->and($this->get('/players/Sample_Vex?show=losses')->inertiaProps('feed.data'))->toHaveCount(1);
+
+    $this->actingAs($user)->post('/verify', ['pilot' => 'Sample_Vex'])->assertSessionHas('status', 'verify.done');
+
+    expect($this->get('/players/Sample_Vex')->inertiaProps('tally.losses'))->toBe(0)
+        ->and($this->get('/players/Sample_Vex')->inertiaProps('feed.data'))->toBe([])
+        ->and($this->get('/players/Sample_Vex?show=losses')->inertiaProps('feed.data'))->toBe([]);
+});
+
 it('keeps the game numbers when the account already had the pilot', function (): void {
     $user = User::factory()->create(['rsi_code' => 'ABCDEFGHJK']);
     $player = Player::factory()->for($user)->create(['name' => 'Sample_Vex']);

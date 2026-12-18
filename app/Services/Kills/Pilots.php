@@ -114,9 +114,10 @@ class Pilots
      * What the pilot's own app says is confirmed and replaces what was learned from somebody else's log;
      * what was learned never replaces anything. A pilot has one confirmed number on each server, the latest.
      *
-     * @return bool whether a kill got its victim's name by this
+     * @return list<int> the pilots whose lost ships changed by this: the pilot, and whoever a ship was listed under
+     *                   before. Nobody when no kill got its victim's name
      */
-    public function learn(string $environment, string $gameId, Player $player, bool $confirmed): bool
+    public function learn(string $environment, string $gameId, Player $player, bool $confirmed): array
     {
         $known = PlayerGameId::query()->with('player')->firstOrCreate(
             ['environment' => $environment, 'game_id' => $gameId],
@@ -129,14 +130,14 @@ class Pilots
         }
 
         if ($known->player_id !== $player->id) {
-            return false;
+            return [];
         }
 
         if ($confirmed) {
             $player->gameIds()->where('environment', $environment)->whereKeyNot($known->id)->whereNotNull('confirmed_at')->delete();
         }
 
-        return Kill::query()
+        $kills = Kill::query()
             ->where('environment', $environment)
             ->where('victim_game_id', $gameId)
             ->where(function (Builder $query) use ($confirmed, $player): void {
@@ -145,8 +146,18 @@ class Pilots
                 if ($confirmed) {
                     $query->orWhere('victim_id', '!=', $player->id);
                 }
-            })
-            ->update(['victim_id' => $player->id]) > 0;
+            });
+
+        // Read before the ships get the new name: afterwards nothing says whose they were.
+        $victims = (clone $kills)->distinct()->pluck('victim_id');
+
+        if ($victims->isEmpty()) {
+            return [];
+        }
+
+        $kills->update(['victim_id' => $player->id]);
+
+        return [$player->id, ...$victims->filter()->values()->all()];
     }
 
     /**

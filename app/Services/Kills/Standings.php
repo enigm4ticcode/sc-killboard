@@ -31,30 +31,37 @@ class Standings
      * @param  bool  $isConfirmed  whether the killer's app and the victim's app both sent the kill
      * @param  array{killer_id: int|null, victim_game_id: string|null, standing: KillStanding|null}  $before  what the
      *                                                                                                        kill said before the merge
+     * @return list<Kill> the other kills that count or no longer count because of this one. The pages of their victims
+     *                    and places show them too, so whoever keeps pages has to hear of them: each knows its killer,
+     *                    its victim and its place, and little else
      */
-    public function settle(Kill $kill, bool $isConfirmed, array $before): void
+    public function settle(Kill $kill, bool $isConfirmed, array $before): array
     {
         $wasConfirmed = ($before['standing'] ?? KillStanding::Unconfirmed) !== KillStanding::Unconfirmed;
         $isSameStory = $before['killer_id'] === $kill->killer_id && $before['victim_game_id'] === $kill->victim_game_id;
 
         if ($isConfirmed === $wasConfirmed && ($isSameStory || ! $isConfirmed)) {
-            return;
+            return [];
         }
 
         // A kill that is not confirmed is not compared with anything; a confirmed one counts until it is judged.
         $kill->update(['standing' => $isConfirmed ? KillStanding::Counted : KillStanding::Unconfirmed]);
 
         $killers = [$isConfirmed ? $kill->killer_id : null, $wasConfirmed ? $before['killer_id'] : null];
+        $withNewStanding = [];
 
         foreach (array_unique(array_filter($killers)) as $killerId) {
-            $this->judgeFrom($kill->environment, $killerId, $kill->destroyed_at, $kill);
+            array_push($withNewStanding, ...$this->judgeFrom($kill->environment, $killerId, $kill->destroyed_at, $kill));
         }
+
+        return $withNewStanding;
     }
 
     /**
      * @param  Kill  $changed  told its new standing, because it is not read again from the database
+     * @return list<Kill> the other kills whose standing changed
      */
-    private function judgeFrom(string $environment, int $killerId, CarbonInterface $from, Kill $changed): void
+    private function judgeFrom(string $environment, int $killerId, CarbonInterface $from, Kill $changed): array
     {
         // A second more on both sides, because the database compares these without their milliseconds.
         $kills = Kill::query()
@@ -64,7 +71,8 @@ class Standings
             ->whereBetween('destroyed_at', [$from->copy()->subSeconds(self::DAY + 1), $from->copy()->addSeconds(self::DAY + 1)])
             ->orderBy('destroyed_at')
             ->orderBy('id')
-            ->get(['id', 'destroyed_at', 'victim_id', 'victim_game_id', 'standing']);
+            ->get(['id', 'destroyed_at', 'killer_id', 'victim_id', 'victim_game_id', 'system', 'place', 'standing']);
+        $withNewStanding = [];
 
         foreach ($kills as $position => $kill) {
             if ($kill->destroyed_at->lessThan($from)) {
@@ -72,15 +80,20 @@ class Standings
             }
 
             $standing = self::judge($kills, $position);
+            $hasNewStanding = $kill->standing !== $standing;
 
-            if ($kill->standing !== $standing) {
+            if ($hasNewStanding) {
                 $kill->update(['standing' => $standing]);
             }
 
             if ($kill->is($changed)) {
                 $changed->setAttribute('standing', $standing)->syncOriginalAttribute('standing');
+            } elseif ($hasNewStanding) {
+                $withNewStanding[] = $kill;
             }
         }
+
+        return $withNewStanding;
     }
 
     /**

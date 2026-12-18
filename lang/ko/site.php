@@ -269,6 +269,7 @@ return [
     'flash.verify.unreachable' => '지금 RSI 웹사이트가 응답하지 않아요. 코드는 바뀌지 않으니 나중에 다시 시도해 주세요.',
 
     'error.home' => '최근 격추 보러 가기',
+    'error.again' => '다시 시도하기',
     'error.403_title' => '이 페이지는 열 수 없어요',
     'error.403_text' => '다른 사람의 페이지예요.',
     'error.404_title' => '여기에는 아무것도 없어요',

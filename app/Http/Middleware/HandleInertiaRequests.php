@@ -39,7 +39,8 @@ class HandleInertiaRequests extends Middleware
 
     /**
      * What an error page needs when the request ended before this middleware ran: an unknown address, or a
-     * database outage, which already stops the session. So nothing here may touch the session or the visitor.
+     * database outage, which already stops the session of a visitor who brought one. So nothing here may touch the
+     * session or the visitor.
      *
      * @return array<string, mixed>
      */

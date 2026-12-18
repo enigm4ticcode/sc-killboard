@@ -269,6 +269,7 @@ return [
     'flash.verify.unreachable' => 'RSI 网站目前没有响应。你的验证码不会变，稍后再试即可。',
 
     'error.home' => '查看最新击杀',
+    'error.again' => '再试一次',
     'error.403_title' => '你无法打开这个页面',
     'error.403_text' => '这个页面属于其他人。',
     'error.404_title' => '这里什么都没有',
