@@ -3,17 +3,20 @@
  * scrolling: pages are of different lengths, and the sky must look the same behind all of them.
  *
  * The picture is laid out the way "cover" would, but by hand, so that what lies on it keeps its place on the
- * picture in a window of any shape. What lies on it: two soft lights in the nebula, and a glint on some of the
- * picture's own stars. 1em is a hundredth of the picture's width.
+ * picture in a window of any shape. What lies on it: two lights that breathe in the nebula, and stars that
+ * twinkle. 1em is a hundredth of the picture's width.
  *
- * The picture itself never moves: moving it would draw the whole window again at every refresh of the screen.
- * The lights and the glints change in steps, and all of them on one beat of an eighth of a second, so the
- * window is drawn again eight times a second at most, and not 60 or 120 times. And they rest while another
- * window is the one in use. A board left open beside the game must cost the graphics card nothing.
+ * The whole sky drifts very slowly, a little closer and to one side and back. Everything that changes does so
+ * in steps, and all steps fall on one beat of an eighth of a second, so the window is drawn again eight times a
+ * second at most, and not 60 or 120 times as with a smooth change. What a step changes costs nothing, only how
+ * often there is one: so the steps of the drift are far smaller than a point of the screen, and nobody sees
+ * them. And everything rests while another window is the one in use. A board left open beside the game must cost
+ * the graphics card nothing.
  *
- * Measured in Chrome on a 120 Hz screen, as the graphics time the window costs every second: 37 ms with a still
- * picture, 53 ms with these steps, 235 ms when the same lights and glints changed smoothly. People who asked
- * their device for less motion get the still picture.
+ * Measured in Chrome on a 120 Hz screen, as the graphics time the window costs every second: 28 to 33 thousandths
+ * of a second for the still picture, 35 to 50 while the sky moves (and 8 to 10 % of one processor core), and the
+ * same as the still picture while it rests. Changing smoothly instead of in steps cost 232 to 240.
+ * People who asked their device for less motion get the still picture.
  */
 @layer base {
     .sky {
@@ -52,19 +55,21 @@
         left: 42%;
         width: 60%;
         height: 82%;
-        background: radial-gradient(closest-side, rgb(133 208 255 / 0.2), transparent);
+        background: radial-gradient(closest-side, rgb(133 208 255 / 0.34), transparent);
     }
     .sky::after {
         top: 50%;
         left: -14%;
         width: 58%;
         height: 72%;
-        background: radial-gradient(closest-side, rgb(73 140 214 / 0.24), transparent);
+        background: radial-gradient(closest-side, rgb(73 140 214 / 0.42), transparent);
     }
     /*
-     * Six groups of stars. Each star is two shadows of one dot in the corner: a white core and a blue halo, at the
-     * place of a star in the picture (read off the picture; a new picture needs new places). A group lights up
-     * together, so its stars are spread over the whole sky and neighbours belong to different groups.
+     * Six groups of stars. Each star is two shadows of one dot in the corner: a white core and a blue halo. The
+     * bigger ones lie on the picture's own bright stars (read off the picture; a new picture needs new places),
+     * the small ones in between. A group lights up together, so its stars are spread over the whole sky and
+     * neighbours belong to different groups. The list is written by a script: sizes are a star's kind times a
+     * number of its own.
      */
     .sky i {
         top: 0;
@@ -75,83 +80,191 @@
     }
     .sky i:nth-child(1) {
         box-shadow:
-            1.367em 26.875em 0.067em 0.033em rgb(255 255 255 / 0.95),
-            1.367em 26.875em 0.304em 0.055em rgb(133 208 255 / 0.5),
-            20.117em 35.195em 0.062em 0.031em rgb(255 255 255 / 0.95),
-            20.117em 35.195em 0.282em 0.051em rgb(133 208 255 / 0.5),
-            33.164em 16.523em 0.072em 0.036em rgb(255 255 255 / 0.95),
-            33.164em 16.523em 0.326em 0.059em rgb(133 208 255 / 0.5),
-            51.172em 41.992em 0.119em 0.06em rgb(255 255 255 / 0.95),
-            51.172em 41.992em 0.543em 0.098em rgb(133 208 255 / 0.5),
-            64.258em 1.602em 0.057em 0.029em rgb(255 255 255 / 0.95),
-            64.258em 1.602em 0.26em 0.047em rgb(133 208 255 / 0.5),
-            99.57em 20.742em 0.062em 0.031em rgb(255 255 255 / 0.95),
-            99.57em 20.742em 0.282em 0.051em rgb(133 208 255 / 0.5);
+            1.367em 26.875em 0.111em 0.076em rgb(255 255 255 / 0.95),
+            1.367em 26.875em 0.961em 0.162em rgb(133 208 255 / 0.6),
+            6.841em 12.173em 0.077em 0.05em rgb(255 255 255 / 0.95),
+            6.841em 12.173em 0.465em 0.088em rgb(133 208 255 / 0.5),
+            20.117em 35.195em 0.097em 0.066em rgb(255 255 255 / 0.95),
+            20.117em 35.195em 0.835em 0.141em rgb(133 208 255 / 0.6),
+            31.747em 38.72em 0.075em 0.048em rgb(255 255 255 / 0.95),
+            31.747em 38.72em 0.448em 0.085em rgb(133 208 255 / 0.5),
+            33.164em 16.523em 0.117em 0.08em rgb(255 255 255 / 0.95),
+            33.164em 16.523em 1.009em 0.17em rgb(133 208 255 / 0.6),
+            37.495em 30.715em 0.058em 0.037em rgb(255 255 255 / 0.95),
+            37.495em 30.715em 0.348em 0.066em rgb(133 208 255 / 0.5),
+            51.172em 41.992em 0.125em 0.085em rgb(255 255 255 / 0.95),
+            51.172em 41.992em 1.082em 0.182em rgb(133 208 255 / 0.6),
+            57.294em 29.492em 0.084em 0.054em rgb(255 255 255 / 0.95),
+            57.294em 29.492em 0.501em 0.096em rgb(133 208 255 / 0.5),
+            58.385em 25.585em 0.065em 0.042em rgb(255 255 255 / 0.95),
+            58.385em 25.585em 0.393em 0.075em rgb(133 208 255 / 0.5),
+            64.258em 1.602em 0.101em 0.069em rgb(255 255 255 / 0.95),
+            64.258em 1.602em 0.876em 0.148em rgb(133 208 255 / 0.6),
+            72.486em 16.621em 0.087em 0.056em rgb(255 255 255 / 0.95),
+            72.486em 16.621em 0.521em 0.099em rgb(133 208 255 / 0.5),
+            75.2em 9.245em 0.071em 0.046em rgb(255 255 255 / 0.95),
+            75.2em 9.245em 0.428em 0.082em rgb(133 208 255 / 0.5),
+            75.928em 32.087em 0.084em 0.054em rgb(255 255 255 / 0.95),
+            75.928em 32.087em 0.501em 0.096em rgb(133 208 255 / 0.5),
+            78.849em 38.92em 0.064em 0.041em rgb(255 255 255 / 0.95),
+            78.849em 38.92em 0.382em 0.073em rgb(133 208 255 / 0.5),
+            99.57em 20.742em 0.129em 0.088em rgb(255 255 255 / 0.95),
+            99.57em 20.742em 1.111em 0.187em rgb(133 208 255 / 0.6);
     }
     .sky i:nth-child(2) {
         box-shadow:
-            14.062em 26.211em 0.067em 0.033em rgb(255 255 255 / 0.95),
-            14.062em 26.211em 0.304em 0.055em rgb(133 208 255 / 0.5),
-            29.805em 6.094em 0.072em 0.036em rgb(255 255 255 / 0.95),
-            29.805em 6.094em 0.326em 0.059em rgb(133 208 255 / 0.5),
-            48.867em 8.906em 0.072em 0.036em rgb(255 255 255 / 0.95),
-            48.867em 8.906em 0.326em 0.059em rgb(133 208 255 / 0.5),
-            59.922em 55.469em 0.076em 0.038em rgb(255 255 255 / 0.95),
-            59.922em 55.469em 0.347em 0.062em rgb(133 208 255 / 0.5),
-            96.68em 6.172em 0.067em 0.033em rgb(255 255 255 / 0.95),
-            96.68em 6.172em 0.304em 0.055em rgb(133 208 255 / 0.5);
+            2.93em 17.383em 0.102em 0.069em rgb(255 255 255 / 0.95),
+            2.93em 17.383em 0.879em 0.148em rgb(133 208 255 / 0.6),
+            12.475em 4.198em 0.08em 0.052em rgb(255 255 255 / 0.95),
+            12.475em 4.198em 0.481em 0.092em rgb(133 208 255 / 0.5),
+            13.675em 14.433em 0.068em 0.044em rgb(255 255 255 / 0.95),
+            13.675em 14.433em 0.41em 0.078em rgb(133 208 255 / 0.5),
+            18.269em 13.584em 0.063em 0.041em rgb(255 255 255 / 0.95),
+            18.269em 13.584em 0.38em 0.072em rgb(133 208 255 / 0.5),
+            20.195em 6.797em 0.121em 0.083em rgb(255 255 255 / 0.95),
+            20.195em 6.797em 1.049em 0.177em rgb(133 208 255 / 0.6),
+            33.438em 53.125em 0.139em 0.095em rgb(255 255 255 / 0.95),
+            33.438em 53.125em 1.2em 0.202em rgb(133 208 255 / 0.6),
+            54.492em 49.609em 0.115em 0.079em rgb(255 255 255 / 0.95),
+            54.492em 49.609em 0.996em 0.168em rgb(133 208 255 / 0.6),
+            66.797em 32.656em 0.1em 0.068em rgb(255 255 255 / 0.95),
+            66.797em 32.656em 0.863em 0.145em rgb(133 208 255 / 0.6),
+            69.746em 36.107em 0.087em 0.056em rgb(255 255 255 / 0.95),
+            69.746em 36.107em 0.524em 0.1em rgb(133 208 255 / 0.5),
+            81.289em 47.871em 0.065em 0.042em rgb(255 255 255 / 0.95),
+            81.289em 47.871em 0.389em 0.074em rgb(133 208 255 / 0.5),
+            81.549em 16.439em 0.068em 0.044em rgb(255 255 255 / 0.95),
+            81.549em 16.439em 0.409em 0.078em rgb(133 208 255 / 0.5),
+            83.317em 52.249em 0.071em 0.046em rgb(255 255 255 / 0.95),
+            83.317em 52.249em 0.426em 0.081em rgb(133 208 255 / 0.5),
+            86.399em 5.372em 0.07em 0.045em rgb(255 255 255 / 0.95),
+            86.399em 5.372em 0.421em 0.08em rgb(133 208 255 / 0.5),
+            87.651em 52.957em 0.061em 0.039em rgb(255 255 255 / 0.95),
+            87.651em 52.957em 0.365em 0.069em rgb(133 208 255 / 0.5);
     }
     .sky i:nth-child(3) {
         box-shadow:
-            11.016em 8.984em 0.076em 0.038em rgb(255 255 255 / 0.95),
-            11.016em 8.984em 0.347em 0.062em rgb(133 208 255 / 0.5),
-            28.32em 25.234em 0.072em 0.036em rgb(255 255 255 / 0.95),
-            28.32em 25.234em 0.326em 0.059em rgb(133 208 255 / 0.5),
-            47.695em 55.234em 0.091em 0.045em rgb(255 255 255 / 0.95),
-            47.695em 55.234em 0.412em 0.074em rgb(133 208 255 / 0.5),
-            59.414em 15.82em 0.062em 0.031em rgb(255 255 255 / 0.95),
-            59.414em 15.82em 0.282em 0.051em rgb(133 208 255 / 0.5),
-            96.055em 29.648em 0.062em 0.031em rgb(255 255 255 / 0.95),
-            96.055em 29.648em 0.282em 0.051em rgb(133 208 255 / 0.5);
+            1.023em 9.206em 0.059em 0.038em rgb(255 255 255 / 0.95),
+            1.023em 9.206em 0.355em 0.068em rgb(133 208 255 / 0.5),
+            6.291em 49.8em 0.081em 0.052em rgb(255 255 255 / 0.95),
+            6.291em 49.8em 0.483em 0.092em rgb(133 208 255 / 0.5),
+            6.445em 1.953em 0.129em 0.088em rgb(255 255 255 / 0.95),
+            6.445em 1.953em 1.117em 0.188em rgb(133 208 255 / 0.6),
+            16.906em 19.448em 0.058em 0.037em rgb(255 255 255 / 0.95),
+            16.906em 19.448em 0.346em 0.066em rgb(133 208 255 / 0.5),
+            21.367em 20.43em 0.096em 0.065em rgb(255 255 255 / 0.95),
+            21.367em 20.43em 0.825em 0.139em rgb(133 208 255 / 0.6),
+            35.044em 20.756em 0.06em 0.038em rgb(255 255 255 / 0.95),
+            35.044em 20.756em 0.359em 0.068em rgb(133 208 255 / 0.5),
+            36.634em 2.383em 0.084em 0.054em rgb(255 255 255 / 0.95),
+            36.634em 2.383em 0.501em 0.095em rgb(133 208 255 / 0.5),
+            39.141em 10.195em 0.1em 0.068em rgb(255 255 255 / 0.95),
+            39.141em 10.195em 0.866em 0.146em rgb(133 208 255 / 0.6),
+            48.526em 32.96em 0.064em 0.041em rgb(255 255 255 / 0.95),
+            48.526em 32.96em 0.386em 0.073em rgb(133 208 255 / 0.5),
+            56.133em 4.18em 0.147em 0.1em rgb(255 255 255 / 0.95),
+            56.133em 4.18em 1.271em 0.214em rgb(133 208 255 / 0.6),
+            61.179em 9.059em 0.064em 0.041em rgb(255 255 255 / 0.95),
+            61.179em 9.059em 0.384em 0.073em rgb(133 208 255 / 0.5),
+            74.18em 0.82em 0.11em 0.075em rgb(255 255 255 / 0.95),
+            74.18em 0.82em 0.954em 0.161em rgb(133 208 255 / 0.6),
+            86.702em 44.285em 0.068em 0.044em rgb(255 255 255 / 0.95),
+            86.702em 44.285em 0.41em 0.078em rgb(133 208 255 / 0.5),
+            94.404em 38.459em 0.072em 0.046em rgb(255 255 255 / 0.95),
+            94.404em 38.459em 0.433em 0.083em rgb(133 208 255 / 0.5);
     }
     .sky i:nth-child(4) {
         box-shadow:
-            7.812em 36.133em 0.076em 0.038em rgb(255 255 255 / 0.95),
-            7.812em 36.133em 0.347em 0.062em rgb(133 208 255 / 0.5),
-            21.953em 54.492em 0.076em 0.038em rgb(255 255 255 / 0.95),
-            21.953em 54.492em 0.347em 0.062em rgb(133 208 255 / 0.5),
-            45.156em 19.336em 0.076em 0.038em rgb(255 255 255 / 0.95),
-            45.156em 19.336em 0.347em 0.062em rgb(133 208 255 / 0.5),
-            58.633em 37.812em 0.067em 0.033em rgb(255 255 255 / 0.95),
-            58.633em 37.812em 0.304em 0.055em rgb(133 208 255 / 0.5),
-            83.984em 34.805em 0.076em 0.038em rgb(255 255 255 / 0.95),
-            83.984em 34.805em 0.347em 0.062em rgb(133 208 255 / 0.5);
+            7.812em 36.133em 0.097em 0.066em rgb(255 255 255 / 0.95),
+            7.812em 36.133em 0.842em 0.142em rgb(133 208 255 / 0.6),
+            11.014em 19.588em 0.064em 0.041em rgb(255 255 255 / 0.95),
+            11.014em 19.588em 0.386em 0.074em rgb(133 208 255 / 0.5),
+            15.367em 30.467em 0.057em 0.037em rgb(255 255 255 / 0.95),
+            15.367em 30.467em 0.341em 0.065em rgb(133 208 255 / 0.5),
+            21.953em 54.492em 0.117em 0.08em rgb(255 255 255 / 0.95),
+            21.953em 54.492em 1.013em 0.171em rgb(133 208 255 / 0.6),
+            23.22em 29.082em 0.067em 0.043em rgb(255 255 255 / 0.95),
+            23.22em 29.082em 0.403em 0.077em rgb(133 208 255 / 0.5),
+            28.383em 15.06em 0.078em 0.05em rgb(255 255 255 / 0.95),
+            28.383em 15.06em 0.467em 0.089em rgb(133 208 255 / 0.5),
+            45.156em 19.336em 0.106em 0.072em rgb(255 255 255 / 0.95),
+            45.156em 19.336em 0.914em 0.154em rgb(133 208 255 / 0.6),
+            46.667em 27.248em 0.059em 0.038em rgb(255 255 255 / 0.95),
+            46.667em 27.248em 0.352em 0.067em rgb(133 208 255 / 0.5),
+            52.755em 54.084em 0.083em 0.053em rgb(255 255 255 / 0.95),
+            52.755em 54.084em 0.499em 0.095em rgb(133 208 255 / 0.5),
+            58.633em 37.812em 0.096em 0.065em rgb(255 255 255 / 0.95),
+            58.633em 37.812em 0.83em 0.14em rgb(133 208 255 / 0.6),
+            77.347em 18.884em 0.063em 0.041em rgb(255 255 255 / 0.95),
+            77.347em 18.884em 0.378em 0.072em rgb(133 208 255 / 0.5),
+            82.228em 9.758em 0.057em 0.036em rgb(255 255 255 / 0.95),
+            82.228em 9.758em 0.34em 0.065em rgb(133 208 255 / 0.5),
+            83.984em 34.805em 0.138em 0.094em rgb(255 255 255 / 0.95),
+            83.984em 34.805em 1.195em 0.201em rgb(133 208 255 / 0.6),
+            94.738em 25.262em 0.086em 0.055em rgb(255 255 255 / 0.95),
+            94.738em 25.262em 0.513em 0.098em rgb(133 208 255 / 0.5);
     }
     .sky i:nth-child(5) {
         box-shadow:
-            6.445em 1.953em 0.067em 0.033em rgb(255 255 255 / 0.95),
-            6.445em 1.953em 0.304em 0.055em rgb(133 208 255 / 0.5),
-            21.367em 20.43em 0.072em 0.036em rgb(255 255 255 / 0.95),
-            21.367em 20.43em 0.326em 0.059em rgb(133 208 255 / 0.5),
-            39.141em 10.195em 0.119em 0.06em rgb(255 255 255 / 0.95),
-            39.141em 10.195em 0.543em 0.098em rgb(133 208 255 / 0.5),
-            56.133em 4.18em 0.072em 0.036em rgb(255 255 255 / 0.95),
-            56.133em 4.18em 0.326em 0.059em rgb(133 208 255 / 0.5),
-            74.18em 0.82em 0.062em 0.031em rgb(255 255 255 / 0.95),
-            74.18em 0.82em 0.282em 0.051em rgb(133 208 255 / 0.5);
+            11.016em 8.984em 0.123em 0.084em rgb(255 255 255 / 0.95),
+            11.016em 8.984em 1.062em 0.179em rgb(133 208 255 / 0.6),
+            15.325em 45.838em 0.087em 0.056em rgb(255 255 255 / 0.95),
+            15.325em 45.838em 0.521em 0.099em rgb(133 208 255 / 0.5),
+            15.813em 50.088em 0.081em 0.052em rgb(255 255 255 / 0.95),
+            15.813em 50.088em 0.488em 0.093em rgb(133 208 255 / 0.5),
+            22.605em 13.306em 0.062em 0.04em rgb(255 255 255 / 0.95),
+            22.605em 13.306em 0.373em 0.071em rgb(133 208 255 / 0.5),
+            28.32em 25.234em 0.097em 0.066em rgb(255 255 255 / 0.95),
+            28.32em 25.234em 0.841em 0.142em rgb(133 208 255 / 0.6),
+            40.336em 52.364em 0.079em 0.051em rgb(255 255 255 / 0.95),
+            40.336em 52.364em 0.473em 0.09em rgb(133 208 255 / 0.5),
+            47.695em 55.234em 0.128em 0.087em rgb(255 255 255 / 0.95),
+            47.695em 55.234em 1.106em 0.186em rgb(133 208 255 / 0.6),
+            59.414em 15.82em 0.141em 0.096em rgb(255 255 255 / 0.95),
+            59.414em 15.82em 1.215em 0.205em rgb(133 208 255 / 0.6),
+            65.412em 20.01em 0.073em 0.047em rgb(255 255 255 / 0.95),
+            65.412em 20.01em 0.44em 0.084em rgb(133 208 255 / 0.5),
+            74.514em 26.933em 0.062em 0.04em rgb(255 255 255 / 0.95),
+            74.514em 26.933em 0.37em 0.07em rgb(133 208 255 / 0.5),
+            79.365em 5.599em 0.077em 0.049em rgb(255 255 255 / 0.95),
+            79.365em 5.599em 0.461em 0.088em rgb(133 208 255 / 0.5),
+            79.481em 53.712em 0.068em 0.044em rgb(255 255 255 / 0.95),
+            79.481em 53.712em 0.411em 0.078em rgb(133 208 255 / 0.5),
+            96.055em 29.648em 0.103em 0.071em rgb(255 255 255 / 0.95),
+            96.055em 29.648em 0.893em 0.15em rgb(133 208 255 / 0.6),
+            97.828em 52.809em 0.067em 0.043em rgb(255 255 255 / 0.95),
+            97.828em 52.809em 0.405em 0.077em rgb(133 208 255 / 0.5);
     }
     .sky i:nth-child(6) {
         box-shadow:
-            2.93em 17.383em 0.095em 0.048em rgb(255 255 255 / 0.95),
-            2.93em 17.383em 0.434em 0.078em rgb(133 208 255 / 0.5),
-            20.195em 6.797em 0.072em 0.036em rgb(255 255 255 / 0.95),
-            20.195em 6.797em 0.326em 0.059em rgb(133 208 255 / 0.5),
-            33.438em 53.125em 0.076em 0.038em rgb(255 255 255 / 0.95),
-            33.438em 53.125em 0.347em 0.062em rgb(133 208 255 / 0.5),
-            54.492em 49.609em 0.124em 0.062em rgb(255 255 255 / 0.95),
-            54.492em 49.609em 0.564em 0.102em rgb(133 208 255 / 0.5),
-            66.797em 32.656em 0.076em 0.038em rgb(255 255 255 / 0.95),
-            66.797em 32.656em 0.347em 0.062em rgb(133 208 255 / 0.5);
+            14.062em 26.211em 0.114em 0.077em rgb(255 255 255 / 0.95),
+            14.062em 26.211em 0.981em 0.165em rgb(133 208 255 / 0.6),
+            18.945em 1.213em 0.081em 0.052em rgb(255 255 255 / 0.95),
+            18.945em 1.213em 0.487em 0.093em rgb(133 208 255 / 0.5),
+            28.138em 42.895em 0.072em 0.046em rgb(255 255 255 / 0.95),
+            28.138em 42.895em 0.432em 0.082em rgb(133 208 255 / 0.5),
+            29.805em 6.094em 0.098em 0.067em rgb(255 255 255 / 0.95),
+            29.805em 6.094em 0.851em 0.143em rgb(133 208 255 / 0.6),
+            32.946em 29.12em 0.073em 0.047em rgb(255 255 255 / 0.95),
+            32.946em 29.12em 0.441em 0.084em rgb(133 208 255 / 0.5),
+            43.513em 48.292em 0.082em 0.053em rgb(255 255 255 / 0.95),
+            43.513em 48.292em 0.492em 0.094em rgb(133 208 255 / 0.5),
+            44.438em 34.23em 0.072em 0.046em rgb(255 255 255 / 0.95),
+            44.438em 34.23em 0.432em 0.082em rgb(133 208 255 / 0.5),
+            48.867em 8.906em 0.146em 0.099em rgb(255 255 255 / 0.95),
+            48.867em 8.906em 1.258em 0.212em rgb(133 208 255 / 0.6),
+            52.304em 2.015em 0.07em 0.045em rgb(255 255 255 / 0.95),
+            52.304em 2.015em 0.419em 0.08em rgb(133 208 255 / 0.5),
+            56.049em 42.23em 0.085em 0.054em rgb(255 255 255 / 0.95),
+            56.049em 42.23em 0.508em 0.097em rgb(133 208 255 / 0.5),
+            59.922em 55.469em 0.109em 0.075em rgb(255 255 255 / 0.95),
+            59.922em 55.469em 0.945em 0.159em rgb(133 208 255 / 0.6),
+            69.523em 48.552em 0.086em 0.055em rgb(255 255 255 / 0.95),
+            69.523em 48.552em 0.514em 0.098em rgb(133 208 255 / 0.5),
+            90.182em 20.193em 0.07em 0.045em rgb(255 255 255 / 0.95),
+            90.182em 20.193em 0.423em 0.08em rgb(133 208 255 / 0.5),
+            96.68em 6.172em 0.125em 0.086em rgb(255 255 255 / 0.95),
+            96.68em 6.172em 1.084em 0.183em rgb(133 208 255 / 0.6);
     }
 
     @media (max-aspect-ratio: 4/5) {
@@ -174,202 +287,336 @@
         }
         .sky i:nth-child(1) {
             box-shadow:
-                2.5em 165.093em 0.192em 0.096em rgb(255 255 255 / 0.95),
-                2.5em 165.093em 0.874em 0.157em rgb(133 208 255 / 0.5),
-                18.241em 123.148em 0.294em 0.147em rgb(255 255 255 / 0.95),
-                18.241em 123.148em 1.337em 0.241em rgb(133 208 255 / 0.5),
-                39.352em 112.778em 0.181em 0.091em rgb(255 255 255 / 0.95),
-                39.352em 112.778em 0.823em 0.148em rgb(133 208 255 / 0.5),
-                54.722em 162.315em 0.181em 0.091em rgb(255 255 255 / 0.95),
-                54.722em 162.315em 0.823em 0.148em rgb(133 208 255 / 0.5),
-                77.037em 108.704em 0.181em 0.091em rgb(255 255 255 / 0.95),
-                77.037em 108.704em 0.823em 0.148em rgb(133 208 255 / 0.5);
+                2.5em 165.093em 0.323em 0.215em rgb(255 255 255 / 0.95),
+                2.5em 165.093em 2.583em 0.452em rgb(133 208 255 / 0.6),
+                18.241em 123.148em 0.283em 0.188em rgb(255 255 255 / 0.95),
+                18.241em 123.148em 2.262em 0.396em rgb(133 208 255 / 0.6),
+                29.326em 16.075em 0.229em 0.149em rgb(255 255 255 / 0.95),
+                29.326em 16.075em 1.317em 0.252em rgb(133 208 255 / 0.5),
+                39.352em 112.778em 0.269em 0.179em rgb(255 255 255 / 0.95),
+                39.352em 112.778em 2.149em 0.376em rgb(133 208 255 / 0.6),
+                40.239em 182.734em 0.195em 0.127em rgb(255 255 255 / 0.95),
+                40.239em 182.734em 1.12em 0.214em rgb(133 208 255 / 0.5),
+                51.874em 138.45em 0.205em 0.133em rgb(255 255 255 / 0.95),
+                51.874em 138.45em 1.179em 0.225em rgb(133 208 255 / 0.5),
+                54.722em 162.315em 0.353em 0.235em rgb(255 255 255 / 0.95),
+                54.722em 162.315em 2.825em 0.494em rgb(133 208 255 / 0.6),
+                65.92em 99.174em 0.185em 0.12em rgb(255 255 255 / 0.95),
+                65.92em 99.174em 1.064em 0.204em rgb(133 208 255 / 0.5),
+                70.365em 68.68em 0.181em 0.117em rgb(255 255 255 / 0.95),
+                70.365em 68.68em 1.039em 0.199em rgb(133 208 255 / 0.5),
+                77.037em 108.704em 0.284em 0.189em rgb(255 255 255 / 0.95),
+                77.037em 108.704em 2.268em 0.397em rgb(133 208 255 / 0.6),
+                94.888em 182.889em 0.16em 0.104em rgb(255 255 255 / 0.95),
+                94.888em 182.889em 0.92em 0.176em rgb(133 208 255 / 0.5),
+                98.77em 214.742em 0.236em 0.153em rgb(255 255 255 / 0.95),
+                98.77em 214.742em 1.355em 0.259em rgb(133 208 255 / 0.5);
         }
         .sky i:nth-child(2) {
             box-shadow:
-                16.019em 24.537em 0.158em 0.079em rgb(255 255 255 / 0.95),
-                16.019em 24.537em 0.72em 0.13em rgb(133 208 255 / 0.5),
-                38.611em 58.611em 0.158em 0.079em rgb(255 255 255 / 0.95),
-                38.611em 58.611em 0.72em 0.13em rgb(133 208 255 / 0.5),
-                51.204em 177.037em 0.192em 0.096em rgb(255 255 255 / 0.95),
-                51.204em 177.037em 0.874em 0.157em rgb(133 208 255 / 0.5),
-                76.944em 158.056em 0.17em 0.085em rgb(255 255 255 / 0.95),
-                76.944em 158.056em 0.772em 0.139em rgb(133 208 255 / 0.5),
-                99.074em 105.37em 0.192em 0.096em rgb(255 255 255 / 0.95),
-                99.074em 105.37em 0.874em 0.157em rgb(133 208 255 / 0.5);
+                2.593em 30.185em 0.339em 0.226em rgb(255 255 255 / 0.95),
+                2.593em 30.185em 2.712em 0.475em rgb(133 208 255 / 0.6),
+                12.418em 91.322em 0.179em 0.116em rgb(255 255 255 / 0.95),
+                12.418em 91.322em 1.03em 0.197em rgb(133 208 255 / 0.5),
+                12.563em 53.891em 0.169em 0.11em rgb(255 255 255 / 0.95),
+                12.563em 53.891em 0.972em 0.186em rgb(133 208 255 / 0.5),
+                21.552em 196.405em 0.202em 0.131em rgb(255 255 255 / 0.95),
+                21.552em 196.405em 1.163em 0.223em rgb(133 208 255 / 0.5),
+                22.13em 6.759em 0.332em 0.221em rgb(255 255 255 / 0.95),
+                22.13em 6.759em 2.654em 0.465em rgb(133 208 255 / 0.6),
+                27.44em 209.426em 0.232em 0.151em rgb(255 255 255 / 0.95),
+                27.44em 209.426em 1.336em 0.256em rgb(133 208 255 / 0.5),
+                39.815em 156.389em 0.376em 0.251em rgb(255 255 255 / 0.95),
+                39.815em 156.389em 3.012em 0.527em rgb(133 208 255 / 0.6),
+                44.848em 41.934em 0.226em 0.147em rgb(255 255 255 / 0.95),
+                44.848em 41.934em 1.299em 0.248em rgb(133 208 255 / 0.5),
+                56.667em 8.148em 0.347em 0.232em rgb(255 255 255 / 0.95),
+                56.667em 8.148em 2.779em 0.486em rgb(133 208 255 / 0.6),
+                62.687em 168.121em 0.184em 0.12em rgb(255 255 255 / 0.95),
+                62.687em 168.121em 1.06em 0.203em rgb(133 208 255 / 0.5),
+                85.37em 146.574em 0.291em 0.194em rgb(255 255 255 / 0.95),
+                85.37em 146.574em 2.33em 0.408em rgb(133 208 255 / 0.6),
+                97.075em 86.314em 0.167em 0.108em rgb(255 255 255 / 0.95),
+                97.075em 86.314em 0.958em 0.183em rgb(133 208 255 / 0.5);
         }
         .sky i:nth-child(3) {
             box-shadow:
-                12.593em 41.574em 0.17em 0.085em rgb(255 255 255 / 0.95),
-                12.593em 41.574em 0.772em 0.139em rgb(133 208 255 / 0.5),
-                33.981em 172.037em 0.17em 0.085em rgb(255 255 255 / 0.95),
-                33.981em 172.037em 0.772em 0.139em rgb(133 208 255 / 0.5),
-                41.944em 127.778em 0.158em 0.079em rgb(255 255 255 / 0.95),
-                41.944em 127.778em 0.72em 0.13em rgb(133 208 255 / 0.5),
-                68.426em 125.833em 0.147em 0.074em rgb(255 255 255 / 0.95),
-                68.426em 125.833em 0.669em 0.12em rgb(133 208 255 / 0.5),
-                91.204em 1.111em 0.283em 0.141em rgb(255 255 255 / 0.95),
-                91.204em 1.111em 1.286em 0.231em rgb(133 208 255 / 0.5);
+                3.333em 67.222em 0.394em 0.262em rgb(255 255 255 / 0.95),
+                3.333em 67.222em 3.149em 0.551em rgb(133 208 255 / 0.6),
+                21.898em 56.444em 0.23em 0.149em rgb(255 255 255 / 0.95),
+                21.898em 56.444em 1.32em 0.252em rgb(133 208 255 / 0.5),
+                22.222em 154.815em 0.349em 0.233em rgb(255 255 255 / 0.95),
+                22.222em 154.815em 2.796em 0.489em rgb(133 208 255 / 0.6),
+                25.451em 41.744em 0.227em 0.147em rgb(255 255 255 / 0.95),
+                25.451em 41.744em 1.303em 0.249em rgb(133 208 255 / 0.5),
+                30.806em 190.951em 0.179em 0.116em rgb(255 255 255 / 0.95),
+                30.806em 190.951em 1.029em 0.197em rgb(133 208 255 / 0.5),
+                37.427em 98.289em 0.246em 0.16em rgb(255 255 255 / 0.95),
+                37.427em 98.289em 1.416em 0.271em rgb(133 208 255 / 0.5),
+                41.852em 141.389em 0.359em 0.239em rgb(255 255 255 / 0.95),
+                41.852em 141.389em 2.872em 0.503em rgb(133 208 255 / 0.6),
+                56.759em 100.093em 0.279em 0.186em rgb(255 255 255 / 0.95),
+                56.759em 100.093em 2.229em 0.39em rgb(133 208 255 / 0.6),
+                58.108em 53.167em 0.214em 0.139em rgb(255 255 255 / 0.95),
+                58.108em 53.167em 1.231em 0.236em rgb(133 208 255 / 0.5),
+                63.9em 22.538em 0.249em 0.162em rgb(255 255 255 / 0.95),
+                63.9em 22.538em 1.432em 0.274em rgb(133 208 255 / 0.5),
+                85.92em 40.247em 0.174em 0.113em rgb(255 255 255 / 0.95),
+                85.92em 40.247em 1em 0.191em rgb(133 208 255 / 0.5),
+                89.815em 126.389em 0.26em 0.173em rgb(255 255 255 / 0.95),
+                89.815em 126.389em 2.076em 0.363em rgb(133 208 255 / 0.6);
         }
         .sky i:nth-child(4) {
             box-shadow:
-                10.741em 133.889em 0.17em 0.085em rgb(255 255 255 / 0.95),
-                10.741em 133.889em 0.772em 0.139em rgb(133 208 255 / 0.5),
-                26.389em 141.759em 0.317em 0.158em rgb(255 255 255 / 0.95),
-                26.389em 141.759em 1.44em 0.259em rgb(133 208 255 / 0.5),
-                41.944em 8.333em 0.181em 0.091em rgb(255 255 255 / 0.95),
-                41.944em 8.333em 0.823em 0.148em rgb(133 208 255 / 0.5),
-                61.204em 144.537em 0.317em 0.158em rgb(255 255 255 / 0.95),
-                61.204em 144.537em 1.44em 0.259em rgb(133 208 255 / 0.5),
-                90.926em 164.815em 0.26em 0.13em rgb(255 255 255 / 0.95),
-                90.926em 164.815em 1.183em 0.213em rgb(133 208 255 / 0.5);
+                4.792em 207.656em 0.181em 0.118em rgb(255 255 255 / 0.95),
+                4.792em 207.656em 1.043em 0.2em rgb(133 208 255 / 0.5),
+                10.741em 133.889em 0.325em 0.217em rgb(255 255 255 / 0.95),
+                10.741em 133.889em 2.599em 0.455em rgb(133 208 255 / 0.6),
+                18.273em 80.166em 0.211em 0.137em rgb(255 255 255 / 0.95),
+                18.273em 80.166em 1.216em 0.233em rgb(133 208 255 / 0.5),
+                26.389em 141.759em 0.374em 0.249em rgb(255 255 255 / 0.95),
+                26.389em 141.759em 2.992em 0.524em rgb(133 208 255 / 0.6),
+                41.944em 8.333em 0.261em 0.174em rgb(255 255 255 / 0.95),
+                41.944em 8.333em 2.09em 0.366em rgb(133 208 255 / 0.6),
+                59.454em 63.991em 0.176em 0.114em rgb(255 255 255 / 0.95),
+                59.454em 63.991em 1.011em 0.193em rgb(133 208 255 / 0.5),
+                60.146em 91.473em 0.169em 0.11em rgb(255 255 255 / 0.95),
+                60.146em 91.473em 0.974em 0.186em rgb(133 208 255 / 0.5),
+                61.204em 144.537em 0.257em 0.172em rgb(255 255 255 / 0.95),
+                61.204em 144.537em 2.058em 0.36em rgb(133 208 255 / 0.6),
+                70.049em 56.165em 0.234em 0.152em rgb(255 255 255 / 0.95),
+                70.049em 56.165em 1.346em 0.258em rgb(133 208 255 / 0.5),
+                71.595em 15.764em 0.181em 0.117em rgb(255 255 255 / 0.95),
+                71.595em 15.764em 1.038em 0.199em rgb(133 208 255 / 0.5),
+                88.312em 211.48em 0.219em 0.142em rgb(255 255 255 / 0.95),
+                88.312em 211.48em 1.26em 0.241em rgb(133 208 255 / 0.5),
+                90.926em 164.815em 0.325em 0.216em rgb(255 255 255 / 0.95),
+                90.926em 164.815em 2.597em 0.454em rgb(133 208 255 / 0.6);
         }
         .sky i:nth-child(5) {
             box-shadow:
-                3.333em 67.222em 0.17em 0.085em rgb(255 255 255 / 0.95),
-                3.333em 67.222em 0.772em 0.139em rgb(133 208 255 / 0.5),
-                22.222em 154.815em 0.272em 0.136em rgb(255 255 255 / 0.95),
-                22.222em 154.815em 1.235em 0.222em rgb(133 208 255 / 0.5),
-                41.852em 141.389em 0.192em 0.096em rgb(255 255 255 / 0.95),
-                41.852em 141.389em 0.874em 0.157em rgb(133 208 255 / 0.5),
-                56.759em 100.093em 0.192em 0.096em rgb(255 255 255 / 0.95),
-                56.759em 100.093em 0.874em 0.157em rgb(133 208 255 / 0.5),
-                89.815em 126.389em 0.238em 0.119em rgb(255 255 255 / 0.95),
-                89.815em 126.389em 1.08em 0.194em rgb(133 208 255 / 0.5);
+                2.754em 196.393em 0.223em 0.145em rgb(255 255 255 / 0.95),
+                2.754em 196.393em 1.283em 0.245em rgb(133 208 255 / 0.5),
+                12.593em 41.574em 0.331em 0.221em rgb(255 255 255 / 0.95),
+                12.593em 41.574em 2.649em 0.464em rgb(133 208 255 / 0.6),
+                33.981em 172.037em 0.269em 0.179em rgb(255 255 255 / 0.95),
+                33.981em 172.037em 2.153em 0.377em rgb(133 208 255 / 0.6),
+                41.944em 127.778em 0.402em 0.268em rgb(255 255 255 / 0.95),
+                41.944em 127.778em 3.219em 0.563em rgb(133 208 255 / 0.6),
+                58.103em 131.704em 0.167em 0.109em rgb(255 255 255 / 0.95),
+                58.103em 131.704em 0.962em 0.184em rgb(133 208 255 / 0.5),
+                63.662em 214.233em 0.239em 0.155em rgb(255 255 255 / 0.95),
+                63.662em 214.233em 1.375em 0.263em rgb(133 208 255 / 0.5),
+                68.426em 125.833em 0.334em 0.223em rgb(255 255 255 / 0.95),
+                68.426em 125.833em 2.674em 0.468em rgb(133 208 255 / 0.6),
+                72.364em 84.384em 0.226em 0.147em rgb(255 255 255 / 0.95),
+                72.364em 84.384em 1.3em 0.249em rgb(133 208 255 / 0.5),
+                73.227em 194.242em 0.226em 0.147em rgb(255 255 255 / 0.95),
+                73.227em 194.242em 1.301em 0.249em rgb(133 208 255 / 0.5),
+                90.67em 76.527em 0.222em 0.144em rgb(255 255 255 / 0.95),
+                90.67em 76.527em 1.275em 0.244em rgb(133 208 255 / 0.5),
+                91.204em 1.111em 0.321em 0.214em rgb(255 255 255 / 0.95),
+                91.204em 1.111em 2.569em 0.45em rgb(133 208 255 / 0.6),
+                98.937em 17.156em 0.209em 0.136em rgb(255 255 255 / 0.95),
+                98.937em 17.156em 1.203em 0.23em rgb(133 208 255 / 0.5);
         }
         .sky i:nth-child(6) {
             box-shadow:
-                2.593em 30.185em 0.147em 0.074em rgb(255 255 255 / 0.95),
-                2.593em 30.185em 0.669em 0.12em rgb(133 208 255 / 0.5),
-                22.13em 6.759em 0.192em 0.096em rgb(255 255 255 / 0.95),
-                22.13em 6.759em 0.874em 0.157em rgb(133 208 255 / 0.5),
-                39.815em 156.389em 0.192em 0.096em rgb(255 255 255 / 0.95),
-                39.815em 156.389em 0.874em 0.157em rgb(133 208 255 / 0.5),
-                56.667em 8.148em 0.17em 0.085em rgb(255 255 255 / 0.95),
-                56.667em 8.148em 0.772em 0.139em rgb(133 208 255 / 0.5),
-                85.37em 146.574em 0.17em 0.085em rgb(255 255 255 / 0.95),
-                85.37em 146.574em 0.772em 0.139em rgb(133 208 255 / 0.5);
+                14.345em 107.575em 0.235em 0.153em rgb(255 255 255 / 0.95),
+                14.345em 107.575em 1.353em 0.259em rgb(133 208 255 / 0.5),
+                16.019em 24.537em 0.343em 0.229em rgb(255 255 255 / 0.95),
+                16.019em 24.537em 2.745em 0.48em rgb(133 208 255 / 0.6),
+                38.611em 58.611em 0.301em 0.2em rgb(255 255 255 / 0.95),
+                38.611em 58.611em 2.404em 0.421em rgb(133 208 255 / 0.6),
+                44.309em 192.424em 0.189em 0.123em rgb(255 255 255 / 0.95),
+                44.309em 192.424em 1.089em 0.208em rgb(133 208 255 / 0.5),
+                48.134em 50.421em 0.223em 0.145em rgb(255 255 255 / 0.95),
+                48.134em 50.421em 1.281em 0.245em rgb(133 208 255 / 0.5),
+                49.4em 68.7em 0.236em 0.153em rgb(255 255 255 / 0.95),
+                49.4em 68.7em 1.354em 0.259em rgb(133 208 255 / 0.5),
+                51.204em 177.037em 0.4em 0.266em rgb(255 255 255 / 0.95),
+                51.204em 177.037em 3.198em 0.56em rgb(133 208 255 / 0.6),
+                66.258em 43.613em 0.199em 0.129em rgb(255 255 255 / 0.95),
+                66.258em 43.613em 1.143em 0.219em rgb(133 208 255 / 0.5),
+                76.944em 158.056em 0.264em 0.176em rgb(255 255 255 / 0.95),
+                76.944em 158.056em 2.111em 0.37em rgb(133 208 255 / 0.6),
+                83.16em 18.985em 0.228em 0.148em rgb(255 255 255 / 0.95),
+                83.16em 18.985em 1.308em 0.25em rgb(133 208 255 / 0.5),
+                91.205em 55.918em 0.161em 0.105em rgb(255 255 255 / 0.95),
+                91.205em 55.918em 0.926em 0.177em rgb(133 208 255 / 0.5),
+                99.074em 105.37em 0.381em 0.254em rgb(255 255 255 / 0.95),
+                99.074em 105.37em 3.051em 0.534em rgb(133 208 255 / 0.6);
         }
     }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-    /* One step a second: too slow and too soft for anybody to see a step. */
+    /* The picture is a little bigger than the window all the time, so its edge never comes into view. */
+    .sky {
+        animation: sky-drift 40s steps(320) infinite alternate;
+    }
+    /* Eight small steps a second: too small for anybody to see one. */
     .sky::before {
-        animation: sky-light 24s steps(24) infinite alternate;
+        animation: sky-light 12s steps(96) infinite alternate;
     }
     .sky::after {
-        animation: sky-light 32s steps(32) -12s infinite alternate;
+        animation: sky-light 16s steps(128) -6s infinite alternate;
     }
     /*
-     * A glint rises for two seconds and fades for two, in sixteen steps each way. Every length and every delay is
-     * a whole number of eighths of a second, so all steps fall on the same beat. The lengths differ, so the groups
-     * come round to the same order only after six and a half minutes.
+     * A star brightens or fades for one second at a time, in eight steps. Every length and every delay is a whole
+     * number of eighths of a second, so all steps fall on the same beat. The lengths differ, so the groups come
+     * round to the same order only after three minutes and twenty seconds.
      */
     .sky i {
-        animation: sky-glint-1 6.25s steps(16) infinite;
+        animation: sky-twinkle-1 4s steps(8) infinite;
     }
     .sky i:nth-child(2) {
-        animation-name: sky-glint-2;
-        animation-duration: 8s;
-        animation-delay: -3.125s;
+        animation-name: sky-twinkle-2;
+        animation-duration: 5s;
+        animation-delay: -1.625s;
     }
     .sky i:nth-child(3) {
-        animation-name: sky-glint-3;
-        animation-duration: 10s;
-        animation-delay: -6.375s;
+        animation-name: sky-twinkle-3;
+        animation-duration: 6.25s;
+        animation-delay: -4.375s;
     }
     .sky i:nth-child(4) {
-        animation-name: sky-glint-4;
-        animation-duration: 12.5s;
-        animation-delay: -1.875s;
+        animation-name: sky-twinkle-4;
+        animation-duration: 8s;
+        animation-delay: -2.875s;
     }
     .sky i:nth-child(5) {
-        animation-name: sky-glint-5;
-        animation-duration: 16s;
-        animation-delay: -8.25s;
+        animation-name: sky-twinkle-5;
+        animation-duration: 10s;
+        animation-delay: -7.25s;
     }
     .sky i:nth-child(6) {
-        animation-name: sky-glint-6;
-        animation-duration: 20s;
-        animation-delay: -4.75s;
+        animation-name: sky-twinkle-6;
+        animation-duration: 12.5s;
+        animation-delay: -9.75s;
     }
     /* Another window is the one in use (app.ts): everything stays as it is until this one is used again. */
-    .sky-rests,
+    .sky.sky-rests,
     .sky-rests::before,
     .sky-rests::after,
     .sky-rests i {
         animation-play-state: paused;
     }
 }
+@keyframes sky-drift {
+    from {
+        transform: translate3d(-1.4%, -0.9%, 0) scale(1.06);
+    }
+    to {
+        transform: translate3d(1.4%, 0.9%, 0) scale(1.1);
+    }
+}
 @keyframes sky-light {
     from {
-        opacity: 0.15;
-        transform: translate3d(-3%, 2%, 0);
+        opacity: 0.08;
+        transform: translate3d(-5%, 3%, 0) scale(0.92);
     }
     to {
         opacity: 1;
-        transform: translate3d(3%, -2%, 0);
+        transform: translate3d(5%, -3%, 0) scale(1.08);
     }
 }
-/* Dark most of the time, then the glint: its last four seconds, whatever the length. */
-@keyframes sky-glint-1 {
+/* Every stretch between two of these marks is one second long, whatever the length of the whole. */
+@keyframes sky-twinkle-1 {
     0%,
-    36%,
     100% {
         opacity: 0;
     }
-    68% {
+    25% {
         opacity: 1;
     }
-}
-@keyframes sky-glint-2 {
-    0%,
-    50%,
-    100% {
-        opacity: 0;
+    50% {
+        opacity: 0.3;
     }
     75% {
-        opacity: 1;
+        opacity: 0.85;
     }
 }
-@keyframes sky-glint-3 {
+@keyframes sky-twinkle-2 {
     0%,
+    20%,
+    100% {
+        opacity: 0;
+    }
+    40% {
+        opacity: 1;
+    }
     60%,
-    100% {
-        opacity: 0;
-    }
     80% {
-        opacity: 1;
+        opacity: 0.4;
     }
 }
-@keyframes sky-glint-4 {
-    0%,
-    68%,
-    100% {
-        opacity: 0;
-    }
-    84% {
-        opacity: 1;
-    }
-}
-@keyframes sky-glint-5 {
-    0%,
-    75%,
-    100% {
-        opacity: 0;
-    }
-    87.5% {
-        opacity: 1;
-    }
-}
-@keyframes sky-glint-6 {
+@keyframes sky-twinkle-3 {
     0%,
     80%,
     100% {
         opacity: 0;
     }
-    90% {
+    16% {
+        opacity: 0.9;
+    }
+    32%,
+    48% {
+        opacity: 0.2;
+    }
+    64% {
         opacity: 1;
+    }
+}
+@keyframes sky-twinkle-4 {
+    0%,
+    12.5%,
+    75%,
+    100% {
+        opacity: 0;
+    }
+    25%,
+    37.5% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.3;
+    }
+    62.5% {
+        opacity: 0.8;
+    }
+}
+@keyframes sky-twinkle-5 {
+    0%,
+    30%,
+    70%,
+    100% {
+        opacity: 0;
+    }
+    40%,
+    60% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.5;
+    }
+}
+@keyframes sky-twinkle-6 {
+    0%,
+    16%,
+    56%,
+    88%,
+    100% {
+        opacity: 0;
+    }
+    8%,
+    80% {
+        opacity: 1;
+    }
+    64% {
+        opacity: 0.8;
+    }
+    72% {
+        opacity: 0.3;
     }
 }
