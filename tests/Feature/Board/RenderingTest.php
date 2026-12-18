@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Kill;
+use App\Models\Player;
 use App\Models\User;
 use App\Providers\AppServiceProvider;
 use App\Services\Board;
@@ -149,4 +150,71 @@ it('does not keep a rendering that failed', function () {
 
     $this->get('/')->assertOk()->assertDontSee('RENDERED');
     $this->get('/')->assertSee('RENDERED');
+});
+
+/**
+ * An SSR server that says how often it was asked and whose page it rendered: a pilot's, a place's or a star system's.
+ */
+function namingRenderer(int &$calls): void
+{
+    Http::fake(function (Request $request) use (&$calls) {
+        $calls++;
+        $props = $request['props'];
+        $name = $props['pilot']['name'] ?? $props['place']['name'] ?? $props['system']['name'];
+
+        return Http::response(['head' => [], 'body' => "<div>RENDERING {$calls} OF {$name}</div>"]);
+    });
+}
+
+it('renders the page of every pilot, star system and place once for everybody who is signed out', function () {
+    $calls = 0;
+    namingRenderer($calls);
+    $vex = Player::factory()->create(['name' => 'Sample_Vex']);
+    $maru = Player::factory()->create(['name' => 'Test-Maru']);
+    Kill::factory()->create(['killer_id' => $vex->id, 'victim_id' => $maru->id]);
+    $pages = [
+        '/players/Sample_Vex' => 'RENDERING 1 OF Sample_Vex',
+        '/players/Test-Maru' => 'RENDERING 2 OF Test-Maru',
+        '/systems/Stanton' => 'RENDERING 3 OF Stanton',
+        '/systems/Stanton/Daymar' => 'RENDERING 4 OF Daymar',
+    ];
+
+    // Twice: nobody gets the page of another pilot or place, and none pushes another out.
+    foreach ([...array_keys($pages), ...array_keys($pages)] as $url) {
+        $this->get($url)->assertSee($pages[$url]);
+    }
+
+    $this->get('/players/Sample_Vex?show=kills')->assertSee('RENDERING 5 OF Sample_Vex');
+    $this->get('/players/Sample_Vex?show=kills')->assertSee('RENDERING 6 OF Sample_Vex');
+    $this->withUnencryptedCookie('locale', 'de')->get('/players/Sample_Vex')->assertSee('RENDERING 7 OF Sample_Vex');
+    $this->withUnencryptedCookie('locale', 'en')->get('/players/Sample_Vex')->assertSee('RENDERING 1 OF Sample_Vex');
+
+    $this->travel(61)->seconds();
+    $this->get('/players/Sample_Vex')->assertSee('RENDERING 8 OF Sample_Vex');
+});
+
+it('renders the page of a pilot again as soon as one of their kills is new', function () {
+    $calls = 0;
+    namingRenderer($calls);
+    $pilot = Player::factory()->create(['name' => 'Sample_Vex']);
+    Kill::factory()->create(['killer_id' => $pilot->id]);
+    $this->get('/players/Sample_Vex')->assertSee('RENDERING 1 OF Sample_Vex');
+
+    app(Board::class)->refresh([Kill::factory()->create(['killer_id' => $pilot->id, 'destroyed_at' => now()])]);
+
+    $this->get('/players/Sample_Vex')->assertSee('RENDERING 2 OF Sample_Vex');
+});
+
+it('keeps no rendering for somebody who is signed in, and gives them none', function () {
+    $calls = 0;
+    namingRenderer($calls);
+    Kill::factory()->create(['killer_id' => Player::factory()->create(['name' => 'Sample_Vex'])->id]);
+    $this->get('/players/Sample_Vex')->assertSee('RENDERING 1 OF Sample_Vex');
+
+    $this->actingAs(User::factory()->create());
+    $this->get('/players/Sample_Vex')->assertSee('RENDERING 2 OF Sample_Vex');
+    $this->get('/players/Sample_Vex')->assertSee('RENDERING 3 OF Sample_Vex');
+
+    app('auth')->forgetGuards();
+    $this->get('/players/Sample_Vex')->assertSee('RENDERING 1 OF Sample_Vex');
 });

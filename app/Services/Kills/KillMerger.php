@@ -34,14 +34,17 @@ class KillMerger
         private readonly Standings $standings,
     ) {}
 
-    public function merge(Kill $kill): void
+    /**
+     * @return list<Kill> other kills that count or no longer count because of this one (Standings)
+     */
+    public function merge(Kill $kill): array
     {
         $all = $kill->reports()->oldest('id')->get();
         $reports = $this->agreeing($kill, $all);
         $decisive = $reports->first();
 
         if ($decisive === null) {
-            return;
+            return [];
         }
 
         $before = ['killer_id' => $kill->killer_id, 'victim_game_id' => $kill->victim_game_id, 'standing' => $kill->standing];
@@ -63,7 +66,7 @@ class KillMerger
             ...$this->place($reports),
         ])->save();
 
-        $this->standings->settle($kill, self::isConfirmed($reports), $before);
+        return $this->standings->settle($kill, self::isConfirmed($reports), $before);
     }
 
     /**
