@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\ReadsQueryText;
 use App\Models\Organization;
 use App\Services\Board;
 use App\Support\Present;
+use App\Support\StructuredData;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -36,6 +37,8 @@ class OrganizationController extends Controller
                 $found, $show, route('organizations.show', $found->spectrum_id, absolute: false), $this->text($request, 'cursor'),
             ),
             'show' => $show,
-        ]);
+        ])->withViewData('structuredData', StructuredData::breadcrumbs(
+            [$found->name, route('organizations.show', $found->spectrum_id, absolute: false)],
+        ));
     }
 }

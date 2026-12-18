@@ -18,15 +18,23 @@ import type { Kill, Pilot, Ship } from '@/types/models';
 const props = defineProps<{ kill: Kill; alsoToday: Kill[]; limits: { tenMinutes: number; day: number; sameVictim: number } }>();
 const page = usePage();
 const { t, n } = useText();
-const { exact, ago } = useTime();
+const { exact, ago, day } = useTime();
 
 const title = computed(() =>
-    t('kill.title', {
+    t(props.kill.victim ? 'kill.title' : 'kill.sentence_unknown', {
         killer: props.kill.killer?.name ?? t('pilot.unknown'),
         ship: props.kill.ship.name,
-        victim: props.kill.victim?.name ?? t('pilot.unknown'),
+        victim: props.kill.victim?.name ?? '',
     }),
 );
+// For search engines and link previews: who, whose ship, where and on which day.
+const description = computed(() => {
+    const { place, system } = props.kill;
+    const known = place && system && place !== system ? 'near_in' : place ? 'near' : system ? 'in' : 'unknown';
+    const where = t(`head.kill.where.${known}`, { place: place ?? '', system: system ?? '', date: day(props.kill.destroyedAt) });
+
+    return t('head.kill.description', { sentence: title.value, where });
+});
 const KNOWN = ['Combat', 'SelfDestruct', 'Collision', 'Ejection'];
 const how = computed(() => (KNOWN.includes(props.kill.reason) ? t(`reason.${props.kill.reason}`) : null));
 
@@ -56,7 +64,7 @@ const { state: copyState, copy } = useCopy();
 </script>
 
 <template>
-    <PageHead :title="title" :image="kill.ship.image?.large" />
+    <PageHead :title="title" :description="description" :image="kill.ship.image?.large" />
     <article>
         <KillScene :ship="kill.ship">
             <h1 class="sentence text-[clamp(1.625rem,2.9vw,2.25rem)] leading-[1.2] font-medium md:py-12 [&_.display]:text-[1.3em] [&_.display]:leading-none [&_.display]:font-bold">

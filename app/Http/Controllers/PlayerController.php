@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\ReadsQueryText;
 use App\Models\Player;
 use App\Services\Board;
 use App\Support\Present;
+use App\Support\StructuredData;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -38,6 +39,8 @@ class PlayerController extends Controller
             ),
             'show' => $show,
             'isViewer' => $request->user() !== null && $player->user_id === $request->user()->id,
-        ]);
+        ])->withViewData('structuredData', StructuredData::breadcrumbs(
+            [$player->name, route('players.show', $player->name, absolute: false)],
+        ));
     }
 }

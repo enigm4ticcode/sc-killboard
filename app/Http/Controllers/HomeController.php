@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\ReadsQueryText;
 use App\Services\Board;
 use App\Services\ServerStatus;
 use App\Support\Present;
+use App\Support\StructuredData;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -33,6 +34,6 @@ class HomeController extends Controller
             'release' => fn (): array => Present::release(),
             'latestId' => fn (): int => $board->latestId(),
             'servers' => fn (): string => $servers->current(),
-        ]);
+        ])->withViewData('structuredData', StructuredData::website());
     }
 }

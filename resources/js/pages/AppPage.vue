@@ -38,7 +38,7 @@ onMounted(() => {
 </script>
 
 <template>
-    <PageHead :title="t('app.title')" :description="t('app.intro')" />
+    <PageHead :title="t('head.app.title')" :description="t('head.app.description')" />
     <div class="app-top">
         <div class="shade pt-10 pb-8 md:pt-14">
             <h1>{{ t('app.title') }}</h1>

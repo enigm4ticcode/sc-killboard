@@ -3,6 +3,9 @@
 /*
 | Every text of the site. {names} are filled in by the page. Counted texts have one key per plural form of the
 | language: .one, .few, .many, .other (https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html).
+|
+| The "head." texts are what search engines and link previews show, where long ones are cut off: a title has room for
+| about 45 characters before " | SC Killboard" is added, a description for about 160.
 */
 
 return [
@@ -14,6 +17,33 @@ return [
     'nav.sign_in' => '로그인',
     'nav.legal' => '법적 고지 및 개인정보 보호',
     'nav.github' => 'GitHub 소스 코드',
+
+    'head.home.title' => 'Star Citizen 킬보드: 최신 함선 격추 기록',
+    'head.home.description' => 'SC Killboard는 Star Citizen의 함선 격추를 일어나는 대로 보여 줘요. 누가 누구의 함선을 어디서 언제 격추했는지, 그리고 파일럿·조직·함선 순위표도 볼 수 있어요.',
+    'head.kills.title' => 'Star Citizen 최신 함선 격추 기록',
+    'head.kills.description' => '플레이어의 앱이 보고한 Star Citizen 최신 함선 격추 기록이에요. 누가 어떤 함선을 어디서 언제 격추했는지 볼 수 있고, 목록은 자동으로 갱신돼요.',
+    'head.leaderboards.title' => 'Star Citizen 격추 순위표',
+    'head.leaderboards.description' => 'Star Citizen에서 확인된 함선 격추가 가장 많은 파일럿과 조직, 가장 많이 격추된 함선, 함선이 가장 많이 격추되는 장소를 볼 수 있어요.',
+    'head.app.title' => 'Star Citizen 격추 기록 Windows 앱',
+    'head.app.description' => '작업 표시줄 시계 옆에 자리 잡는 작은 Windows 앱이에요. 게임하는 동안 Star Citizen 함선 격추를 감지해서 SC Killboard에 올려 줘요. 설정은 한 번만 하면 돼요.',
+    'head.legal.description' => 'SC Killboard는 비공식 Star Citizen 팬 사이트예요. 어떤 정보를 저장하는지, 무엇을 표시하는지, 어떤 쿠키를 쓰는지, 내 데이터를 어떻게 삭제하는지 알려 드려요.',
+    'head.pilot.title' => '{pilot}: Star Citizen 격추와 손실',
+    'head.pilot.description' => '{pilot} 님의 Star Citizen 킬보드 기록은 {kills}, {losses}예요. 격추하거나 잃은 함선을 장소와 시간까지 모두 볼 수 있고, 자주 타는 함선도 나와요.',
+    'head.organization.title' => '{name}: Star Citizen 조직',
+    'head.organization.description' => 'Star Citizen 조직 {name}({sid}) 소속 파일럿들의 기록은 {kills}, {losses}예요. 상위 파일럿, 가장 많이 격추한 함선, 격추가 많은 장소를 볼 수 있어요.',
+    'head.ship.title' => '{ship}: Star Citizen 격추와 손실',
+    'head.ship.lost.other' => 'Star Citizen 킬보드에서 {ship} 함선은 지금까지 {count}대 격추됐어요.',
+    'head.ship.kills.other' => '이 함선을 탄 파일럿은 {count}회 격추했어요.',
+    'head.ship.description' => '{lost} {kills} 누가 가장 많이 격추했는지, 어디서 격추됐는지도 볼 수 있어요.',
+    'head.system.title' => '{system} 항성계: Star Citizen 함선 격추',
+    'head.system.description.other' => 'Star Citizen {system} 항성계에서 함선 격추가 {count}회 보고됐어요. 최신 격추 기록, 격추가 가장 많은 장소, 이곳에서 가장 많이 격추한 파일럿을 볼 수 있어요.',
+    'head.place.title' => '{place}, {system}: Star Citizen 함선 격추',
+    'head.place.description.other' => 'Star Citizen {system} 항성계의 {place} 근처에서 함선 격추가 {count}회 보고됐어요. 최신 격추 기록, 이곳 최다 격추 파일럿, 가장 많이 격추된 함선을 볼 수 있어요.',
+    'head.kill.description' => 'Star Citizen: {sentence}. {where}',
+    'head.kill.where.near_in' => '{date}, {system} 항성계의 {place} 근처에서 일어난 일이에요.',
+    'head.kill.where.near' => '{date}, {place} 근처에서 일어난 일이에요.',
+    'head.kill.where.in' => '{date}, {system} 항성계에서 일어난 일이에요.',
+    'head.kill.where.unknown' => '{date}에 일어난 일이에요. 장소는 알 수 없어요.',
 
     'search.placeholder' => '파일럿, 조직, 함선, 장소 검색',
     'search.title' => '‘{query}’ 검색 결과',
@@ -148,7 +178,6 @@ return [
     'organization.pilots' => '상위 파일럿',
 
     'leaderboards.title' => '순위표',
-    'leaderboards.description' => 'Star Citizen에서 함선을 가장 많이 격추한 파일럿과 조직이에요.',
     'leaderboards.period' => '기간',
     'period.week' => '최근 7일',
     'period.month' => '최근 30일',

@@ -3,6 +3,9 @@
 /*
 | Every text of the site. {names} are filled in by the page. Counted texts have one key per plural form of the
 | language: .one, .few, .many, .other (https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html).
+|
+| The "head." texts are what search engines and link previews show, where long ones are cut off: a title has room for
+| about 45 characters before " | SC Killboard" is added, a description for about 160.
 */
 
 return [
@@ -14,6 +17,37 @@ return [
     'nav.sign_in' => 'Iniciar sesión',
     'nav.legal' => 'Aviso legal y privacidad',
     'nav.github' => 'Código fuente en GitHub',
+
+    'head.home.title' => 'Killboard de Star Citizen: últimos derribos',
+    'head.home.description' => 'SC Killboard muestra al momento los derribos de naves de Star Citizen: quién derribó a quién, dónde y cuándo. Con clasificaciones de pilotos y organizaciones.',
+    'head.kills.title' => 'Últimos derribos de naves en Star Citizen',
+    'head.kills.description' => 'Los derribos de naves más recientes de Star Citizen, enviados por las apps de los jugadores: quién derribó qué nave, dónde y cuándo. La lista se actualiza sola.',
+    'head.leaderboards.title' => 'Clasificación de derribos de Star Citizen',
+    'head.leaderboards.description' => 'Los pilotos y las organizaciones de Star Citizen con más derribos de naves confirmados, las naves más derribadas y los lugares donde caen más naves.',
+    'head.app.title' => 'App para registrar derribos de Star Citizen',
+    'head.app.description' => 'Una pequeña app para Windows que se queda junto al reloj, detecta tus derribos en Star Citizen mientras juegas y los publica aquí. Solo la configuras una vez.',
+    'head.legal.description' => 'SC Killboard es un sitio de fans no oficial de Star Citizen. Qué guarda sobre ti, qué muestra, qué cookies usa y cómo pedir que se borren tus datos.',
+    'head.pilot.title' => '{pilot}: derribos en Star Citizen',
+    'head.pilot.description' => '{pilot} tiene {kills} y {losses} en el killboard de Star Citizen. Consulta cada nave que derribó o perdió, dónde y cuándo.',
+    'head.organization.title' => '{name}: organización de Star Citizen',
+    'head.organization.description' => 'La organización de Star Citizen {name} ({sid}) suma {kills} y {losses}. Consulta sus mejores pilotos y qué naves derriban más.',
+    'head.ship.title' => '{ship}: derribos en Star Citizen',
+    'head.ship.lost.one' => 'En el killboard de Star Citizen, la {ship} ha sido derribada {count} vez.',
+    'head.ship.lost.other' => 'En el killboard de Star Citizen, la {ship} ha sido derribada {count} veces.',
+    'head.ship.kills.one' => 'Sus pilotos lograron {count} derribo con ella.',
+    'head.ship.kills.other' => 'Sus pilotos lograron {count} derribos con ella.',
+    'head.ship.description' => '{lost} {kills} Consulta quién la derriba más y dónde cae.',
+    'head.system.title' => 'Sistema {system}: derribos en Star Citizen',
+    'head.system.description.one' => 'Los jugadores han registrado {count} derribo de nave en el sistema {system} de Star Citizen. Consulta los últimos, los lugares más peligrosos y quién derriba más.',
+    'head.system.description.other' => 'Los jugadores han registrado {count} derribos de naves en el sistema {system} de Star Citizen. Consulta los últimos, los lugares más peligrosos y quién derriba más.',
+    'head.place.title' => '{place}, {system}: derribos en Star Citizen',
+    'head.place.description.one' => 'Los jugadores han registrado {count} derribo de nave cerca de {place}, en el sistema {system} de Star Citizen. Consulta los más recientes y quién derriba más aquí.',
+    'head.place.description.other' => 'Los jugadores han registrado {count} derribos de naves cerca de {place}, en el sistema {system} de Star Citizen. Consulta los más recientes y quién derriba más aquí.',
+    'head.kill.description' => '{sentence} en Star Citizen. {where}',
+    'head.kill.where.near_in' => 'Ocurrió cerca de {place}, en el sistema {system}, el {date}.',
+    'head.kill.where.near' => 'Ocurrió cerca de {place} el {date}.',
+    'head.kill.where.in' => 'Ocurrió en el sistema {system} el {date}.',
+    'head.kill.where.unknown' => 'Ocurrió el {date}. No se sabe dónde.',
 
     'search.placeholder' => 'Piloto, organización, nave o lugar',
     'search.title' => 'Resultados para «{query}»',
@@ -154,7 +188,6 @@ return [
     'organization.pilots' => 'Mejores pilotos',
 
     'leaderboards.title' => 'Clasificación',
-    'leaderboards.description' => 'Los pilotos y las organizaciones de Star Citizen con más derribos de naves.',
     'leaderboards.period' => 'Periodo',
     'period.week' => 'Últimos 7 días',
     'period.month' => 'Últimos 30 días',

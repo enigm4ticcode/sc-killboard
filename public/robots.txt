@@ -7,3 +7,5 @@ Disallow: /search
 # The pages of older kills get new addresses with every kill, and the other lists show the same kills again.
 Disallow: /*?*cursor=
 Disallow: /*?*show=
+
+Sitemap: https://sc-killboard.com/sitemap.xml
