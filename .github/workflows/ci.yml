@@ -1,11 +1,9 @@
 name: CI
 
-# Pull requests and pushes to dev run this directly; pushes to main run it through deploy.yml before releasing. The
-# Windows app has a workflow of its own (windows-app.yml).
+# Pull requests run this directly; pushes to main run it through deploy.yml before releasing. The Windows app has a
+# workflow of its own (windows-app.yml).
 on:
   pull_request:
-  push:
-    branches: [dev]
   workflow_call:
 
 permissions:
@@ -17,7 +15,7 @@ concurrency:
 
 jobs:
   # Style, tests on SQLite and known vulnerabilities. The branch rules of the repository require a check with exactly
-  # this name before anything is merged into dev or main, so it keeps the name it had.
+  # this name before anything is merged into main, so it keeps the name it had.
   laravel-tests:
     name: laravel-tests
     runs-on: ubuntu-latest
