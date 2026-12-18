@@ -15,8 +15,10 @@ use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
+use Inertia\Support\Header;
 use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -83,10 +85,31 @@ return Application::configure(basePath: dirname(__DIR__))
                     : to_route('home');
             }
 
+            // Refusing has to cost less than answering, or the rate limit protects nothing. So a refused page load
+            // keeps the small page Laravel has made of errors/429.blade.php, which needs no SSR server and no script.
+            // A page that is already open asks through Inertia and can only show Inertia's answer.
+            // The address then has two answers, and the rate limiter refuses before HandleInertiaRequests can say so.
+            // Without this header a browser that goes back in its history takes Inertia's answer out of its cache and
+            // shows it as the page: raw JSON.
+            if ($status === 429 && ! $request->inertia()) {
+                return $response->setVary(Header::INERTIA, false);
+            }
+
             if (in_array($status, [403, 404, 429], true) || (! config('app.debug') && in_array($status, [500, 503], true))) {
                 $shared = Inertia::getShared('messages') === null ? HandleInertiaRequests::shareForErrorPage() : [];
+                $page = Inertia::render('ErrorPage', [...$shared, 'status' => $status])->toResponse($request)->setStatusCode($status);
 
-                return Inertia::render('ErrorPage', [...$shared, 'status' => $status])->toResponse($request)->setStatusCode($status);
+                // How long to wait, as the rate limiter said it.
+                if ($status === 429 && $exception instanceof HttpExceptionInterface) {
+                    $page->headers->add($exception->getHeaders());
+                }
+
+                // The other of the two answers to a refused request, see above.
+                if ($status === 429) {
+                    $page->setVary(Header::INERTIA, false);
+                }
+
+                return $page;
             }
 
             return $response;
