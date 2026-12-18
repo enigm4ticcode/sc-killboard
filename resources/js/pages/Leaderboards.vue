@@ -37,12 +37,14 @@ const periods: Period[] = ['week', 'month', 'all'];
             >
         </nav>
     </div>
-    <template v-if="pilots.length">
+    <!-- Places count every reported kill, so there can be places before any pilot has a confirmed kill. -->
+    <template v-if="pilots.length || places.length">
         <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
             <div class="grid gap-6">
                 <section class="panel">
                     <h2 class="mb-3">{{ t('leaderboards.pilots') }}</h2>
-                    <ol>
+                    <p v-if="!pilots.length" class="text-ink-2">{{ t('leaderboards.empty') }}</p>
+                    <ol v-else>
                         <li
                             v-for="(row, index) in pilots"
                             :key="row.pilot.name"

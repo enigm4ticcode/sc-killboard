@@ -166,7 +166,7 @@ return [
     'leaderboards.biggest' => 'Las naves más grandes derribadas',
     'leaderboards.empty' => 'Todavía no hay derribos confirmados en este periodo.',
     'leaderboards.show_all' => 'Ver el histórico',
-    'leaderboards.note' => 'Solo cuentan los derribos confirmados en los servidores en vivo: los que han notificado tanto la app de quien derriba como la del dueño de la nave. Los derribos sin confirmar y los de los servidores de pruebas aparecen en la lista de derribos, pero no aquí.',
+    'leaderboards.note' => 'Para pilotos, organizaciones y naves solo cuentan los derribos confirmados: los que han notificado tanto la app de quien derriba como la del dueño de la nave. Para los lugares cuentan todos los derribos notificados en los servidores en vivo. Los de los servidores de pruebas aparecen en la lista de derribos, pero no aquí.',
 
     'ship.no_picture' => 'Aún sin imagen',
     'ship.kind.ship' => 'Nave espacial',

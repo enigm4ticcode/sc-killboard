@@ -163,7 +163,7 @@ return [
     'leaderboards.biggest' => 'Biggest ships destroyed',
     'leaderboards.empty' => 'No confirmed kills in this period yet.',
     'leaderboards.show_all' => 'Show all time',
-    'leaderboards.note' => 'Only confirmed kills on the live servers count: kills that the killer’s app and the victim’s app have both reported. Unconfirmed kills and kills on test servers are in the feed, but not here.',
+    'leaderboards.note' => 'Pilots, organizations and ships count confirmed kills only: kills that the killer’s app and the victim’s app have both reported. Places count every kill reported on the live servers. Kills on test servers are in the feed, but not here.',
 
     'ship.no_picture' => 'No picture yet',
     'ship.kind.ship' => 'Spaceship',

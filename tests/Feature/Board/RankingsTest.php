@@ -65,8 +65,8 @@ it('counts every reported kill for a place, and confirmed kills only for the pil
         ->and(array_column($place['pilots'], 'kills'))->toBe([1])
         ->and(array_column($place['ships'], 'count'))->toBe([1])
         ->and($board->placeFacts('Stanton', null)['places'])->toBe([[...$yela[0], 'kills' => 5]])
-        // The leaderboards are one page with one rule: confirmed kills only, also in their list of places.
-        ->and($board->rankings('week')['places'])->toBe([[...$yela[0], 'kills' => 1]]);
+        ->and($board->rankings('week')['places'])->toBe([[...$yela[0], 'kills' => 5]])
+        ->and(array_column($board->rankings('week')['pilots'], 'kills'))->toBe([1]);
 });
 
 it('shows what each ranked pilot destroyed most, at most eight types', function () {
