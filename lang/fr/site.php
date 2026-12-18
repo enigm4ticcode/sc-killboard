@@ -3,6 +3,9 @@
 /*
 | Every text of the site. {names} are filled in by the page. Counted texts have one key per plural form of the
 | language: .one, .few, .many, .other (https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html).
+|
+| The "head." texts are what search engines and link previews show, where long ones are cut off: a title has room for
+| about 45 characters before " | SC Killboard" is added, a description for about 160.
 */
 
 return [
@@ -14,6 +17,37 @@ return [
     'nav.sign_in' => 'Se connecter',
     'nav.legal' => 'Mentions légales et confidentialité',
     'nav.github' => 'Code source sur GitHub',
+
+    'head.home.title' => 'Killboard Star Citizen : les derniers kills',
+    'head.home.description' => 'SC Killboard affiche les kills de Star Citizen en direct : qui a détruit le vaisseau de qui, où et quand. Avec les classements des pilotes et des organisations.',
+    'head.kills.title' => 'Derniers vaisseaux détruits dans Star Citizen',
+    'head.kills.description' => 'Les derniers vaisseaux détruits dans Star Citizen, signalés par les applis des joueurs : qui a détruit quel vaisseau, où et quand. La liste se met à jour seule.',
+    'head.leaderboards.title' => 'Classements des kills de Star Citizen',
+    'head.leaderboards.description' => 'Les pilotes et les organisations de Star Citizen avec le plus de kills confirmés, les vaisseaux les plus souvent détruits et les endroits les plus dangereux.',
+    'head.app.title' => 'Suivi des kills Star Citizen pour Windows',
+    'head.app.description' => 'Une petite appli Windows, à côté de l’horloge, qui repère les vaisseaux que tu détruis dans Star Citizen et les ajoute au killboard. À configurer une fois.',
+    'head.legal.description' => 'SC Killboard est un site de fans non officiel de Star Citizen : ce qu’il conserve sur toi, ce qu’il affiche, ses cookies et comment faire supprimer tes données.',
+    'head.pilot.title' => '{pilot} : kills dans Star Citizen',
+    'head.pilot.description' => '{pilot} compte {kills} et {losses} sur le killboard de Star Citizen. Retrouve chaque vaisseau détruit ou perdu, avec le lieu et la date.',
+    'head.organization.title' => '{name} : organisation de Star Citizen',
+    'head.organization.description' => 'L’organisation Star Citizen {name} ({sid}) compte {kills} et {losses}. Retrouve ses meilleurs pilotes et les vaisseaux qu’ils détruisent le plus.',
+    'head.ship.title' => '{ship} : kills dans Star Citizen',
+    'head.ship.lost.one' => 'Sur le killboard de Star Citizen, on a détruit {count} fois un {ship}.',
+    'head.ship.lost.other' => 'Sur le killboard de Star Citizen, on a détruit {count} fois un {ship}.',
+    'head.ship.kills.one' => 'Ses pilotes ont obtenu {count} kill à son bord.',
+    'head.ship.kills.other' => 'Ses pilotes ont obtenu {count} kills à son bord.',
+    'head.ship.description' => '{lost} {kills} Découvre qui le détruit le plus et où.',
+    'head.system.title' => 'Système {system} : kills dans Star Citizen',
+    'head.system.description.one' => 'Les joueurs ont signalé {count} vaisseau détruit dans le système {system} de Star Citizen. Retrouve les derniers kills et les endroits les plus dangereux.',
+    'head.system.description.other' => 'Les joueurs ont signalé {count} vaisseaux détruits dans le système {system} de Star Citizen. Retrouve les derniers kills et les endroits les plus dangereux.',
+    'head.place.title' => '{place}, {system} : kills dans Star Citizen',
+    'head.place.description.one' => 'Les joueurs ont signalé {count} vaisseau détruit vers {place}, dans le système {system} de Star Citizen. Découvre les derniers kills et qui détruit le plus ici.',
+    'head.place.description.other' => 'Les joueurs ont signalé {count} vaisseaux détruits vers {place}, dans le système {system} de Star Citizen. Découvre les derniers kills et qui détruit le plus ici.',
+    'head.kill.description' => '{sentence} dans Star Citizen. {where}',
+    'head.kill.where.near_in' => 'C’était vers {place}, dans le système {system}, le {date}.',
+    'head.kill.where.near' => 'C’était vers {place}, le {date}.',
+    'head.kill.where.in' => 'C’était dans le système {system}, le {date}.',
+    'head.kill.where.unknown' => 'C’était le {date}. Le lieu n’est pas connu.',
 
     'search.placeholder' => 'Pilote, organisation, vaisseau ou lieu',
     'search.title' => 'Résultats pour « {query} »',
@@ -154,7 +188,6 @@ return [
     'organization.pilots' => 'Meilleurs pilotes',
 
     'leaderboards.title' => 'Classements',
-    'leaderboards.description' => 'Les pilotes et les organisations de Star Citizen qui ont détruit le plus de vaisseaux.',
     'leaderboards.period' => 'Période',
     'period.week' => '7 jours',
     'period.month' => '30 jours',

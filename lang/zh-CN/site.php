@@ -3,6 +3,9 @@
 /*
 | Every text of the site. {names} are filled in by the page. Counted texts have one key per plural form of the
 | language: .one, .few, .many, .other (https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html).
+|
+| The "head." texts are what search engines and link previews show, where long ones are cut off: a title has room for
+| about 45 characters before " | SC Killboard" is added, a description for about 160.
 */
 
 return [
@@ -14,6 +17,33 @@ return [
     'nav.sign_in' => '登录',
     'nav.legal' => '法律与隐私',
     'nav.github' => 'GitHub 上的源代码',
+
+    'head.home.title' => 'Star Citizen 击杀榜：最新飞船击杀',
+    'head.home.description' => 'SC Killboard 实时展示 Star Citizen 中的飞船击杀：谁击毁了谁的飞船，在哪里，什么时候。还有飞行员、组织和飞船的排行榜。',
+    'head.kills.title' => 'Star Citizen 最新飞船击杀',
+    'head.kills.description' => '由玩家自己的应用上报的 Star Citizen 最新飞船击杀：谁击毁了哪艘飞船，在哪里，什么时候。列表会自动更新。',
+    'head.leaderboards.title' => 'Star Citizen 击杀排行榜',
+    'head.leaderboards.description' => 'Star Citizen 中已确认飞船击杀最多的飞行员和组织、被击毁最多的飞船，以及飞船被击毁最多的地点。',
+    'head.app.title' => 'Star Citizen 击杀记录 Windows 应用',
+    'head.app.description' => '一个常驻在任务栏时钟旁边的 Windows 小应用，会在你玩 Star Citizen 时识别你的飞船击杀，并发布到本站。只需设置一次。',
+    'head.legal.description' => 'SC Killboard 是非官方的 Star Citizen 粉丝网站。这里说明本站保存你的哪些信息、展示哪些内容、使用哪些 Cookie，以及如何删除数据。',
+    'head.pilot.title' => '{pilot}：Star Citizen 击杀',
+    'head.pilot.description' => '{pilot} 在 Star Citizen 击杀榜上有 {kills}和 {losses}。查看其击毁和损失的每一艘飞船、地点和时间，以及常用的飞船。',
+    'head.organization.title' => '{name}：Star Citizen 组织',
+    'head.organization.description' => 'Star Citizen 组织 {name}（{sid}）的飞行员共有 {kills}和 {losses}。查看该组织的王牌飞行员、他们击毁最多的飞船和击杀最多的地点。',
+    'head.ship.title' => '{ship}：Star Citizen 击杀',
+    'head.ship.lost.other' => '在 Star Citizen 击杀榜上，{ship} 已被击毁 {count} 次。',
+    'head.ship.kills.other' => '驾驶它的飞行员取得了 {count} 次击杀。',
+    'head.ship.description' => '{lost}{kills}查看谁击毁它最多，以及它在哪里被击毁。',
+    'head.system.title' => '{system} 星系：Star Citizen 飞船击杀',
+    'head.system.description.other' => '玩家在 Star Citizen 的 {system} 星系上报了 {count} 次飞船击杀。查看最新击杀、击杀最多的地点，以及在这里击杀最多的飞行员。',
+    'head.place.title' => '{system} 星系 {place}：Star Citizen 飞船击杀',
+    'head.place.description.other' => '玩家在 Star Citizen {system} 星系的 {place} 附近上报了 {count} 次飞船击杀。查看最新击杀、在此击杀最多的飞行员和被击毁最多的飞船。',
+    'head.kill.description' => 'Star Citizen：{sentence}。{where}',
+    'head.kill.where.near_in' => '事发于 {date}，{system} 星系 {place} 附近。',
+    'head.kill.where.near' => '事发于 {date}，{place} 附近。',
+    'head.kill.where.in' => '事发于 {date}，{system} 星系。',
+    'head.kill.where.unknown' => '事发于 {date}，地点未知。',
 
     'search.placeholder' => '搜索飞行员、组织、飞船或地点',
     'search.title' => '“{query}”的搜索结果',
@@ -148,7 +178,6 @@ return [
     'organization.pilots' => '王牌飞行员',
 
     'leaderboards.title' => '排行榜',
-    'leaderboards.description' => 'Star Citizen 中飞船击杀最多的飞行员和组织。',
     'leaderboards.period' => '时间范围',
     'period.week' => '最近 7 天',
     'period.month' => '最近 30 天',

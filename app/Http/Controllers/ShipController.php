@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\ReadsQueryText;
 use App\Models\Ship;
 use App\Services\Board;
 use App\Support\Present;
+use App\Support\StructuredData;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -39,6 +40,8 @@ class ShipController extends Controller
                 $found, $show, route('ships.show', $found->class_name, absolute: false), $this->text($request, 'cursor'),
             ),
             'show' => $show,
-        ]);
+        ])->withViewData('structuredData', StructuredData::breadcrumbs(
+            [$found->name, route('ships.show', $found->class_name, absolute: false)],
+        ));
     }
 }

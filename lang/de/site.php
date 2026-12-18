@@ -3,6 +3,9 @@
 /*
 | Every text of the site. {names} are filled in by the page. Counted texts have one key per plural form of the
 | language: .one, .few, .many, .other (https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html).
+|
+| The "head." texts are what search engines and link previews show, where long ones are cut off: a title has room for
+| about 45 characters before " | SC Killboard" is added, a description for about 160.
 */
 
 return [
@@ -14,6 +17,37 @@ return [
     'nav.sign_in' => 'Anmelden',
     'nav.legal' => 'Rechtliches und Datenschutz',
     'nav.github' => 'Quellcode auf GitHub',
+
+    'head.home.title' => 'Star-Citizen-Killboard: aktuelle Abschüsse',
+    'head.home.description' => 'SC Killboard zeigt Abschüsse in Star Citizen, sobald sie passieren: wer wessen Schiff zerstört hat, wo und wann. Mit Ranglisten für Piloten und Organisationen.',
+    'head.kills.title' => 'Neueste Schiffsabschüsse in Star Citizen',
+    'head.kills.description' => 'Die neuesten Abschüsse in Star Citizen, gemeldet von den Apps der Spieler: wer welches Schiff zerstört hat, wo und wann. Die Liste aktualisiert sich von selbst.',
+    'head.leaderboards.title' => 'Abschuss-Ranglisten für Star Citizen',
+    'head.leaderboards.description' => 'Die Piloten und Organisationen mit den meisten bestätigten Schiffsabschüssen in Star Citizen, die am häufigsten zerstörten Schiffe und die gefährlichsten Orte.',
+    'head.app.title' => 'Windows-App für deine Star-Citizen-Abschüsse',
+    'head.app.description' => 'Eine kleine Windows-App, die neben der Uhr sitzt, deine Abschüsse in Star Citizen beim Spielen bemerkt und aufs Killboard bringt. Du richtest sie einmal ein.',
+    'head.legal.description' => 'SC Killboard ist eine inoffizielle Star-Citizen-Fansite: was sie über dich speichert, was sie zeigt, welche Cookies sie nutzt und wie du Daten löschst.',
+    'head.pilot.title' => '{pilot}: Abschüsse in Star Citizen',
+    'head.pilot.description' => '{pilot} hat {kills} und {losses} auf dem Star-Citizen-Killboard. Sieh dir jedes zerstörte und verlorene Schiff an, mit Ort und Zeit.',
+    'head.organization.title' => '{name}: Organisation in Star Citizen',
+    'head.organization.description' => 'Die Star-Citizen-Organisation {name} ({sid}) hat {kills} und {losses}. Sieh dir ihre besten Piloten an und was sie am häufigsten zerstören.',
+    'head.ship.title' => '{ship}: Abschüsse in Star Citizen',
+    'head.ship.lost.one' => 'Auf dem Star-Citizen-Killboard wurde die {ship} {count}-mal zerstört.',
+    'head.ship.lost.other' => 'Auf dem Star-Citizen-Killboard wurde die {ship} {count}-mal zerstört.',
+    'head.ship.kills.one' => 'Mit ihr gab es {count} Abschuss.',
+    'head.ship.kills.other' => 'Mit ihr gab es {count} Abschüsse.',
+    'head.ship.description' => '{lost} {kills} Sieh, wer sie am häufigsten zerstört und wo.',
+    'head.system.title' => 'System {system}: Abschüsse in Star Citizen',
+    'head.system.description.one' => 'Spieler haben {count} Schiffsabschuss im System {system} von Star Citizen gemeldet. Sieh dir die neuesten an, die gefährlichsten Orte und die besten Piloten.',
+    'head.system.description.other' => 'Spieler haben {count} Schiffsabschüsse im System {system} von Star Citizen gemeldet. Sieh dir die neuesten an, die gefährlichsten Orte und die besten Piloten.',
+    'head.place.title' => '{place}, {system}: Abschüsse in Star Citizen',
+    'head.place.description.one' => 'Spieler haben {count} Schiffsabschuss nahe {place} im System {system} von Star Citizen gemeldet. Sieh dir die neuesten an und wer hier am meisten zerstört.',
+    'head.place.description.other' => 'Spieler haben {count} Schiffsabschüsse nahe {place} im System {system} von Star Citizen gemeldet. Sieh dir die neuesten an und wer hier am meisten zerstört.',
+    'head.kill.description' => 'Star Citizen: {sentence}. {where}',
+    'head.kill.where.near_in' => 'Es geschah am {date} nahe {place} im System {system}.',
+    'head.kill.where.near' => 'Es geschah am {date} nahe {place}.',
+    'head.kill.where.in' => 'Es geschah am {date} im System {system}.',
+    'head.kill.where.unknown' => 'Es geschah am {date}. Der Ort ist nicht bekannt.',
 
     'search.placeholder' => 'Pilot, Organisation, Schiff oder Ort',
     'search.title' => 'Suchergebnisse für „{query}“',
@@ -151,7 +185,6 @@ return [
     'organization.pilots' => 'Top-Piloten',
 
     'leaderboards.title' => 'Ranglisten',
-    'leaderboards.description' => 'Die Piloten und Organisationen mit den meisten Schiffsabschüssen in Star Citizen.',
     'leaderboards.period' => 'Zeitraum',
     'period.week' => '7 Tage',
     'period.month' => '30 Tage',

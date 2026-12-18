@@ -16,6 +16,10 @@
     {{-- The page's own chunk is listed too, so its styles arrive with the HTML and nothing shifts. --}}
     @vite(['resources/js/app.ts', "resources/js/pages/{$page['component']}.vue"])
     @inertiaHead
+    @isset($structuredData)
+        {{-- For search engines. It is data, not a script that runs, and the encoding leaves no "<", ">", "&" or quote in it, so no name can end the element. --}}
+        <script type="application/ld+json">{!! Illuminate\Support\Js::encode($structuredData) !!}</script>
+    @endisset
 </head>
 <body>
     {{-- Space and what moves in it (sky.css). It is outside the app, so it stays as it is while pages change. --}}
