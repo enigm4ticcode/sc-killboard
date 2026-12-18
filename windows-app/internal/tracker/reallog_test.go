@@ -41,8 +41,12 @@ func TestRealLog(t *testing.T) {
 	}
 
 	roles := map[api.Role]int{}
-	bodies, ships := 0, 0
-	for _, report := range append(tracker.Flush(), tracker.Flush()...) {
+	bodies, ships, atControls := 0, 0, 0
+	for _, report := range settled(tracker) {
+		if report.Kill.AtControls {
+			atControls++
+			continue
+		}
 		roles[report.Role()]++
 		if place := report.Kill.Place; place != nil && place.Body != "" {
 			bodies++
@@ -54,8 +58,8 @@ func TestRealLog(t *testing.T) {
 	}
 	t.Logf("places: %s", places)
 
-	summary := fmt.Sprintf("kills %d, losses %d, witnessed %d, with body %d, with own ship %d, held %d",
-		roles[api.RoleKiller], roles[api.RoleVictim], roles[api.RoleWitness], bodies, ships, tracker.Held())
+	summary := fmt.Sprintf("kills %d, losses %d, witnessed %d, with body %d, with own ship %d, held %d, blown up at the controls %d",
+		roles[api.RoleKiller], roles[api.RoleVictim], roles[api.RoleWitness], bodies, ships, tracker.Held(), atControls)
 	t.Logf("%d of %d lines used: %s", used, lines, summary)
 	if want := os.Getenv("SC_KILLBOARD_REAL_LOG_WANT"); want != "" && want != summary {
 		t.Fatalf("want: %s", want)

@@ -57,14 +57,18 @@ func TestSendKillsSendsExactlyTheContract(t *testing.T) {
 	withPlace.Kill.PilotShipClass = "AEGS_Gladius"
 	withPlace.Kill.Place = &Place{Source: "telemetry", Body: "nyx1", Hierarchy: []PlaceLevel{{ID: "x", Name: "Nyx"}}}
 
-	results, err := client.SendKills(context.Background(), "1|token", []Report{report, withPlace})
+	atControls := report
+	atControls.Kill.AtControls = true
+
+	results, err := client.SendKills(context.Background(), "1|token", []Report{report, withPlace, atControls})
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	want := `{"app_version":"1.2.3","environment":"LIVE","game_version":"4.10.201.48085","pilot":{"name":"Sample_Vex","game_id":"100000000001"},"kills":[` +
 		`{"key":"` + strings.Repeat("a", 64) + `","destroyed_at":"2026-01-02T03:04:05.678Z","vehicle_id":"900000000103","vehicle_class":"RSI_Mantis","owner_id":"100000000002","killer":{"name":"Sample_Vex","game_id":"100000000001"},"reason":"SelfDestruct","pilot_ship_class":null,"place":null},` +
-		`{"key":"` + strings.Repeat("a", 64) + `","destroyed_at":"2026-01-02T03:04:05.678Z","vehicle_id":"900000000103","vehicle_class":"RSI_Mantis","owner_id":"100000000002","killer":{"name":"Sample_Vex","game_id":"100000000001"},"reason":"SelfDestruct","pilot_ship_class":"AEGS_Gladius","place":{"source":"telemetry","body":"nyx1","station":null,"station_name":null,"at_station":false,"hierarchy":[{"id":"x","name":"Nyx"}],"jurisdiction":null}}]}`
+		`{"key":"` + strings.Repeat("a", 64) + `","destroyed_at":"2026-01-02T03:04:05.678Z","vehicle_id":"900000000103","vehicle_class":"RSI_Mantis","owner_id":"100000000002","killer":{"name":"Sample_Vex","game_id":"100000000001"},"reason":"SelfDestruct","pilot_ship_class":"AEGS_Gladius","place":{"source":"telemetry","body":"nyx1","station":null,"station_name":null,"at_station":false,"hierarchy":[{"id":"x","name":"Nyx"}],"jurisdiction":null}},` +
+		`{"key":"` + strings.Repeat("a", 64) + `","destroyed_at":"2026-01-02T03:04:05.678Z","vehicle_id":"900000000103","vehicle_class":"RSI_Mantis","owner_id":"100000000002","killer":{"name":"Sample_Vex","game_id":"100000000001"},"reason":"SelfDestruct","pilot_ship_class":null,"place":null,"at_controls":true}]}`
 	var clock struct {
 		SentAt time.Time `json:"sent_at"`
 	}

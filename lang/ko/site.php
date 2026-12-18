@@ -146,8 +146,8 @@ return [
     'kill.also' => '비슷한 시간대에 {pilot} 님이 기록한 다른 격추',
 
     'reason.Combat' => '전투 중 격추',
-    'reason.SelfDestruct' => '공격받던 중 자폭',
-    'reason.Collision' => '전투 중 충돌',
+    'reason.SelfDestruct' => '자폭',
+    'reason.Collision' => '충돌',
     'reason.Ejection' => '파일럿 비상 탈출',
 
     'place.near_in' => '{system}의 {place} 근처',
@@ -228,7 +228,7 @@ return [
     'app.see_kill' => '내 격추 보기',
     'app.how_title' => '앱이 하는 일',
     'app.how_reads' => 'Star Citizen이 실행되는 동안 PC에서 두 가지를 읽어요. 하나는 게임이 남기는 로그 파일(Game.log)이고, 다른 하나는 게임이 다른 프로그램에 실시간으로 제공하는 데이터인 텔레메트리예요. 게임 자체는 건드리지 않아요.',
-    'app.how_sends' => '완료된 격추만 보내요. 누가, 어떤 함선을, 어디서, 언제 격추했는지만 담겨요. 로그 파일은 절대 PC 밖으로 나가지 않아요.',
+    'app.how_sends' => '완료된 격추만 보내요. 누가, 어떤 함선을, 어디서, 언제 격추했는지, 그리고 그 함선의 조종석에 방금 전까지 직접 앉아 있었는지만 담겨요. 로그 파일은 절대 PC 밖으로 나가지 않아요.',
     'app.how_counts' => '다른 플레이어의 함선을 격추한 것으로 게임이 인정하면 기록돼요. 상대가 벗어나려고 자폭해도 마찬가지예요. AI가 조종하는 함선과 Arena Commander는 기록하지 않아요. 아무도 쏘지 않았는데 조종사가 스스로 추락시키거나 자폭시킨 함선도 기록하지 않아요.',
     'app.how_confirmed' => '격추는 확인되면 순위표에 집계돼요. 내 앱이 격추로 보고하고 상대 파일럿의 앱이 손실로 보고하면 확인돼요. 자동으로 처리돼요. 앱을 쓰지 않는 파일럿을 격추하면 미확인으로 표시돼요.',
     'app.how_limits' => '함선 격추만 기록해요. 이제 Star Citizen은 보병 전투에서 누가 이겼는지 아무에게도 알려 주지 않아요.',
@@ -316,7 +316,7 @@ return [
     'footer.pictures' => '함선 이미지 및 데이터: Star Citizen Wiki(starcitizen.tools, star-citizen.wiki), Roberts Space Industries.',
 
     'legal.title' => '법적 고지 및 개인정보 보호',
-    'legal.updated' => '마지막 업데이트: 2026년 12월 17일',
+    'legal.updated' => '마지막 업데이트: 2026년 12월 18일',
     'legal.promise_1' => '광고도, 추적도, 데이터 판매도 없어요',
     'legal.promise_2' => '로그 파일은 절대 PC 밖으로 나가지 않아요',
     'legal.promise_3' => '계정은 언제든지 직접 삭제할 수 있어요',
@@ -331,7 +331,7 @@ return [
     'legal.data_4' => '데이터를 판매하지 않아요. 광고를 보여 주지 않고, 추적도 하지 않아요.',
     'legal.data_5' => '허위 격추를 보고하는 계정은 차단할 수 있어요. 이때 차단을 유지하기 위해 Discord 계정 번호를 보관해요.',
     'legal.kills' => 'SC Killboard에 표시되는 정보',
-    'legal.kills_1' => '앱은 PC에서 감지한 함선 격추를 전송해요. 게임 속 파일럿 이름, 플레이어 번호, 함선, 장소, 시간이 포함돼요. 로그 파일은 절대 보내지 않아요.',
+    'legal.kills_1' => '앱은 PC에서 감지한 함선 격추를 전송해요. 게임 속 파일럿 이름, 플레이어 번호, 함선, 장소, 시간, 그리고 파괴된 함선의 조종석에 내가 직전까지 앉아 있었는지가 포함돼요. 로그 파일은 절대 보내지 않아요.',
     'legal.kills_2' => 'SC Killboard에 나오는 파일럿은 RSI 프로필의 공개 사진과 주 소속 조직도 함께 표시해요.',
     'legal.kills_3' => 'SC Killboard에 나오는 파일럿 본인이고 삭제를 원한다면 저희에게 연락해 주세요.',
     'legal.cookies' => '쿠키',

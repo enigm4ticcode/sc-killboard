@@ -153,8 +153,8 @@ return [
     'kill.also' => 'More from {pilot} around that time',
 
     'reason.Combat' => 'Shot down',
-    'reason.SelfDestruct' => 'Self-destructed under fire',
-    'reason.Collision' => 'Collision during the fight',
+    'reason.SelfDestruct' => 'Self-destruct',
+    'reason.Collision' => 'Collision',
     'reason.Ejection' => 'The pilot ejected',
 
     'place.near_in' => 'Near {place}, {system}',
@@ -237,7 +237,7 @@ return [
     'app.see_kill' => 'See your kill',
     'app.how_title' => 'What the app does',
     'app.how_reads' => 'It reads two things on your PC while Star Citizen runs: the game’s own log file (Game.log), and the game’s telemetry, a live feed the game offers to other programs. It doesn’t touch the game itself.',
-    'app.how_sends' => 'It sends only finished kills: who, which ship, where and when. Your log file never leaves your PC.',
+    'app.how_sends' => 'It sends only finished kills: who, which ship, where and when, and whether you had just been at the controls of that ship yourself. Your log file never leaves your PC.',
     'app.how_counts' => 'A kill is recorded when the game credits you with another player’s ship, even if they self-destruct to get away. Computer-controlled ships and Arena Commander aren’t recorded. Neither is a ship its own pilot crashes or blows up when nobody shot it.',
     'app.how_confirmed' => 'A kill counts in the leaderboards once it is confirmed: your app reports it as a kill and the other pilot’s app reports it as a loss. That happens by itself. A kill on a pilot who doesn’t use the app is shown as unconfirmed.',
     'app.how_limits' => 'Only ship kills are recorded. Star Citizen no longer tells anyone who won a fight on foot.',
@@ -325,7 +325,7 @@ return [
     'footer.pictures' => 'Ship pictures and data: Star Citizen Wiki (starcitizen.tools, star-citizen.wiki) and Roberts Space Industries.',
 
     'legal.title' => 'Legal and privacy',
-    'legal.updated' => 'Last updated: December 17, 2026',
+    'legal.updated' => 'Last updated: December 18, 2026',
     'legal.promise_1' => 'No ads, no tracking, no selling data',
     'legal.promise_2' => 'Your log file never leaves your PC',
     'legal.promise_3' => 'Delete your account yourself, at any time',
@@ -340,7 +340,7 @@ return [
     'legal.data_4' => 'We don’t sell data, show ads or use tracking.',
     'legal.data_5' => 'We can ban an account that reports false kills. We then keep its Discord account number, so that it stays banned.',
     'legal.kills' => 'What the board shows',
-    'legal.kills_1' => 'The app reports ship kills it sees on your PC: the pilots’ names in the game, their game numbers, the ships, the place and the time. It never sends your log file.',
+    'legal.kills_1' => 'The app reports ship kills it sees on your PC: the pilots’ names in the game, their game numbers, the ships, the place and the time, and whether you had been at the controls of the destroyed ship shortly before. It never sends your log file.',
     'legal.kills_2' => 'For pilots on the board we also show the public picture and main organization from their RSI profile.',
     'legal.kills_3' => 'If you are a pilot on the board and want to be removed, write to us.',
     'legal.cookies' => 'Cookies',

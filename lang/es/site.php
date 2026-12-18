@@ -156,8 +156,8 @@ return [
     'kill.also' => 'Más derribos de {pilot} por esas horas',
 
     'reason.Combat' => 'Derribada en combate',
-    'reason.SelfDestruct' => 'Autodestrucción bajo fuego enemigo',
-    'reason.Collision' => 'Colisión durante el combate',
+    'reason.SelfDestruct' => 'Autodestrucción',
+    'reason.Collision' => 'Colisión',
     'reason.Ejection' => 'Eyección de emergencia',
 
     'place.near_in' => 'Cerca de {place}, {system}',
@@ -240,7 +240,7 @@ return [
     'app.see_kill' => 'Ver mi derribo',
     'app.how_title' => 'Qué hace la app',
     'app.how_reads' => 'Mientras Star Citizen está abierto, lee dos cosas en tu PC: el archivo de registro del propio juego (Game.log) y su telemetría, un flujo de datos en tiempo real que el juego ofrece a otros programas. No toca el juego en sí.',
-    'app.how_sends' => 'Solo envía derribos ya completados: quién, qué nave, dónde y cuándo. Tu archivo de registro nunca sale de tu PC.',
+    'app.how_sends' => 'Solo envía derribos ya completados: quién, qué nave, dónde y cuándo, y si tú acababas de estar a los mandos de esa nave. Tu archivo de registro nunca sale de tu PC.',
     'app.how_counts' => 'Un derribo se registra cuando el juego te atribuye la destrucción de la nave de otra persona, aunque esa persona active la autodestrucción para escapar. Las naves controladas por la IA y Arena Commander no se registran. Tampoco se registra una nave que su propio piloto estrella o autodestruye sin que nadie le haya disparado.',
     'app.how_confirmed' => 'Un derribo cuenta para la clasificación cuando está confirmado: tu app lo notifica como derribo y la app del otro piloto como pérdida. Ocurre automáticamente. Un derribo a un piloto que no usa la app aparece como sin confirmar.',
     'app.how_limits' => 'Solo se registran derribos de naves. Star Citizen ya no informa a nadie de quién gana un combate a pie.',
@@ -328,7 +328,7 @@ return [
     'footer.pictures' => 'Imágenes y datos de las naves: Star Citizen Wiki (starcitizen.tools, star-citizen.wiki) y Roberts Space Industries.',
 
     'legal.title' => 'Aviso legal y privacidad',
-    'legal.updated' => 'Última actualización: 17 de diciembre de 2026',
+    'legal.updated' => 'Última actualización: 18 de diciembre de 2026',
     'legal.promise_1' => 'Sin anuncios, sin rastreo y sin venta de datos',
     'legal.promise_2' => 'Tu archivo de registro nunca sale de tu PC',
     'legal.promise_3' => 'Puedes eliminar tu cuenta cuando quieras',
@@ -343,7 +343,7 @@ return [
     'legal.data_4' => 'No vendemos datos, no mostramos anuncios y no te rastreamos.',
     'legal.data_5' => 'Podemos bloquear una cuenta que envíe derribos falsos. En ese caso conservamos su número de cuenta de Discord para que siga bloqueada.',
     'legal.kills' => 'Qué muestra SC Killboard',
-    'legal.kills_1' => 'La app envía los derribos de naves que detecta en tu PC: los nombres de los pilotos en el juego, sus números de jugador, las naves, el lugar y la hora. Nunca envía tu archivo de registro.',
+    'legal.kills_1' => 'La app envía los derribos de naves que detecta en tu PC: los nombres de los pilotos en el juego, sus números de jugador, las naves, el lugar y la hora, y si tú habías estado poco antes a los mandos de la nave destruida. Nunca envía tu archivo de registro.',
     'legal.kills_2' => 'De los pilotos que aparecen en SC Killboard también mostramos la imagen pública y la organización principal de su perfil de RSI.',
     'legal.kills_3' => 'Si tu piloto aparece en SC Killboard y quieres que lo retiremos, escríbenos.',
     'legal.cookies' => 'Cookies',

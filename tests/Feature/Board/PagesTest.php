@@ -379,6 +379,72 @@ it('shows how far somebody got with the app', function () {
         ->where('progress', ['connected' => true, 'firstKillUrl' => "/kills/{$newer->id}"]));
 });
 
+it('shows a ship its credited pilot blew up from its own controls nowhere', function () {
+    config(['killboard.feed.per_page' => 1]);
+    $organization = Organization::factory()->create(['spectrum_id' => 'TESTORG']);
+    $vex = Player::factory()->for($organization)->create(['name' => 'Sample_Vex']);
+    $maru = Player::factory()->for($organization)->create(['name' => 'Test-Maru']);
+    $reclaimer = Ship::factory()->create(['class_name' => 'AEGS_Reclaimer', 'name' => 'Reclaimer']);
+    $user = User::factory()->create();
+
+    // Two kills of Vex near Daymar. Between them and after them, a ship of Maru's that Vex boarded and blew up in Pyro.
+    $newer = Kill::factory()->create(['killer_id' => $vex->id, 'destroyed_at' => now()->subMinutes(30)]);
+    $older = Kill::factory()->create(['killer_id' => $vex->id, 'destroyed_at' => now()->subMinutes(90)]);
+    [$boarded] = Kill::factory()->atControls()->count(2)
+        ->sequence(['destroyed_at' => now()->subMinutes(60)], ['destroyed_at' => now()->subMinutes(5)])
+        ->create(['killer_id' => $vex->id, 'victim_id' => $maru->id, 'ship_id' => $reclaimer->id, 'killer_ship_id' => $reclaimer->id, 'system' => 'Pyro', 'place' => 'Bloom']);
+    KillReport::query()->create(['kill_id' => $boarded->id, 'user_id' => $user->id, 'role' => ReporterRole::Killer, 'key' => hash('sha256', 'boarded'), 'payload' => []]);
+
+    // Every page of a list, the newest kills first.
+    $listed = function (string $url): array {
+        $ids = [];
+
+        for (; $url !== null; $url = $feed['older']) {
+            $feed = $this->get($url)->assertOk()->inertiaProps('feed');
+            array_push($ids, ...array_column($feed['data'], 'id'));
+        }
+
+        return $ids;
+    };
+    $daymar = [['system' => 'Stanton', 'place' => 'Daymar', 'url' => '/systems/Stanton/Daymar', 'kills' => 2]];
+
+    $this->get("/kills/{$boarded->id}")->assertNotFound();
+    $this->get('/systems/Pyro')->assertNotFound();
+    $this->get('/systems/Pyro/Bloom')->assertNotFound();
+    $this->get('/live')->assertExactJson(['latestId' => $older->id]);
+    $this->get('/')->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('latest.id', $newer->id)
+        ->where('latestId', $older->id)
+        ->where('places', $daymar)
+        ->where('activity', ['kills' => 2, 'pilots' => 3, 'organizations' => 1, 'ships' => 2, 'places' => 1])
+        ->etc());
+    $this->get('/kills')->assertInertia(fn (AssertableInertia $page) => $page->where('systems', ['Stanton'])->etc());
+    // The organization of both pilots has the two kills of Vex and lost no ship: the two Maru lost are no kills.
+    $this->get('/leaderboards')->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('places', $daymar)->where('pilots.0.kills', 2)->where('organizations.0.kills', 2)->where('organizationLosses', [])->etc());
+    $this->get("/kills/{$newer->id}")->assertInertia(fn (AssertableInertia $page) => $page->where('alsoToday', fn (Collection $kills): bool => $kills->pluck('id')->all() === [$older->id])->etc());
+
+    expect($this->get('/search?q=bloom')->inertiaProps('places'))->toBe([])
+        ->and($this->get('/players/Sample_Vex')->inertiaProps('tally'))->toBe(['kills' => 2, 'losses' => 0, 'waiting' => 0])
+        ->and($this->get('/players/Test-Maru')->inertiaProps('tally'))->toBe(['kills' => 0, 'losses' => 0, 'waiting' => 0])
+        ->and($this->get('/organizations/TESTORG')->inertiaProps('tally'))->toBe(['kills' => 2, 'losses' => 0])
+        ->and($this->get('/ships/AEGS_Reclaimer')->inertiaProps('tally'))->toBe(['kills' => 0, 'losses' => 0]);
+
+    foreach (['/', '/kills', '/players/Sample_Vex', '/players/Sample_Vex?show=kills', '/organizations/TESTORG', '/organizations/TESTORG?show=kills'] as $url) {
+        expect($listed($url))->toBe([$newer->id, $older->id]);
+    }
+
+    foreach ([
+        '/kills?system=Pyro', '/kills?ship=reclaimer', '/players/Test-Maru', '/players/Test-Maru?show=losses', '/organizations/TESTORG?show=losses',
+        '/ships/AEGS_Reclaimer', '/ships/AEGS_Reclaimer?show=kills', '/ships/AEGS_Reclaimer?show=losses',
+    ] as $url) {
+        expect($listed($url))->toBe([]);
+    }
+
+    // The app of the pilot reported it, and there is no page to send them to.
+    $this->actingAs($user)->get('/app')->assertInertia(fn (AssertableInertia $page) => $page->where('progress.firstKillUrl', null)->etc());
+});
+
 it('shows the legal page', function () {
     $this->get('/legal')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->component('Legal', false));
 });

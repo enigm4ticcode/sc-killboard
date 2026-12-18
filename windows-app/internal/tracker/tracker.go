@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -23,6 +24,28 @@ const (
 	seatMemory = 5 * time.Second
 	// Lines that belong to one explosion are written within this time.
 	sameExplosion = 5 * time.Second
+	// A ship that blows up this long after the pilot let go of its controls is still the pilot's own doing. The
+	// longest self-destruct countdown in the game's data runs for two minutes.
+	controlsMemory = 150 * time.Second
+	// More ships than a pilot takes the controls of within controlsMemory.
+	mostReleased = 8
+	// A kill without a body waits this many reads for the line that names it, which the game writes a moment after
+	// the explosion.
+	bodyReads = 1
+	// A ship the game credits to the pilot at this PC waits this many reads for a line saying that they let go of its
+	// controls. The game stamps that line within milliseconds of the explosion, but may write it after the line about
+	// the explosion, and nothing says how long after its stamp a line reaches the file. The app reads twice a
+	// second, so this is two seconds: that much later the pilot's own kills reach the site.
+	releaseReads = 4
+	// As many kills are kept while the log does not say who is playing, on which server or in which mode. They leave
+	// only when it says so after all, so without a limit a log that never does would cost more memory with every
+	// ship that blows up, for as long as the game runs.
+	mostHeld = 64
+
+	// The reason the game gives when it removes a ship itself, and the end of the class name of the wrecks it puts
+	// out for salvage contracts. It credits the removal of such a wreck to whoever held the contract.
+	removedByGame = "GameRules"
+	salvageWreck  = "_Unmanned_Salvage"
 
 	menu           = "SC_Frontend"
 	destroyedLevel = 2
@@ -40,6 +63,7 @@ type Tracker struct {
 	mode        string
 	place       place
 	ship        ship
+	released    [mostReleased]ship // the ships whose controls the pilot let go of lately, in no order
 	quantum     gamelog.QuantumTarget
 	waiting     []*kill
 
@@ -72,16 +96,18 @@ type kill struct {
 	report api.Report
 	at     time.Time
 	mode   string
-	looked bool // Flush has seen it once without knowing the place
+	reads  uint8 // how often Flush has seen it and kept it for the next batch of lines; never above releaseReads
+	// The pilot at this PC let go of the controls of this ship a moment before it blew up, or right then.
+	released bool
 }
 
-// Reset forgets everything from the log, because the game started a new one. Kills that only waited for their
-// place stay and are ready now.
+// Reset forgets everything from the log, because the game started a new one. Kills that only waited for a line
+// about their place or about the controls stay and are ready now: that line was in the old log, if anywhere.
 func (t *Tracker) Reset() {
 	var ready []*kill
 	for _, k := range t.waiting {
 		if k.complete() {
-			k.looked = true
+			k.reads = releaseReads
 			ready = append(ready, k)
 		}
 	}
@@ -194,6 +220,7 @@ func (t *Tracker) Log(entry gamelog.Entry) {
 		t.arriveByQuantum(event.Ship)
 	case gamelog.SeatLeft:
 		t.ship = ship{Vehicle: event.Ship, left: entry.Time}
+		t.letGo(t.ship)
 	case gamelog.Destroyed:
 		t.destroyed(entry.Time, event)
 	}
@@ -272,6 +299,10 @@ func (t *Tracker) destroyed(at time.Time, event gamelog.Destroyed) {
 	if event.Vehicle.ID == t.ship.ID {
 		t.ship = ship{}
 	}
+	// Nobody destroyed what the game took away itself, whoever it names.
+	if event.Reason == removedByGame || strings.HasSuffix(event.Vehicle.Class, salvageWreck) {
+		return
+	}
 	// The number of the pilot at this PC is a player's, however much the name looks like a computer's.
 	isPilot := event.KillerID == t.pilot.GameID && playerName.MatchString(event.KillerName)
 	if event.OwnerID == "0" || event.KillerID == "0" || !isPilot && !isPlayer(event.KillerName) {
@@ -279,9 +310,10 @@ func (t *Tracker) destroyed(at time.Time, event gamelog.Destroyed) {
 	}
 
 	destroyedAt := at.UTC().Format(timeLayout)
-	t.waiting = append(t.waiting, &kill{
-		at:   at,
-		mode: t.modeAt(at),
+	found := &kill{
+		at:       at,
+		mode:     t.modeAt(at),
+		released: t.releasedBefore(event.Vehicle.ID, at),
 		report: api.Report{
 			Environment: t.environment,
 			GameVersion: api.Text(t.fileVersion),
@@ -298,7 +330,66 @@ func (t *Tracker) destroyed(at time.Time, event gamelog.Destroyed) {
 				Place:          t.placeAt(at, event.Zone),
 			},
 		},
-	})
+	}
+	if !found.complete() {
+		t.makeRoom()
+	}
+	t.waiting = append(t.waiting, found)
+}
+
+// makeRoom gives up the kill that has been held the longest when as many are held as the app keeps. Nothing is lost
+// by that which is not lost anyway: held kills go when the game starts a new log, and a version of the app that
+// understands the log reads it from its first line. Kills that lack nothing are never given up, however many of
+// them one read brings.
+func (t *Tracker) makeRoom() {
+	held, longest := 0, 0
+	for i, k := range t.waiting {
+		if !k.complete() {
+			if held == 0 {
+				longest = i
+			}
+			held++
+		}
+	}
+	if held >= mostHeld {
+		t.waiting = slices.Delete(t.waiting, longest, longest+1)
+	}
+}
+
+// letGo remembers a ship whose controls the pilot released, in place of what it knew about that ship or else of
+// the release longest ago. The game writes the line also when a ship blows up with its pilot seated, and may write
+// it a moment after the line about the explosion.
+func (t *Tracker) letGo(left ship) {
+	slot := &t.released[0]
+	for i := range t.released {
+		if t.released[i].ID == left.ID {
+			slot = &t.released[i]
+			break
+		}
+		if t.released[i].left.Before(slot.left) {
+			slot = &t.released[i]
+		}
+	}
+	*slot = left
+
+	for _, k := range t.waiting {
+		if k.report.Kill.VehicleID == left.ID && left.left.Sub(k.at).Abs() <= sameExplosion {
+			k.released = true
+		}
+	}
+}
+
+// releasedBefore tells whether the pilot let go of this ship's controls so shortly before that its end is their
+// own doing: a self-destruct they started runs on after they left the seat.
+func (t *Tracker) releasedBefore(vehicleID string, at time.Time) bool {
+	for i := range t.released {
+		since := at.Sub(t.released[i].left)
+		if t.released[i].ID == vehicleID && since >= -sameExplosion && since <= controlsMemory {
+			return true
+		}
+	}
+
+	return false
 }
 
 func key(environment, vehicleID, destroyedAt string) string {
@@ -374,8 +465,12 @@ func clean(text string) string {
 	return string(kept[:min(len(kept), maxText)])
 }
 
-// Flush returns the reports that are ready. Call it after each batch of lines: a kill without a body waits for
-// one more batch, because the line that names it is written a moment after the explosion.
+// Flush returns the reports that are ready. Call it after each read of the log, also when the read brought nothing:
+// a kill without a body waits for one more read (bodyReads), because the line that names it is written a moment
+// after the explosion. A ship the game credits to the pilot at this PC waits a few reads (releaseReads), as long as
+// no line says that they let go of its controls: that line may follow the one about the explosion, and a read can
+// end between the two. A release that reaches the file later still is missed, and the pilot's own doing is sent as
+// a kill; the app puts that right only when it reads the same log again from its first line.
 func (t *Tracker) Flush() []api.Report {
 	var ready []api.Report
 	var waiting []*kill
@@ -389,10 +484,17 @@ func (t *Tracker) Flush() []api.Report {
 			// Arena Commander, or a ship nobody else destroyed. The game credits a crash, and a self-destruct that
 			// nobody caused, to the ship's own owner: that is nobody's kill and nobody's loss. When a pilot
 			// self-destructs after being shot, the game names whoever shot, and that one counts.
-		case !k.looked && (k.report.Kill.Place == nil || k.report.Kill.Place.Source == "log" && k.report.Kill.Place.Body == ""):
-			k.looked = true
+		case k.reads < bodyReads && k.lacksBody(), k.reads < releaseReads && !k.released && k.creditsPilot():
+			k.reads++
 			waiting = append(waiting, k)
 		default:
+			// Decided only now, like the ship credited to its own owner above: the line that says who is playing
+			// can come after the explosion. The game credits the pilot at this PC, who had just been at the controls
+			// of that very ship. Blown up or crashed by themselves, it is no kill. The log cannot tell this from a
+			// ship that was disabled in a fight, boarded and blown up from its pilot seat, so that is none either.
+			// Only this PC knows, and the other pilots' apps report the same explosion: it is sent with a mark, and
+			// the site keeps it off the board.
+			k.report.Kill.AtControls = k.released && k.creditsPilot()
 			ready = append(ready, k.report)
 		}
 	}
@@ -418,6 +520,16 @@ func (t *Tracker) fillIn(k *kill) {
 
 func (k *kill) complete() bool {
 	return k.report.Pilot.GameID != "" && k.report.Environment != "" && k.mode != ""
+}
+
+// lacksBody tells whether the log has not named the body the ship blew up at.
+func (k *kill) lacksBody() bool {
+	return k.report.Kill.Place == nil || k.report.Kill.Place.Source == "log" && k.report.Kill.Place.Body == ""
+}
+
+// creditsPilot tells whether the game credits the pilot at this PC. Only a complete kill knows who that is.
+func (k *kill) creditsPilot() bool {
+	return k.report.Kill.Killer.GameID == k.report.Pilot.GameID
 }
 
 // inUniverse accepts the persistent universe and neither Arena Commander nor the menu.

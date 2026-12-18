@@ -17,6 +17,8 @@ var (
 	start   = time.Date(2026, 1, 2, 3, 0, 0, 0, time.UTC)
 	mantis  = Ship{Class: "RSI_Mantis", ID: "900000000103"}
 	gladius = Ship{Class: "AEGS_Gladius", ID: "900000000201"}
+	// What is left of a ship for a salvage contract. The game removes it when the contract ends.
+	wreck = Ship{Class: "RSI_Mantis_Unmanned_Salvage", ID: "900000000401"}
 )
 
 // session feeds a tracker with lines, one second apart, the way the engine does.
@@ -42,8 +44,19 @@ func (s *session) readLog(log string) {
 	}
 }
 
-// flush returns everything that is ready after the extra batch a kill without a place waits for.
-func (s *session) flush() []api.Report { return append(s.Flush(), s.Flush()...) }
+// flush returns everything that is ready once no kill waits for a later line any more.
+func (s *session) flush() []api.Report { return settled(s.Tracker) }
+
+// settled reads on, without a new line, for as long as a kill waits for the line about its place or about the
+// controls.
+func settled(t *Tracker) []api.Report {
+	var reports []api.Report
+	for range releaseReads + 1 {
+		reports = append(reports, t.Flush()...)
+	}
+
+	return reports
+}
 
 // playing starts a normal session of Sample_Vex on LIVE.
 func playing() *session {
@@ -71,7 +84,7 @@ func TestAKillIsReportedExactlyAsTheSiteExpectsIt(t *testing.T) {
 		Grid("nyx1"), Destroyed(mantis, Maru.ID, "SelfDestruct", Vex),
 	)
 
-	got := one(t, s.Flush())
+	got := one(t, s.flush())
 	want := api.Report{
 		Environment: "LIVE",
 		GameVersion: "4.10.201.48085",
@@ -129,6 +142,9 @@ func TestWhatCountsAsAKill(t *testing.T) {
 		"somebody else crashed":             {Destroyed(mantis, Maru.ID, "Collision", Maru), ""},
 		"nobody's ship":                     {Destroyed(mantis, "0", "Combat", Vex), ""},
 		"killed by nobody":                  {Destroyed(mantis, Vex.ID, "GameRules", Nobody), ""},
+		"removed by the game":               {Destroyed(mantis, Maru.ID, "GameRules", Vex), ""},
+		"a wreck put out for salvage":       {Destroyed(wreck, Maru.ID, "Combat", Vex), ""},
+		"a wreck, removed by the game":      {Destroyed(wreck, "0", "GameRules", Vex), ""},
 		"killed by a player without id":     {Destroyed(mantis, Vex.ID, "Combat", Pilot{Name: "Test-Maru", ID: "0"}), ""},
 		"computer: PU":                      {computerKiller("PU_Human_Enemy_GroundCombat_NPC_Example"), ""},
 		"computer: pilot":                   {computerKiller("PU_Pilots-Human-Criminal-Pilot_Light"), ""},
@@ -259,6 +275,58 @@ func TestAKillInAnUnknownModeStaysOnHold(t *testing.T) {
 	}
 }
 
+// A log that never says who is playing, for example after a patch reworded that line, must not make the app keep
+// more and more kills for as long as the game runs.
+func TestOnlyTheNewestKillsAreHeld(t *testing.T) {
+	const tooMany = 10
+	ship := func(n int) Ship { return Ship{Class: "RSI_Mantis", ID: fmt.Sprint(900000001000 + n)} }
+
+	for name, flushes := range map[string]bool{"read live": true, "read in one go": false} {
+		s := newSession()
+		s.read(Mode("SC_Default"))
+		for n := range mostHeld + tooMany {
+			s.read(Destroyed(ship(n), Maru.ID, "Combat", Vex))
+			if flushes && len(s.Flush()) != 0 {
+				t.Fatalf("%s: reported without a pilot", name)
+			}
+		}
+		if s.Held() != mostHeld || len(s.waiting) != mostHeld {
+			t.Fatalf("%s: %d held and %d kept, want %d", name, s.Held(), len(s.waiting), mostHeld)
+		}
+
+		// The ones given up are those held the longest: what the log tells in the end still completes the others.
+		s.readLog(Header(s.now, "LIVE", "4.10.201.48085", "sc-alpha-4.10.0"))
+		s.read(Login(Vex))
+		reports := s.flush()
+		if len(reports) != mostHeld || reports[0].Kill.VehicleID != ship(tooMany).ID || reports[mostHeld-1].Kill.VehicleID != ship(mostHeld+tooMany-1).ID || s.Held() != 0 {
+			t.Fatalf("%s: %d reports and %d held", name, len(reports), s.Held())
+		}
+	}
+}
+
+// The limit is for kills that cannot be reported. The app reads a log from its first line when it starts, and
+// then every kill of a long evening waits for the end of that one read.
+func TestKillsThatCanBeReportedAreNeverGivenUp(t *testing.T) {
+	// Somebody else's character logged in for a moment: kills that only lack the pilot's number, after one that
+	// lacks nothing.
+	s := playing()
+	s.read(Destroyed(mantis, Maru.ID, "Combat", Orrin), "[Notice] <CLoginSession> [CompleteAuthentication] {success} Fully authenticated : handle[Test-Maru] hub[1] in 1.5s")
+	for n := range 3 * mostHeld {
+		s.read(Destroyed(Ship{Class: "AEGS_Gladius", ID: fmt.Sprint(900000002000 + n)}, Orrin.ID, "Combat", Vex))
+	}
+	if got := s.flush(); len(got) != 1 || got[0].Kill.VehicleID != mantis.ID || s.Held() != mostHeld {
+		t.Fatalf("%d reports and %d held: %+v", len(got), s.Held(), got)
+	}
+
+	s = playing()
+	for n := range 3 * mostHeld {
+		s.read(Destroyed(Ship{Class: "AEGS_Gladius", ID: fmt.Sprint(900000002000 + n)}, Maru.ID, "Combat", Orrin))
+	}
+	if got := len(s.flush()); got != 3*mostHeld {
+		t.Fatalf("%d of %d kills reported", got, 3*mostHeld)
+	}
+}
+
 func TestAFolderTheSiteDoesNotKnowHoldsKills(t *testing.T) {
 	s := newSession()
 	s.readLog(Header(s.now, "MyCopy", "4.10", "sc-alpha-4.10.0"))
@@ -349,13 +417,14 @@ func TestThePlaceInTheLog(t *testing.T) {
 	}
 }
 
-// Since a jump leaves no station behind, more kills have no place. They wait one batch for it and no longer.
+// Since a jump leaves no station behind, more kills have no place. They wait one batch for it and no longer. Told
+// with a ship the pilot lost: a kill of their own waits longer, for a line about the controls.
 func TestAKillWithoutAPlaceWaitsOneBatchAndIsSent(t *testing.T) {
 	for want, known := range map[string][]string{"nowhere": nil, "log||||false|UEE": {Jurisdiction("UEE")}} {
 		s := playing()
 		s.read(known...)
 		s.read(Landing(Vex, "0", "5"), Station(Vex, "Stanton3_Area18"), Landing(Vex, "5", "0"), QuantumTarget(gladius, "123456"),
-			QuantumArrival(gladius), Destroyed(mantis, Maru.ID, "Combat", Vex))
+			QuantumArrival(gladius), Destroyed(mantis, Vex.ID, "Combat", Maru))
 		if len(s.Flush()) != 0 {
 			t.Fatalf("%s: reported before the next batch could name the place", want)
 		}
@@ -375,7 +444,7 @@ func TestThePlaceOfTheExplosion(t *testing.T) {
 		t.Fatal("reported before the next batch could name the place")
 	}
 	s.read(ThrownOut(Maru, gladius, "pyro3"), ThrownOut(Maru, mantis, "pyro5a"))
-	if got := placeText(one(t, s.Flush()).Kill.Place); got != "log|pyro5a|||false|" {
+	if got := placeText(one(t, s.flush()).Kill.Place); got != "log|pyro5a|||false|" {
 		t.Fatalf("got %s", got)
 	}
 }
@@ -403,6 +472,7 @@ func TestThePilotsShip(t *testing.T) {
 		"just left the seat":      {lines(SeatLeft(gladius)), "AEGS_Gladius"},
 		"left the seat before":    {lines(SeatLeft(gladius), Noise(0), Noise(1), Noise(2), Noise(0), Noise(1)), ""},
 		"lost that ship":          {lines(QuantumTarget(gladius, "x"), Destroyed(gladius, Vex.ID, "Combat", Nobody)), ""},
+		"the game removed it":     {lines(QuantumTarget(gladius, "x"), Destroyed(gladius, Vex.ID, "GameRules", Nobody)), ""},
 	}
 
 	for name, test := range tests {
@@ -432,14 +502,14 @@ func TestThePlaceFromTelemetry(t *testing.T) {
 	s.Telemetry(telemetry.Snapshot{Time: s.now, Path: path, Jurisdiction: "Ungoverned"})
 
 	s.read(Destroyed(mantis, Maru.ID, "Combat", Vex))
-	got := one(t, s.Flush()).Kill.Place
+	got := one(t, s.flush()).Kill.Place
 	if placeText(got) != "telemetry|nyx1|||false|Ungoverned" || len(got.Hierarchy) != 8 || got.Hierarchy[0] != (api.PlaceLevel{ID: "id0", Name: "Level 0"}) {
 		t.Fatalf("got %+v", got)
 	}
 
 	s.now = s.now.Add(time.Minute)
 	s.read(Destroyed(gladius, Maru.ID, "Combat", Vex))
-	if got := one(t, s.Flush()).Kill.Place; placeText(got) != "log|nyx1|||false|UEE" || len(got.Hierarchy) != 0 {
+	if got := one(t, s.flush()).Kill.Place; placeText(got) != "log|nyx1|||false|UEE" || len(got.Hierarchy) != 0 {
 		t.Fatalf("old telemetry was used: %+v", got)
 	}
 }

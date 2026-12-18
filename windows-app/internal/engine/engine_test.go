@@ -86,6 +86,11 @@ func newBoard(t *testing.T) *board {
 				status = api.StatusDuplicate
 			}
 			b.kills[kill.Key] = kill
+			if kill.AtControls {
+				// As the site answers for what it keeps off the board.
+				results = append(results, map[string]any{"key": kill.Key, "status": api.StatusIgnored, "kill_url": nil, "message": "The pilot credited with this ship had just been at its controls, so it is not on the board."})
+				continue
+			}
 			results = append(results, map[string]any{"key": kill.Key, "status": status, "kill_url": b.URL + "/kills/1", "message": nil})
 		}
 		reply(w, 200, map[string]any{"results": results})
@@ -333,6 +338,101 @@ func TestKillsWaitForTheConnectionAndSurviveARestart(t *testing.T) {
 	p.until(t, "connected again", func(s Status) bool { return s.Account.State == Connected && s.Account.Name == "Sample" })
 	if got := len(b.recorded()); got != 1 {
 		t.Fatalf("%d kills on the board", got)
+	}
+}
+
+func TestAShipBlownUpFromItsOwnControlsIsSentAndShownNowhere(t *testing.T) {
+	b := newBoard(t)
+	p := startPC(t, b, nil)
+	log := install(t, p, "LIVE")
+	boarded := fakegame.Ship{Class: "AEGS_Reclaimer", ID: "900000000301"}
+	now := time.Now()
+	write(t, log, evening(fakegame.Version4, "sc-alpha-4.10.0")+
+		fakegame.Line(now, fakegame.SeatLeft(boarded))+
+		fakegame.Line(now, fakegame.Destroyed(boarded, fakegame.Maru.ID, "SelfDestruct", fakegame.Vex))+
+		fakegame.Line(now, fakegame.Destroyed(victim("01"), fakegame.Maru.ID, "Combat", fakegame.Vex)))
+	signal(p.look)
+
+	// Both wait for the connection, and only the kill is a kill.
+	onlyTheKill := func(s Status) bool { return len(s.Kills) == 1 && s.Kills[0].ShipClass == "RSI_Mantis" }
+	status := p.until(t, "the kill", func(s Status) bool { return s.Waiting > 0 && s.Problem != nil && s.Problem.Code == ProblemNotConnected })
+	if status.Waiting != 1 || !onlyTheKill(status) {
+		t.Fatalf("%d waiting, listed %+v", status.Waiting, status.Kills)
+	}
+	p.Stop()
+
+	// The game starts a new log before the app runs again: what waits comes from the disk.
+	if err := os.WriteFile(log, []byte(evening(fakegame.Version4, "sc-alpha-4.10.0")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	p.start(t, b, nil)
+	if status := p.Status(); status.Waiting != 1 || !onlyTheKill(status) {
+		t.Fatalf("after the restart: %d waiting, listed %+v", status.Waiting, status.Kills)
+	}
+
+	p.connect(t, b)
+	status = p.until(t, "both sent", func(s Status) bool {
+		return len(b.recorded()) == 2 && s.Waiting == 0 && s.Kills[0].Status != KillWaiting
+	})
+	if !onlyTheKill(status) || status.Kills[0].Status != api.StatusRecorded {
+		t.Fatalf("listed %+v", status.Kills)
+	}
+	for _, sent := range b.recorded() {
+		if sent.AtControls != (sent.VehicleID == boarded.ID) {
+			t.Errorf("%s was sent with at_controls %v", sent.VehicleClass, sent.AtControls)
+		}
+	}
+
+	// The site is done with it, so it is not sent again.
+	p.Retry()
+	time.Sleep(10 * pollEvery)
+	if left := p.queue.Waiting(); len(left) != 0 {
+		t.Fatalf("still waiting to be sent: %+v", left)
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if len(p.news) != 1 || p.news[0].ShipClass != "RSI_Mantis" {
+		t.Fatalf("notifications: %+v", p.news)
+	}
+}
+
+func TestAKillLeftWaitingByAnOlderAppIsSentAsThePilotsOwnDoing(t *testing.T) {
+	b := newBoard(t)
+	p := startPC(t, b, nil)
+	log := install(t, p, "LIVE")
+	boarded := fakegame.Ship{Class: "AEGS_Reclaimer", ID: "900000000301"}
+	now := time.Now()
+	blownUp := fakegame.Line(now, fakegame.Destroyed(boarded, fakegame.Maru.ID, "SelfDestruct", fakegame.Vex))
+
+	// What an app that knew nothing of the controls made of this log: a kill, which could not be sent.
+	write(t, log, evening(fakegame.Version4, "sc-alpha-4.10.0")+blownUp)
+	signal(p.look)
+	if status := p.until(t, "the kill", func(s Status) bool { return s.Waiting > 0 }); len(status.Kills) != 1 || p.queue.Waiting()[0].Kill.AtControls {
+		t.Fatalf("listed %+v, waiting %+v", status.Kills, p.queue.Waiting())
+	}
+	p.Stop()
+
+	// The game is not started again before the new app runs: the same log, in which the pilot let go of the controls
+	// of that ship 70 seconds before it blew up.
+	released := fakegame.Line(now.Add(-70*time.Second), fakegame.SeatLeft(boarded))
+	if err := os.WriteFile(log, []byte(evening(fakegame.Version4, "sc-alpha-4.10.0")+released+blownUp), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	p.start(t, b, nil)
+	p.until(t, "no kill any more", func(s Status) bool { return s.Waiting == 0 && len(s.Kills) == 0 })
+	if left := p.queue.Waiting(); len(left) != 1 || !left[0].Kill.AtControls {
+		t.Fatalf("waiting to be sent: %+v", left)
+	}
+
+	p.connect(t, b)
+	status := p.until(t, "sent", func(Status) bool { return len(b.recorded()) == 1 && len(p.queue.Waiting()) == 0 })
+	if sent := b.recorded()[0]; !sent.AtControls || sent.VehicleID != boarded.ID || len(status.Kills) != 0 {
+		t.Fatalf("sent %+v, listed %+v", sent, status.Kills)
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if len(p.news) != 0 {
+		t.Fatalf("notifications: %+v", p.news)
 	}
 }
 

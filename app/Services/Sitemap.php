@@ -140,6 +140,9 @@ class Sitemap
      * Only the live servers are asked, like the numbers on these pages: a place that is known from a test server
      * alone has a page that counts no kills, and that is nothing to send a search engine to.
      *
+     * Only kills that are on the board are asked: a ship its credited pilot blew up from its own controls is no kill
+     * (KillStanding::AtControls), and a place that is known from such ships alone has no page at all.
+     *
      * @return list<string>
      */
     private function places(): array
@@ -148,7 +151,7 @@ class Sitemap
             $addresses = [];
             $system = null;
 
-            $found = Kill::query()->live()->whereNotNull('system')->select('system', 'place')->distinct()
+            $found = Kill::query()->onTheBoard()->live()->whereNotNull('system')->select('system', 'place')->distinct()
                 ->orderBy('system')->orderBy('place')->toBase()->get();
 
             foreach ($found as $row) {

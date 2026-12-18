@@ -44,6 +44,14 @@ class KillFactory extends Factory
         return $this->state(['reports_count' => 1, 'standing' => KillStanding::Unconfirmed]);
     }
 
+    /**
+     * A ship the pilot the game credits blew up from its own controls: stored, and on the board nowhere.
+     */
+    public function atControls(): static
+    {
+        return $this->state(['reports_count' => 1, 'standing' => KillStanding::AtControls]);
+    }
+
     public function testServer(): static
     {
         return $this->state(['environment' => 'PTU']);

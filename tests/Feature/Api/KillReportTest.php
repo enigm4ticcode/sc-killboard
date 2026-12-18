@@ -152,6 +152,22 @@ it('ignores what does not belong on the board', function (array $changes): void 
     'in the future' => [['destroyed_at' => '2026-12-03T09:14:06.001Z']],
 ]);
 
+it('does not take a ship the game removed itself, and takes the rest of the report', function (): void {
+    $response = reportKills(User::factory()->create(), VEX, [
+        destroyed(['reason' => 'GameRules']),
+        destroyed(['vehicle_id' => '900000000200', 'vehicle_class' => 'RSI_Mantis_Unmanned_Salvage']),
+        destroyed(['vehicle_id' => '900000000300']),
+    ])->assertOk();
+
+    expect($response->json('results.*.status'))->toBe(['ignored', 'ignored', 'recorded'])
+        ->and($response->json('results.*.message'))->toBe([
+            'The game removed this ship itself, so nobody destroyed it.', 'The game removed this ship itself, so nobody destroyed it.', null,
+        ])
+        ->and($response->json('results.0.kill_url'))->toBeNull()
+        ->and(Kill::query()->sole()->vehicle_id)->toBe('900000000300')
+        ->and(KillReport::query()->count())->toBe(1);
+});
+
 it('accepts the oldest and the newest time that is allowed', function (string $time): void {
     reportKills(User::factory()->create(), VEX, destroyed(['destroyed_at' => $time]))->assertJsonPath('results.0.status', 'recorded');
 })->with(['2026-11-19T09:09:06.001Z', '2026-12-03T09:14:06.000Z']);
@@ -327,6 +343,248 @@ it('leaves kills that are not confirmed out of the reckoning', function (): void
 
     expect(standings())->toBe([KillStanding::Unconfirmed, KillStanding::Counted]);
 });
+
+/**
+ * Vex boards Maru's ship, starts its self-destruct and leaves: the game credits Vex, and only Vex's app knows better.
+ *
+ * @return array<string, mixed>
+ */
+function blownUpAtItsControls(): array
+{
+    return destroyed(['reason' => 'SelfDestruct', 'at_controls' => true]);
+}
+
+it('keeps a ship off the board when the app of the pilot credited with it says they had just been at its controls', function (): void {
+    reportKills(User::factory()->create(), VEX, blownUpAtItsControls())->assertOk()->assertExactJson(['results' => [[
+        'key' => destroyed()['key'],
+        'status' => 'ignored',
+        'kill_url' => null,
+        'message' => 'The pilot credited with this ship had just been at its controls, so it is not on the board.',
+    ]]]);
+
+    expect(Kill::query()->sole())->standing->toBe(KillStanding::AtControls)->killer->name->toBe('Sample_Vex')
+        ->and(KillReport::query()->sole()->payload['at_controls'])->toBeTrue()
+        ->and(app(Board::class)->latestId())->toBe(0)
+        ->and(app(Board::class)->latest())->toBeNull();
+});
+
+it('believes nobody but the pilot the game credits about the controls', function (array $pilot): void {
+    $kill = fn (): Kill => Kill::query()->sole();
+
+    reportKills(User::factory()->create(), $pilot, blownUpAtItsControls())->assertOk()->assertJson(['results' => [[
+        'status' => 'recorded', 'kill_url' => route('kills.show', $kill()->id), 'message' => null,
+    ]]]);
+
+    expect($kill()->standing)->toBe(KillStanding::Unconfirmed)
+        ->and(KillReport::query()->sole()->payload)->not->toHaveKey('at_controls')
+        ->and(app(Board::class)->latestId())->toBe($kill()->id);
+})->with(['the owner of the ship' => [MARU], 'a bystander' => [ORRIN]]);
+
+it('does not let a stranger who claims the number of the killer take a kill off the board', function (): void {
+    [$vex, $maru, $stranger] = User::factory(3)->create()->all();
+    confirmedKill($vex, $maru, '900000000103', '2026-12-03T09:00:00.065Z');
+
+    reportKills($stranger, ['name' => 'Example_Orrin', 'game_id' => VEX['game_id']], blownUpAtItsControls())
+        ->assertJsonPath('results.0.status', 'confirmed');
+
+    expect(Kill::query()->sole())->standing->toBe(KillStanding::Counted)->killer->name->toBe('Sample_Vex');
+});
+
+it('keeps such a ship off the board in whatever order the apps report it', function (array $order): void {
+    $said = ['Sample_Vex' => blownUpAtItsControls(), 'Test-Maru' => destroyed(['reason' => 'SelfDestruct']), 'Example_Orrin' => destroyed(['reason' => 'SelfDestruct'])];
+    $users = [];
+
+    foreach ($order as $pilot) {
+        $users[$pilot['name']] = User::factory()->create();
+        reportKills($users[$pilot['name']], $pilot, $said[$pilot['name']])->assertOk();
+    }
+
+    expect(Kill::query()->sole())->standing->toBe(KillStanding::AtControls)->reports_count->toBe(3)
+        ->and(app(Board::class)->latestId())->toBe(0);
+
+    // Whoever asks again hears the same, and gets no address of a page that does not exist.
+    foreach ($order as $pilot) {
+        reportKills($users[$pilot['name']], $pilot, $said[$pilot['name']])
+            ->assertJson(['results' => [['status' => 'ignored', 'kill_url' => null]]])
+            ->assertJsonPath('results.0.message', 'The pilot credited with this ship had just been at its controls, so it is not on the board.');
+    }
+
+    expect(Kill::query()->sole())->standing->toBe(KillStanding::AtControls)->reports_count->toBe(3);
+})->with([
+    'the credited pilot first' => [[VEX, MARU, ORRIN]],
+    'the owner first' => [[MARU, VEX, ORRIN]],
+    'a bystander first, the credited pilot last' => [[ORRIN, MARU, VEX]],
+]);
+
+it('answers the owner that the ship is not on the board once the credited pilot has said so', function (): void {
+    reportKills(User::factory()->create(), VEX, blownUpAtItsControls());
+
+    reportKills(User::factory()->create(), MARU, destroyed(['reason' => 'SelfDestruct']))->assertOk()->assertExactJson(['results' => [[
+        'key' => destroyed()['key'],
+        'status' => 'ignored',
+        'kill_url' => null,
+        'message' => 'The pilot credited with this ship had just been at its controls, so it is not on the board.',
+    ]]]);
+
+    expect(standings())->toBe([KillStanding::AtControls]);
+});
+
+it('takes a counted kill off the board when the app of its killer says afterwards that they had been at the controls', function (array $changes): void {
+    [$vex, $maru] = User::factory(2)->create()->all();
+    confirmedKill($vex, $maru, '900000000103', '2026-12-03T09:00:00.065Z');
+
+    expect(standings())->toBe([KillStanding::Counted]);
+
+    reportKills($vex, VEX, destroyed(['at_controls' => true, ...$changes]))->assertJson(['results' => [['status' => 'ignored', 'kill_url' => null]]]);
+
+    expect(standings())->toBe([KillStanding::AtControls])
+        ->and(KillReport::query()->count())->toBe(2)
+        ->and(app(Board::class)->latestId())->toBe(0);
+})->with([
+    'the same report again, from an app that has learned of it' => [[]],
+    'the same explosion with a slightly different time' => [['destroyed_at' => '2026-12-03T09:00:01.000Z']],
+]);
+
+it('does not reckon a ship blown up from its own controls among the kills of its pilot, and never judges it again', function (): void {
+    config(['killboard.counting.most_of_one_victim_in_a_day' => 1]);
+    [$vex, $maru] = User::factory(2)->create()->all();
+    $boarded = destroyed(['vehicle_id' => '900000000202', 'destroyed_at' => '2026-12-03T07:00:00.000Z']);
+
+    reportKills($vex, VEX, [...$boarded, 'at_controls' => true]);
+    reportKills($maru, MARU, $boarded);
+    confirmedKill($vex, $maru, '900000000203', '2026-12-03T08:00:00.000Z');
+
+    // Were the boarded ship a kill, the one after it would be one too many of this victim.
+    expect(standings())->toBe([KillStanding::AtControls, KillStanding::Counted]);
+
+    // A kill that arrives late has everything after it judged again.
+    confirmedKill($vex, $maru, '900000000201', '2026-12-03T06:00:00.000Z');
+
+    expect(standings())->toBe([KillStanding::Counted, KillStanding::AtControls, KillStanding::SameVictim]);
+});
+
+it('counts the next kill again when the one before it turns out to be no kill', function (): void {
+    config(['killboard.counting.most_of_one_victim_in_a_day' => 1]);
+    [$vex, $maru] = User::factory(2)->create()->all();
+    confirmedKill($vex, $maru, '900000000201', '2026-12-03T07:00:00.000Z');
+    confirmedKill($vex, $maru, '900000000202', '2026-12-03T08:00:00.000Z');
+
+    expect(standings())->toBe([KillStanding::Counted, KillStanding::SameVictim]);
+
+    reportKills($vex, VEX, destroyed(['vehicle_id' => '900000000201', 'destroyed_at' => '2026-12-03T07:00:00.000Z', 'at_controls' => true]));
+
+    expect(standings())->toBe([KillStanding::AtControls, KillStanding::Counted]);
+});
+
+it('does not let an app that names its own pilot as the killer take the kill of another pilot off the board', function (array $forger, array $forged, array $other, KillStanding $standing): void {
+    $kill = fn (): Kill => Kill::query()->sole();
+
+    // Alone, that report is all there is to go by.
+    reportKills(User::factory()->create(), $forger, destroyed(['at_controls' => true, ...$forged]))->assertJsonPath('results.0.status', 'ignored');
+
+    expect($kill()->standing)->toBe(KillStanding::AtControls);
+
+    // Then the apps of the pilots who were there report what happened.
+    reportKills(User::factory()->create(), VEX, destroyed())->assertJson(['results' => [[
+        'status' => 'confirmed', 'kill_url' => route('kills.show', $kill()->id), 'message' => null,
+    ]]]);
+    reportKills(User::factory()->create(), $other, destroyed())->assertJsonPath('results.0.status', 'confirmed');
+
+    expect($kill())->standing->toBe($standing)->killer->name->toBe('Sample_Vex')->victim_game_id->toBe(MARU['game_id'])->reports_count->toBe(3)
+        ->and(app(Board::class)->latestId())->toBe($kill()->id);
+})->with([
+    'a bystander who is first' => [ORRIN, ['killer' => ORRIN], MARU, KillStanding::Counted],
+    'the owner, before the ship is even destroyed' => [
+        MARU, ['killer' => MARU, 'owner_id' => '100000000099', 'destroyed_at' => '2026-12-03T08:52:00.000Z'], ORRIN, KillStanding::Unconfirmed,
+    ],
+]);
+
+it('keeps a counted kill on the board when a third account says it destroyed the ship from its controls', function (?array $earlier, bool $isStored): void {
+    [$vex, $maru, $orrin] = User::factory(3)->create()->all();
+    confirmedKill($vex, $maru, '900000000103', '2026-12-03T09:00:00.065Z');
+
+    if ($earlier !== null) {
+        reportKills($orrin, ORRIN, destroyed($earlier))->assertJsonPath('results.0.status', 'confirmed');
+    }
+
+    reportKills($orrin, ORRIN, destroyed(['killer' => ORRIN, 'at_controls' => true]))->assertJson(['results' => [[
+        'status' => $earlier === null ? 'confirmed' : 'duplicate', 'kill_url' => route('kills.show', Kill::query()->sole()->id),
+    ]]]);
+
+    // Only a report that credits its own pilot keeps what it says about the controls, and that is not this kill's story.
+    expect(Kill::query()->sole())->standing->toBe(KillStanding::Counted)->killer->name->toBe('Sample_Vex')->reports_count->toBe(3)
+        ->and(KillReport::query()->where('user_id', $orrin->id)->sole()->payload['at_controls'] ?? false)->toBe($isStored);
+})->with([
+    'in its first report' => [null, true],
+    'after it reported the ship as its own kill' => [['killer' => ORRIN], true],
+    'after it reported the ship as a bystander' => [[], false],
+]);
+
+it('keeps such a ship off the board when a third account claims it as its own kill afterwards', function (): void {
+    reportKills(User::factory()->create(), VEX, blownUpAtItsControls());
+    reportKills(User::factory()->create(), MARU, destroyed(['reason' => 'SelfDestruct']));
+
+    reportKills(User::factory()->create(), ORRIN, destroyed(['killer' => ORRIN]))->assertJson(['results' => [['status' => 'ignored', 'kill_url' => null]]]);
+
+    expect(Kill::query()->sole())->standing->toBe(KillStanding::AtControls)->killer->name->toBe('Sample_Vex')->reports_count->toBe(3);
+});
+
+it('puts a kill back on the board when the pilot it is credited to shows who they are and reports it as a kill', function (): void {
+    reportKills(User::factory()->create(), MARU, destroyed());
+
+    // Nobody uses the app as Vex yet, so anybody can, and can say that Vex had been at the controls.
+    reportKills(User::factory()->create(), VEX, blownUpAtItsControls())->assertJsonPath('results.0.status', 'ignored');
+
+    expect(standings())->toBe([KillStanding::AtControls]);
+
+    $verified = User::factory()->create();
+    app(Pilots::class)->award($verified, 'Sample_Vex');
+    reportKills($verified, VEX, destroyed())->assertJson(['results' => [['status' => 'confirmed', 'kill_url' => route('kills.show', Kill::query()->sole()->id)]]]);
+
+    expect(Kill::query()->sole())->standing->toBe(KillStanding::Counted)->killer->name->toBe('Sample_Vex')->reports_count->toBe(3);
+});
+
+it('finds the kill of a report it has had before when the clock of the PC was put right in between', function (): void {
+    $user = User::factory()->create();
+    $boarded = destroyed(['destroyed_at' => '2026-12-03T08:45:00.065Z', 'reason' => 'SelfDestruct']);
+
+    // It is 09:09:06, but this PC thinks it is 08:54:06, so the kill is moved by a quarter of an hour.
+    reportKills($user, VEX, $boarded, ['sent_at' => '2026-12-03T08:54:06.000Z'])->assertJsonPath('results.0.status', 'recorded');
+
+    // The clock is right now, and the app has learned to tell of the controls: it sends the same explosion again.
+    reportKills($user, VEX, [...$boarded, 'at_controls' => true], ['sent_at' => '2026-12-03T09:09:06.000Z'])->assertOk()->assertJson(['results' => [[
+        'key' => $boarded['key'], 'status' => 'ignored', 'kill_url' => null,
+    ]]]);
+
+    expect(Kill::query()->sole())->standing->toBe(KillStanding::AtControls)
+        ->and(Kill::query()->sole()->destroyed_at->format('Y-m-d H:i:s.v'))->toBe('2026-12-03 09:00:00.065')
+        ->and(KillReport::query()->sole()->payload['at_controls'])->toBeTrue();
+});
+
+it('answers a key it has had before from what is stored when the report is about another ship now', function (): void {
+    $user = User::factory()->create();
+    reportKills($user, VEX, destroyed());
+
+    // Each ship is worked on by one request at a time, so the kill of one ship is not changed by a report about another.
+    reportKills($user, VEX, [...destroyed(['vehicle_id' => '900000000104', 'at_controls' => true]), 'key' => destroyed()['key']])
+        ->assertJson(['results' => [['status' => 'duplicate', 'kill_url' => route('kills.show', Kill::query()->sole()->id)]]]);
+
+    expect(Kill::query()->sole())->standing->toBe(KillStanding::Unconfirmed)->vehicle_id->toBe('900000000103');
+});
+
+it('takes a report that says nothing about the controls as before', function (array $changes): void {
+    [$vex, $maru] = User::factory(2)->create()->all();
+
+    reportKills($vex, VEX, destroyed($changes))->assertJsonPath('results.0.status', 'recorded');
+    reportKills($maru, MARU, destroyed())->assertJson(['results' => [['status' => 'confirmed', 'kill_url' => route('kills.show', Kill::query()->sole()->id)]]]);
+
+    expect(standings())->toBe([KillStanding::Counted])
+        ->and(KillReport::query()->oldest('id')->first()->payload)->not->toHaveKey('at_controls');
+})->with([
+    'an app that does not know of it' => [[]],
+    'no' => [['at_controls' => false]],
+    'nothing' => [['at_controls' => null]],
+]);
 
 it('never wipes what an earlier report knew', function (): void {
     reportKills(User::factory()->create(), ORRIN, destroyed(['place' => near('Stanton_2b_Daymar')]));
@@ -569,6 +827,7 @@ it('refuses a report it cannot read', function (array $kill, array $body, string
     'bad killer' => [['killer' => ['name' => "Robert'); --", 'game_id' => '1']], [], 'kills.0.killer.name'],
     'no killer' => [['killer' => null], [], 'kills.0.killer'],
     'bad reason' => [['reason' => 'Self Destruct'], [], 'kills.0.reason'],
+    'neither yes nor no about the controls' => [['at_controls' => 'maybe'], [], 'kills.0.at_controls'],
     'time without milliseconds' => [['destroyed_at' => '2026-12-03T09:00:00Z'], [], 'kills.0.destroyed_at'],
     'time in another zone' => [['destroyed_at' => '2026-12-03T09:00:00.065+02:00'], [], 'kills.0.destroyed_at'],
     'a date that does not exist' => [['destroyed_at' => '2026-02-31T09:08:07.065Z'], [], 'kills.0.destroyed_at'],

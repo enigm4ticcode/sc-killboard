@@ -33,6 +33,11 @@ type Kill struct {
 	Reason         string `json:"reason"`
 	PilotShipClass Text   `json:"pilot_ship_class"`
 	Place          *Place `json:"place"`
+	// AtControls says that the reporting pilot, whom the game credits, had let go of this ship's controls only a
+	// moment before: they blew it up or crashed it themselves, and it is no kill. It is sent all the same, because
+	// the other pilots' apps send the same explosion and only this PC knows better. The site then keeps it off the
+	// board. Left out of every other report.
+	AtControls bool `json:"at_controls,omitempty"`
 }
 
 // Place is where the reporting pilot was at that moment.
@@ -70,7 +75,8 @@ const (
 )
 
 // Role of the reporting pilot. A ship credited to its own owner never becomes a report (tracker.Flush), so the
-// killer is always somebody other than the owner.
+// killer is always somebody other than the owner. A report with Kill.AtControls has the role of the killer too, and
+// is no kill: whoever shows or counts kills leaves it out.
 func (r Report) Role() Role {
 	switch r.Pilot.GameID {
 	case r.Kill.Killer.GameID:

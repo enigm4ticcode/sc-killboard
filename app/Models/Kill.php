@@ -15,7 +15,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * One destroyed ship: a kill, because the game credited a player other than the owner, whatever the reason says.
  * Ships the game credits to their own owner are not recorded (KillIngestor).
  *
- * "standing" says whether the kill counts in the rankings and totals. Every kill is listed.
+ * "standing" says whether the kill counts in the rankings and totals. Every kill is listed, except one that the
+ * credited pilot caused from the ship's own controls (KillStanding::AtControls): whatever shows or counts kills asks
+ * for those onTheBoard().
  */
 #[Fillable([
     'environment', 'vehicle_id', 'destroyed_at', 'ship_id', 'killer_id', 'killer_ship_id', 'victim_id',
@@ -44,6 +46,17 @@ class Kill extends Model
             'reports_count' => 'integer',
             'standing' => KillStanding::class,
         ];
+    }
+
+    /**
+     * Kills that are on the board: all but those the credited pilot caused from the ship's own controls, which are no
+     * kills and are shown nowhere.
+     *
+     * @param  Builder<Kill>  $query
+     */
+    public function scopeOnTheBoard(Builder $query): void
+    {
+        $query->where('standing', '!=', KillStanding::AtControls);
     }
 
     /**

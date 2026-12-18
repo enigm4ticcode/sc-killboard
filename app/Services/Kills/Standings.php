@@ -18,6 +18,11 @@ use Illuminate\Database\Eloquent\Collection;
  * it, which is why those are judged again. (A confirmed kill never just disappears: it has the reports of two
  * accounts, and loses its confirmation first.) Two reports at the very same moment can leave one of them a
  * step behind; the pilot's next kill within the day puts that right.
+ *
+ * A ship the credited pilot blew up or crashed from its own controls (KillStanding::AtControls) is no kill, for as
+ * long as the stored reports say so (KillMerger). Meanwhile it is never compared with anything: it is not one of the
+ * pilot's kills. Like every standing it is worked out again from the reports each time, and never kept because it was
+ * there before: a report that said so wrongly can be outweighed or removed, and then the kill is back.
  */
 class Standings
 {
@@ -31,21 +36,32 @@ class Standings
      * @param  bool  $isConfirmed  whether the killer's app and the victim's app both sent the kill
      * @param  array{killer_id: int|null, victim_game_id: string|null, standing: KillStanding|null}  $before  what the
      *                                                                                                        kill said before the merge
+     * @param  bool  $killerWasAtControls  whether the app of the pilot the kill is credited to says that this pilot
+     *                                     had just let go of the ship's controls. Such a ship is no kill, confirmed
+     *                                     or not
      * @return list<Kill> the other kills that count or no longer count because of this one. The pages of their victims
      *                    and places show them too, so whoever keeps pages has to hear of them: each knows its killer,
      *                    its victim and its place, and little else
      */
-    public function settle(Kill $kill, bool $isConfirmed, array $before): array
+    public function settle(Kill $kill, bool $isConfirmed, array $before, bool $killerWasAtControls = false): array
     {
-        $wasConfirmed = ($before['standing'] ?? KillStanding::Unconfirmed) !== KillStanding::Unconfirmed;
+        $standing = $before['standing'] ?? KillStanding::Unconfirmed;
+        $wasAtControls = $standing === KillStanding::AtControls;
+        $wasConfirmed = ! $wasAtControls && $standing !== KillStanding::Unconfirmed;
+        $isConfirmed = $isConfirmed && ! $killerWasAtControls;
         $isSameStory = $before['killer_id'] === $kill->killer_id && $before['victim_game_id'] === $kill->victim_game_id;
 
-        if ($isConfirmed === $wasConfirmed && ($isSameStory || ! $isConfirmed)) {
+        if ($killerWasAtControls === $wasAtControls && $isConfirmed === $wasConfirmed && ($isSameStory || ! $isConfirmed)) {
             return [];
         }
 
-        // A kill that is not confirmed is not compared with anything; a confirmed one counts until it is judged.
-        $kill->update(['standing' => $isConfirmed ? KillStanding::Counted : KillStanding::Unconfirmed]);
+        // A kill that is not confirmed is not compared with anything, and neither is what its pilot did from the
+        // ship's own controls; a confirmed one counts until it is judged.
+        $kill->update(['standing' => match (true) {
+            $killerWasAtControls => KillStanding::AtControls,
+            $isConfirmed => KillStanding::Counted,
+            default => KillStanding::Unconfirmed,
+        }]);
 
         $killers = [$isConfirmed ? $kill->killer_id : null, $wasConfirmed ? $before['killer_id'] : null];
         $withNewStanding = [];
@@ -67,7 +83,7 @@ class Standings
         $kills = Kill::query()
             ->where('environment', $environment)
             ->where('killer_id', $killerId)
-            ->where('standing', '!=', KillStanding::Unconfirmed)
+            ->whereNotIn('standing', [KillStanding::Unconfirmed, KillStanding::AtControls])
             ->whereBetween('destroyed_at', [$from->copy()->subSeconds(self::DAY + 1), $from->copy()->addSeconds(self::DAY + 1)])
             ->orderBy('destroyed_at')
             ->orderBy('id')
