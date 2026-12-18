@@ -218,31 +218,70 @@ it('takes a cookie back that it cannot read, without asking the sessions table',
         ->and(sessionStatements())->toBe([]);
 });
 
-it('lets a visitor without a session choose a language', function (): void {
+/*
+| The choice of language is the one form a visitor without a session can send. It is sent the way the footer sends
+| it (SiteFooter.vue): through Inertia, with the address of the page it is on.
+*/
+it('lets a visitor without a session choose a language at the first try', function (array $saysWhereFrom): void {
     checkFormsAsOnTheLiveSite();
 
-    $answer = browserSends('POST', '/preferences', [], ['locale' => 'de'], ['Sec-Fetch-Site' => 'same-origin', 'Referer' => url('/leaderboards')])
+    $answer = browserSends('POST', '/preferences', [], ['locale' => 'de', 'from' => '/leaderboards'], [...$saysWhereFrom, 'X-Inertia' => 'true', 'X-Requested-With' => 'XMLHttpRequest'])
         ->assertRedirect('/leaderboards');
+    $cookies = cookiesAfter($answer);
 
-    expect(cookiesAfter($answer))->toBe(['locale' => 'de'])
+    expect($cookies)->toBe(['locale' => 'de'])
         ->and(sessionStatements())->toBe([]);
+
+    $reloaded = browserSends('GET', '/leaderboards', $cookies)->assertInertia(fn (Page $page) => $page->where('locale', 'de')->where('flash.error', null));
+
+    expect(cookiesAfter($reloaded, $cookies))->toBe(['locale' => 'de'])
+        ->and(DB::table('sessions')->count())->toBe(0);
+})->with([
+    'a browser of today' => [['Sec-Fetch-Site' => 'same-origin']],
+    'a browser that does not say where a form comes from' => [[]],
+]);
+
+it('refuses a choice of language that another site sends, and starts no session for it', function (array $saysWhereFrom): void {
+    checkFormsAsOnTheLiveSite();
+
+    $answer = browserSends('POST', '/preferences', [], ['locale' => 'de', 'from' => '/leaderboards'], $saysWhereFrom)->assertForbidden();
+
+    expect($answer->headers->getCookies())->toBe([])
+        ->and(sessionStatements())->toBe([]);
+})->with([
+    'a browser of today' => [['Sec-Fetch-Site' => 'cross-site', 'Referer' => 'https://other.example/page']],
+    'a browser that does not say where a form comes from' => [['Referer' => 'https://other.example/page']],
+]);
+
+it('does not let a form on another site sign somebody out', function (): void {
+    checkFormsAsOnTheLiveSite();
+    $cookies = signedInBrowser();
+
+    // The browser keeps the cookies of this site to itself when another site sends the form.
+    $answer = browserSends('POST', '/sign-out', [], [], ['Sec-Fetch-Site' => 'cross-site', 'Referer' => 'https://other.example/page'])
+        ->assertRedirect(route('home'));
+
+    expect($answer->headers->getCookies())->toBe([])
+        ->and(sessionStatements())->toBe([]);
+
+    browserSends('GET', '/account', $cookies)->assertOk()->assertInertia(fn (Page $page) => $page->where('auth.name', 'Sample Vex')->where('flash.error', null));
+
+    expect(DB::table('sessions')->count())->toBe(1);
 });
 
-it('asks a browser that does not say where a form comes from to try again, and then accepts it', function (): void {
+it('asks a browser that does not say where a form comes from to try again when its session has run out', function (): void {
     checkFormsAsOnTheLiveSite();
-    $from = ['Referer' => url('/leaderboards')];
 
-    $cookies = cookiesAfter(browserSends('POST', '/preferences', [], ['locale' => 'de'], $from)->assertRedirect('/leaderboards'));
+    $cookies = cookiesAfter(browserSends('POST', '/sign-out', [], [], ['Referer' => url('/leaderboards')])->assertRedirect('/leaderboards'));
 
-    expect($cookies)->not->toHaveKey('locale');
+    expect(DB::table('sessions')->count())->toBe(1);
 
     $asked = browserSends('GET', '/leaderboards', $cookies)->assertInertia(fn (Page $page) => $page->where('flash.error', 'session_expired'));
     $cookies = cookiesAfter($asked, $cookies);
 
-    $accepted = browserSends('POST', '/preferences', $cookies, ['locale' => 'de'], [...$from, 'X-XSRF-TOKEN' => $cookies['XSRF-TOKEN']])
-        ->assertRedirect('/leaderboards');
+    $after = browserSends('GET', '/leaderboards', $cookies)->assertInertia(fn (Page $page) => $page->where('flash.error', null));
 
-    expect(cookiesAfter($accepted, $cookies))->toBe(['locale' => 'de'])
+    expect(cookiesAfter($after, $cookies))->toBe([])
         ->and(DB::table('sessions')->count())->toBe(0);
 });
 

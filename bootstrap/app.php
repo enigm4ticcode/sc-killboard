@@ -44,6 +44,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->encryptCookies(except: [SetLocale::COOKIE]);
 
+        // The choice of language has no session to keep a form token in. PreferencesRequest checks who sends it.
+        $middleware->preventRequestForgery(except: ['preferences']);
+
         // What a token of the Windows app may do (routes/app-api.php).
         $middleware->alias(['ability' => CheckForAnyAbility::class]);
 
@@ -73,7 +76,11 @@ return Application::configure(basePath: dirname(__DIR__))
             $status = $response->getStatusCode();
 
             if ($status === 419) {
-                return back()->with('error', 'session_expired');
+                // A form that the browser itself says another site sent gets no message. The message would start a
+                // session, and its cookie would take the place of the visitor's own and sign them out.
+                return in_array($request->header('Sec-Fetch-Site'), [null, 'same-origin'], true)
+                    ? back()->with('error', 'session_expired')
+                    : to_route('home');
             }
 
             if (in_array($status, [403, 404, 429], true) || (! config('app.debug') && in_array($status, [500, 503], true))) {

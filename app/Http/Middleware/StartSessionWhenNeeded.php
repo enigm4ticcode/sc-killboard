@@ -18,8 +18,8 @@ use Symfony\Component\HttpFoundation\Response;
  * in, a message for the next page, the page to return to. From then on everything is as the framework does it.
  *
  * Without a session there is no form token. The only form such a visitor can send is the choice of language, and
- * the browser says "Sec-Fetch-Site: same-origin" about it, which the framework accepts in place of a token. A
- * browser too old to say so is asked to try again, and the message that asks brings a session and a token with it.
+ * that one is checked without a token (bootstrap/app.php, PreferencesRequest). Every other form belongs to somebody
+ * who is signed in, and so has a session and a token.
  *
  * Takes the place of StartSession in the "web" group (bootstrap/app.php, AppServiceProvider). Octane answers many
  * requests with one object of this class, so it keeps nothing about a request.
@@ -102,7 +102,7 @@ class StartSessionWhenNeeded extends StartSession
 
     /**
      * A message that this request has just shown still counts: the framework takes it out when it saves, and the
-     * session ends with the request after that. The visitor who was asked to try again has the token for it then.
+     * session ends with the request after that.
      */
     private function isWorthKeeping(Store $session): bool
     {

@@ -17,7 +17,8 @@ return [
     'table' => env('SESSION_TABLE', 'sessions'),
     'store' => env('SESSION_STORE'),
 
-    // Old sessions are deleted on 2 of 100 requests that use a session. Most use none (StartSessionWhenNeeded).
+    // Old sessions are deleted on 2 of 100 requests that use a session. Most use none (StartSessionWhenNeeded), so
+    // they are also deleted every hour (routes/console.php).
     'lottery' => [2, 100],
 
     'cookie' => env(

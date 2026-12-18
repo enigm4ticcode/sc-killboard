@@ -48,3 +48,7 @@ Schedule::call(function (): void {
 })->name('delete expired cache entries')->dailyAt('04:15')->onOneServer();
 
 Schedule::command('queue:prune-failed', ['--hours' => 24 * 14])->dailyAt('04:20')->onOneServer();
+
+// A session that has ended is otherwise deleted only when a later request that uses a session draws the lot, and most
+// requests use none (StartSessionWhenNeeded). It holds a network address, so it does not wait for that.
+Schedule::command('session:garbage-collect')->hourly()->onOneServer();

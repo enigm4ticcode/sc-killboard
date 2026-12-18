@@ -30,3 +30,19 @@ it('deletes expired cache entries and locks', function () {
     expect(DB::table('cache')->whereIn('key', ['old', 'good'])->pluck('key')->all())->toBe(['good'])
         ->and(DB::table('cache_locks')->whereIn('key', ['old', 'good'])->pluck('key')->all())->toBe(['good']);
 });
+
+it('deletes sessions that have ended every hour', function () {
+    config()->set('session.driver', 'database');
+
+    foreach (['ended' => now()->subMinutes(config('session.lifetime') + 1), 'open' => now()->subMinutes(10)] as $id => $lastUsed) {
+        DB::table('sessions')->insert(['id' => $id, 'payload' => '', 'last_activity' => $lastUsed->getTimestamp()]);
+    }
+
+    $event = collect(app(Schedule::class)->events())->firstOrFail(fn (Event $event): bool => str_contains((string) $event->command, 'session:garbage-collect'));
+
+    expect($event->expression)->toBe('0 * * * *');
+
+    $this->artisan('session:garbage-collect')->assertSuccessful();
+
+    expect(DB::table('sessions')->pluck('id')->all())->toBe(['open']);
+});

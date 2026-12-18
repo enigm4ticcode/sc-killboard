@@ -6,9 +6,14 @@ import { useText } from '@/composables/useText';
 const page = usePage();
 const { t } = useText();
 
-/** The language reaches every text on the page, so the page is loaded afresh. */
+/**
+ * The language reaches every text on the page, so the page is loaded afresh. The address of this page goes along:
+ * the answer returns to it, and a browser can be set not to say where a request comes from.
+ */
 function speak(event: Event): void {
-    router.post('/preferences', { locale: (event.target as HTMLSelectElement).value }, { preserveScroll: true, onSuccess: () => window.location.reload() });
+    const choice = { locale: (event.target as HTMLSelectElement).value, from: window.location.pathname + window.location.search };
+
+    router.post('/preferences', choice, { preserveScroll: true, onSuccess: () => window.location.reload() });
 }
 </script>
 
