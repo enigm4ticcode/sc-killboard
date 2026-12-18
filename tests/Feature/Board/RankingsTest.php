@@ -42,7 +42,7 @@ it('counts confirmed kills only, and lists the others all the same', function ()
     expect($rankings['pilots'])->toHaveCount(1)
         ->and($rankings['pilots'][0]['kills'])->toBe(1)
         ->and(array_sum(array_column($rankings['ships'], 'count')))->toBe(1)
-        ->and($board->pilotTally($pilot))->toBe(['kills' => 1, 'losses' => 0, 'waiting' => 2])
+        ->and($board->pilotFacts($pilot)['tally'])->toBe(['kills' => 1, 'losses' => 0, 'waiting' => 2])
         ->and($board->activity()['kills'])->toBe(5)
         ->and($board->feed('/kills')['data'])->toHaveCount(5);
 });

@@ -48,3 +48,9 @@ Schedule::call(function (): void {
 })->name('delete expired cache entries')->dailyAt('04:15')->onOneServer();
 
 Schedule::command('queue:prune-failed', ['--hours' => 24 * 14])->dailyAt('04:20')->onOneServer();
+
+// The page data is on each machine's own disk (config/killboard.php, cache_store), and the file cache only drops what
+// expired when somebody asks for that very entry. So every machine cleans up after itself: no "onOneServer", and a
+// lock that carries the machine's name, because the locks are in the database that all machines share.
+Schedule::command('page-cache:prune')->everyFiveMinutes()->withoutOverlapping(10)
+    ->createMutexNameUsing('framework/schedule-page-cache-prune-'.gethostname());

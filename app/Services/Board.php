@@ -39,6 +39,9 @@ class Board
 
     private const string FRONT_KEY = 'board.front';
 
+    /** The lists a pilot's page can show. Each has a first page of its own. */
+    private const array SIDES = ['all', 'kills', 'losses'];
+
     /** Ship types shown next to a pilot in a ranking: one row on a phone. */
     private const int RANKED_MARKS = 8;
 
@@ -250,12 +253,44 @@ class Board
     }
 
     /**
+     * What is known about one pilot: how much they destroyed and lost, what they destroyed most, with which ships and
+     * where. Kept like the facts of an organization, but forgotten when one of the pilot's kills or losses is recorded
+     * or changes (refresh): a pilot looks at these numbers right after a fight.
+     *
+     * @return array{tally: array{kills: int, losses: int, waiting: int}, marks: list<array{ship: array<string, mixed>, count: int}>, flown: list<array{ship: array<string, mixed>, count: int}>, places: list<array{system: string|null, place: string, url: string|null, kills: int}>}
+     */
+    public function pilotFacts(Player $player): array
+    {
+        return $this->keepFresh(self::pilotKey($player->id), fn (): array => [
+            'tally' => $this->pilotTally($player),
+            'marks' => $this->pilotMarks($player),
+            'flown' => $this->pilotFlown($player),
+            'places' => $this->pilotPlaces($player),
+        ]);
+    }
+
+    /**
+     * @param  'all'|'kills'|'losses'  $show
+     * @return array{data: list<array<string, mixed>>, older: string|null}
+     */
+    public function pilotFeed(Player $player, string $show, string $url, ?string $cursor): array
+    {
+        $kills = match ($show) {
+            'kills' => Kill::query()->where('killer_id', $player->id),
+            'losses' => Kill::query()->where('victim_id', $player->id),
+            'all' => Kill::query()->where(fn (Builder $query) => $query->where('killer_id', $player->id)->orWhere('victim_id', $player->id)),
+        };
+
+        return $this->linked($this->pageOf(self::pilotKey($player->id).".feed.{$show}", $kills, $cursor), $url, self::shown($show));
+    }
+
+    /**
      * "waiting" are this pilot's kills and losses that are listed but not counted, because only one of the two apps
      * has sent them so far.
      *
      * @return array{kills: int, losses: int, waiting: int}
      */
-    public function pilotTally(Player $player): array
+    private function pilotTally(Player $player): array
     {
         $waiting = fn (HasMany $kills): int => $kills->live()->where('standing', KillStanding::Unconfirmed)->count();
 
@@ -271,7 +306,7 @@ class Board
      *
      * @return list<array{ship: array<string, mixed>, count: int}>
      */
-    public function pilotMarks(Player $player): array
+    private function pilotMarks(Player $player): array
     {
         return $this->shipCounts($player->kills()->getQuery()->counted(), self::PILOT_MARKS);
     }
@@ -281,7 +316,7 @@ class Board
      *
      * @return list<array{ship: array<string, mixed>, count: int}>
      */
-    public function pilotFlown(Player $player): array
+    private function pilotFlown(Player $player): array
     {
         return $this->shipCounts(
             $player->kills()->getQuery()->counted()->whereNotNull('killer_ship_id'), self::SIDE_LIST, 'killer_ship_id',
@@ -293,24 +328,9 @@ class Board
      *
      * @return list<array{system: string|null, place: string, url: string|null, kills: int}>
      */
-    public function pilotPlaces(Player $player): array
+    private function pilotPlaces(Player $player): array
     {
         return $this->rankedPlaces(fn (): Builder => $player->kills()->getQuery()->counted(), self::SIDE_LIST);
-    }
-
-    /**
-     * @param  'all'|'kills'|'losses'  $show
-     * @return array{data: list<array<string, mixed>>, older: string|null}
-     */
-    public function pilotFeed(Player $player, string $show, string $url, ?string $cursor): array
-    {
-        $kills = match ($show) {
-            'kills' => Kill::query()->where('killer_id', $player->id),
-            'losses' => Kill::query()->where('victim_id', $player->id),
-            'all' => Kill::query()->where(fn (Builder $query) => $query->where('killer_id', $player->id)->orWhere('victim_id', $player->id)),
-        };
-
-        return $this->linked($this->page($kills, $cursor), $url, self::shown($show));
     }
 
     /**
@@ -403,7 +423,7 @@ class Board
      */
     public function placeFacts(string $system, ?string $place): array
     {
-        return $this->keepFresh('board.place.'.sha1("{$system}/{$place}"), function () use ($system, $place): array {
+        return $this->keepFresh(self::placeKey($system, $place), function () use ($system, $place): array {
             $reported = fn (string $period = 'all'): Builder => $this->killsAt($system, $place, $this->reportedKills($period));
             $counted = fn (): Builder => $this->killsAt($system, $place, $this->countedKills('all'));
 
@@ -421,7 +441,7 @@ class Board
      */
     public function placeFeed(string $system, ?string $place, string $url, ?string $cursor): array
     {
-        return $this->linked($this->page($this->killsAt($system, $place), $cursor), $url);
+        return $this->linked($this->pageOf(self::placeKey($system, $place).'.feed', $this->killsAt($system, $place), $cursor), $url);
     }
 
     /**
@@ -459,38 +479,89 @@ class Board
     }
 
     /**
-     * Shows a kill that was just recorded or changed to the next visitor. Rankings are left alone: they
-     * are expensive and refresh themselves within a minute.
+     * Shows a kill that was just recorded or changed to the next visitor: on the front page and, when the caller says
+     * which kills it is about, on the pages of their killers and victims and in the lists of their star systems and
+     * places. Rankings are left alone: they are expensive and refresh themselves within a minute.
+     *
+     * Forgetting reaches only the machine that does it. With several machines each keeps these pages on its own disk,
+     * and the others never hear of the kill. So nothing may count on being forgotten: every entry also ends by itself,
+     * a list after a few seconds and a pilot's numbers like the rankings.
+     *
+     * @param  iterable<Kill>  $kills  the kills this is about; one that moved to another pilot or place also as it was before
+     * @param  iterable<int|null>  $pilots  ids of pilots whose pages changed without a kill, or that were noted while many kills changed
+     * @param  iterable<array{string|null, string|null}>  $places  star system and place, noted in the same way
      */
-    public function refresh(): void
+    public function refresh(iterable $kills = [], iterable $pilots = [], iterable $places = []): void
     {
-        $this->cache()->forget(self::FRONT_KEY);
+        $keys = [self::FRONT_KEY];
+
+        foreach ($kills as $kill) {
+            array_push($keys, ...self::pilotKeys($kill->killer_id), ...self::pilotKeys($kill->victim_id), ...self::placeKeys($kill->system, $kill->place));
+        }
+
+        foreach ($pilots as $playerId) {
+            array_push($keys, ...self::pilotKeys($playerId));
+        }
+
+        foreach ($places as [$system, $place]) {
+            array_push($keys, ...self::placeKeys($system, $place));
+        }
+
+        foreach (array_unique($keys) as $key) {
+            $this->cache()->forget($key);
+        }
     }
 
     /**
-     * The first page of the feed and the id of the newest kill, built by one visitor at a time.
+     * The first page of the feed and the id of the newest kill.
      *
      * @return array{page: array{data: list<array<string, mixed>>, next: string|null}, latestId: int}
      */
     private function front(): array
     {
-        $cached = $this->cache()->get(self::FRONT_KEY);
+        return $this->keepBriefly(self::FRONT_KEY, function (): array {
+            // Read before the page: a kill that arrives in between shows up one poll later, never not at all.
+            $latestId = (int) Kill::query()->max('id');
+
+            return ['page' => $this->page(Kill::query(), null), 'latestId' => $latestId];
+        });
+    }
+
+    /**
+     * One page of the kills of a pilot or a place. The first page is the one everybody opens, so it is kept like the
+     * first page of the board. An older page is read for every visit: there are far too many of them to keep.
+     *
+     * @param  Builder<Kill>  $kills
+     * @return array{data: list<array<string, mixed>>, next: string|null}
+     */
+    private function pageOf(string $key, Builder $kills, ?string $cursor): array
+    {
+        return $this->position($cursor) === null
+            ? $this->keepBriefly($key, fn (): array => $this->page($kills, null))
+            : $this->page($kills, $cursor);
+    }
+
+    /**
+     * An answer that is asked for all the time and has to show a new kill: kept for a few seconds only, and built by
+     * one visitor at a time while the others wait for it, but not forever.
+     *
+     * @template T of array
+     *
+     * @param  Closure(): T  $build
+     * @return T
+     */
+    private function keepBriefly(string $key, Closure $build): array
+    {
+        $cached = $this->cache()->get($key);
 
         if (is_array($cached)) {
             return $cached;
         }
 
-        $build = function (): array {
-            // Read before the page: a kill that arrives in between shows up one poll later, never not at all.
-            $latestId = (int) Kill::query()->max('id');
-
-            return ['page' => $this->page(Kill::query(), null), 'latestId' => $latestId];
-        };
-
         try {
-            return $this->cache()->lock(self::FRONT_KEY.'.lock', 10)
+            return $this->cache()->lock("{$key}.lock", 10)
                 ->betweenBlockedAttemptsSleepFor(50)
-                ->block(3, fn (): array => $this->cache()->remember(self::FRONT_KEY, (int) config('killboard.feed.cache_seconds'), $build));
+                ->block(3, fn (): array => $this->cache()->remember($key, (int) config('killboard.feed.cache_seconds'), $build));
         } catch (LockTimeoutException) {
             return $build();
         }
@@ -806,6 +877,47 @@ class Board
     private function cache(): Repository
     {
         return Cache::store(config('killboard.cache_store'));
+    }
+
+    private static function pilotKey(int $playerId): string
+    {
+        return "board.pilot.{$playerId}";
+    }
+
+    private static function placeKey(string $system, ?string $place): string
+    {
+        return 'board.place.'.sha1("{$system}/{$place}");
+    }
+
+    /**
+     * Everything that is kept about one pilot: the facts and the first page of each list.
+     *
+     * @return list<string>
+     */
+    private static function pilotKeys(?int $playerId): array
+    {
+        if ($playerId === null) {
+            return [];
+        }
+
+        $key = self::pilotKey($playerId);
+
+        return [$key, ...array_map(fn (string $show): string => "{$key}.feed.{$show}", self::SIDES)];
+    }
+
+    /**
+     * The lists a kill at this place is on: that of its star system and that of the place itself. Their facts are
+     * rankings and stay.
+     *
+     * @return list<string>
+     */
+    private static function placeKeys(?string $system, ?string $place): array
+    {
+        return match (true) {
+            $system === null => [],
+            $place === null => [self::placeKey($system, null).'.feed'],
+            default => [self::placeKey($system, null).'.feed', self::placeKey($system, $place).'.feed'],
+        };
     }
 
     /**

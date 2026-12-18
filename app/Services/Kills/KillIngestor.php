@@ -90,6 +90,7 @@ class KillIngestor
         $results = [];
         $stored = 0;
         $playerIds = [$pilot->id];
+        $kills = [];
 
         try {
             foreach (self::onTime($report['kills'], $report['sent_at'] ?? null) as $item) {
@@ -107,18 +108,20 @@ class KillIngestor
                     continue;
                 }
 
-                [$kill, $status] = $this->record($reporter, $item);
+                [$kill, $status, $before] = $this->record($reporter, $item);
 
                 $stored += $status === 'duplicate' ? 0 : 1;
                 array_push($playerIds, $kill->killer_id, $kill->victim_id);
+                array_push($kills, $before, $kill);
                 $results[] = $this->result($item, $status, $kill->id);
             }
         } finally {
             // Kills recorded before a failure are saved, so the pages have to learn about them even then. Trouble
             // here is logged but not the app's business: its kills are safe.
-            rescue(function () use ($user, $changed, $stored, $playerIds): void {
+            rescue(function () use ($user, $pilot, $changed, $stored, $playerIds, $kills): void {
                 if ($changed || $stored > 0) {
-                    $this->board->refresh();
+                    // The reporting pilot too: a number that became known puts their name on ships they lost earlier.
+                    $this->board->refresh($kills, [$pilot->id]);
                 }
 
                 $this->limit->count($user, $stored);
@@ -155,7 +158,8 @@ class KillIngestor
      * and create two, so when the lock is not to be had the app is told to try again a little later.
      *
      * @param  array<string, mixed>  $item
-     * @return array{Kill, string} the kill, and "recorded", "confirmed" or "duplicate"
+     * @return array{Kill, string, Kill} the kill, "recorded", "confirmed" or "duplicate", and the kill as it was before
+     *                                   this report: another report can move it to another pilot or place
      */
     private function record(Reporter $reporter, array $item): array
     {
@@ -177,7 +181,7 @@ class KillIngestor
 
     /**
      * @param  array<string, mixed>  $item
-     * @return array{Kill, string}
+     * @return array{Kill, string, Kill}
      */
     private function recordAlone(Reporter $reporter, array $item): array
     {
@@ -201,8 +205,10 @@ class KillIngestor
                 $kill = $this->create($reporter, $item, $killer, $ship);
                 $status = 'recorded';
             } elseif ($kill->reports()->where('user_id', $reporter->user->id)->exists()) {
-                return [$kill, 'duplicate'];
+                return [$kill, 'duplicate', $kill];
             }
+
+            $before = clone $kill;
 
             $kill->reports()->create([
                 'user_id' => $reporter->user->id,
@@ -220,7 +226,7 @@ class KillIngestor
 
             $this->merger->merge($kill);
 
-            return [$kill, $status];
+            return [$kill, $status, $before];
         }, 3);
     }
 
