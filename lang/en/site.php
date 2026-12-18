@@ -274,6 +274,7 @@ return [
     'flash.verify.unreachable' => 'The RSI website isn’t answering right now. Your code stays the same, so just try again later.',
 
     'error.home' => 'Go to the latest kills',
+    'error.again' => 'Try again',
     'error.403_title' => 'You can’t open this page',
     'error.403_text' => 'It belongs to somebody else.',
     'error.404_title' => 'There’s nothing here',

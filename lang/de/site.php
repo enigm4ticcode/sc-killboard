@@ -274,6 +274,7 @@ return [
     'flash.verify.unreachable' => 'Die RSI-Website antwortet gerade nicht. Dein Code bleibt gleich, versuch es also einfach später noch einmal.',
 
     'error.home' => 'Zu den neuesten Abschüssen',
+    'error.again' => 'Noch einmal versuchen',
     'error.403_title' => 'Du kannst diese Seite nicht öffnen',
     'error.403_text' => 'Sie gehört jemand anderem.',
     'error.404_title' => 'Hier ist nichts',

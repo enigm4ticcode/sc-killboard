@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -71,10 +72,23 @@ return Application::configure(basePath: dirname(__DIR__))
                 return back()->with('error', 'session_expired');
             }
 
+            // Refusing has to cost less than answering, or the rate limit protects nothing. So a refused page load
+            // keeps the small page Laravel has made of errors/429.blade.php, which needs no SSR server and no script.
+            // A page that is already open asks through Inertia and can only show Inertia's answer.
+            if ($status === 429 && ! $request->inertia()) {
+                return $response;
+            }
+
             if (in_array($status, [403, 404, 429], true) || (! config('app.debug') && in_array($status, [500, 503], true))) {
                 $shared = Inertia::getShared('messages') === null ? HandleInertiaRequests::shareForErrorPage() : [];
+                $page = Inertia::render('ErrorPage', [...$shared, 'status' => $status])->toResponse($request)->setStatusCode($status);
 
-                return Inertia::render('ErrorPage', [...$shared, 'status' => $status])->toResponse($request)->setStatusCode($status);
+                // How long to wait, as the rate limiter said it.
+                if ($status === 429 && $exception instanceof HttpExceptionInterface) {
+                    $page->headers->add($exception->getHeaders());
+                }
+
+                return $page;
             }
 
             return $response;
