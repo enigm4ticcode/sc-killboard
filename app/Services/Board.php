@@ -22,8 +22,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * Everything the public pages read. Answers are plain arrays in the shapes of App\Support\Present.
  *
- * Feeds hold only kills by players, test servers included (they carry a label). Rankings and totals count
- * the real servers only. A ship its owner destroyed shows up in that pilot's list of losses and nowhere else.
+ * Feeds hold every kill, test servers included (they carry a label). Rankings and totals count the real servers
+ * only.
  */
 class Board
 {
@@ -72,7 +72,7 @@ class Board
      */
     public function feed(string $url, ?string $cursor = null): array
     {
-        $page = $this->position($cursor) === null ? $this->front()['page'] : $this->page(Kill::query()->byPlayers(), $cursor);
+        $page = $this->position($cursor) === null ? $this->front()['page'] : $this->page(Kill::query(), $cursor);
 
         return $this->linked($page, $url);
     }
@@ -86,7 +86,7 @@ class Board
             return $this->feed($url, $cursor);
         }
 
-        $kills = Kill::query()->byPlayers()
+        $kills = Kill::query()
             ->when($system !== null, fn (Builder $query) => $query->where('system', $system))
             // Read first: with the question inside, a name no ship has would make the database go through every kill.
             ->when($ship !== null, fn (Builder $query) => $query->whereIn(
@@ -153,7 +153,7 @@ class Board
     public function systems(): array
     {
         return $this->keepFresh('board.systems', function (): array {
-            $reported = Kill::query()->byPlayers()->whereNotNull('system')
+            $reported = Kill::query()->whereNotNull('system')
                 ->groupBy('system')->orderByRaw('count(*) desc')->limit(self::SYSTEMS)->pluck('system');
             $known = $this->places->known($reported->map(PlaceText::word(...))->all())['systems'];
 
@@ -225,7 +225,7 @@ class Board
             return [];
         }
 
-        return $this->present(Kill::query()->byPlayers()
+        return $this->present(Kill::query()
             ->where('killer_id', $kill->killer_id)
             ->whereKeyNot($kill->id)
             ->whereBetween('destroyed_at', [
@@ -242,14 +242,12 @@ class Board
     }
 
     /**
-     * A pilot's losses include ships they destroyed themselves, like the list they stand above.
-     *
      * @return array{kills: int, losses: int}
      */
     public function pilotTally(Player $player): array
     {
         return [
-            'kills' => $player->kills()->byPlayers()->live()->count(),
+            'kills' => $player->kills()->live()->count(),
             'losses' => $player->losses()->live()->count(),
         ];
     }
@@ -261,7 +259,7 @@ class Board
      */
     public function pilotMarks(Player $player): array
     {
-        return $this->shipCounts($player->kills()->getQuery()->byPlayers()->live(), self::PILOT_MARKS);
+        return $this->shipCounts($player->kills()->getQuery()->live(), self::PILOT_MARKS);
     }
 
     /**
@@ -272,7 +270,7 @@ class Board
     public function pilotFlown(Player $player): array
     {
         return $this->shipCounts(
-            $player->kills()->getQuery()->byPlayers()->live()->whereNotNull('killer_ship_id'), self::SIDE_LIST, 'killer_ship_id',
+            $player->kills()->getQuery()->live()->whereNotNull('killer_ship_id'), self::SIDE_LIST, 'killer_ship_id',
         );
     }
 
@@ -283,7 +281,7 @@ class Board
      */
     public function pilotPlaces(Player $player): array
     {
-        return $this->rankedPlaces(fn (): Builder => $player->kills()->getQuery()->byPlayers()->live(), self::SIDE_LIST);
+        return $this->rankedPlaces(fn (): Builder => $player->kills()->getQuery()->live(), self::SIDE_LIST);
     }
 
     /**
@@ -292,7 +290,6 @@ class Board
      */
     public function pilotFeed(Player $player, string $show, string $url, ?string $cursor): array
     {
-        // An own loss has no killer, so "killer" alone already means a kill.
         $kills = match ($show) {
             'kills' => Kill::query()->where('killer_id', $player->id),
             'losses' => Kill::query()->where('victim_id', $player->id),
@@ -330,8 +327,8 @@ class Board
     public function organizationFeed(Organization $organization, string $show, string $url, ?string $cursor): array
     {
         $members = $this->membersOf($organization);
-        $scored = Kill::query()->byPlayers()->whereIn('killer_id', $members);
-        $lost = Kill::query()->byPlayers()->whereIn('victim_id', $members);
+        $scored = Kill::query()->whereIn('killer_id', $members);
+        $lost = Kill::query()->whereIn('victim_id', $members);
         $kills = match ($show) {
             'kills' => $scored,
             'losses' => $lost,
@@ -367,7 +364,7 @@ class Board
     public function shipFeed(Ship $ship, string $show, string $url, ?string $cursor): array
     {
         $classIds = $this->classIds($ship);
-        $kills = Kill::query()->byPlayers()->where(fn (Builder $query) => match ($show) {
+        $kills = Kill::query()->where(fn (Builder $query) => match ($show) {
             'kills' => $query->whereIn('killer_ship_id', $classIds),
             'losses' => $query->whereIn('ship_id', $classIds),
             'all' => $query->whereIn('killer_ship_id', $classIds)->orWhereIn('ship_id', $classIds),
@@ -468,9 +465,9 @@ class Board
 
         $build = function (): array {
             // Read before the page: a kill that arrives in between shows up one poll later, never not at all.
-            $latestId = (int) Kill::query()->byPlayers()->max('id');
+            $latestId = (int) Kill::query()->max('id');
 
-            return ['page' => $this->page(Kill::query()->byPlayers(), null), 'latestId' => $latestId];
+            return ['page' => $this->page(Kill::query(), null), 'latestId' => $latestId];
         };
 
         try {
@@ -577,12 +574,12 @@ class Board
      */
     private function killsAt(string $system, ?string $place, ?Builder $kills = null): Builder
     {
-        return ($kills ?? Kill::query()->byPlayers())->where('system', $system)
+        return ($kills ?? Kill::query())->where('system', $system)
             ->when($place !== null, fn (Builder $query) => $query->where('place', $place));
     }
 
     /**
-     * Kills that count: by a player, on a real server, within the period.
+     * Kills that count: on a real server, within the period.
      *
      * @return Builder<Kill>
      */
@@ -595,7 +592,7 @@ class Board
             'all' => null,
         };
 
-        return Kill::query()->byPlayers()->live()
+        return Kill::query()->live()
             ->when($days !== null, fn (Builder $query) => $query->where('destroyed_at', '>=', self::storedTime(now()->subDays((int) $days))));
     }
 

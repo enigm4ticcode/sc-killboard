@@ -197,7 +197,7 @@ func TestRole(t *testing.T) {
 	for _, test := range []struct {
 		owner, killer string
 		want          Role
-	}{{"2", "1", RoleKiller}, {"1", "2", RoleVictim}, {"1", "1", RoleOwnLoss}, {"2", "3", RoleWitness}} {
+	}{{"2", "1", RoleKiller}, {"1", "2", RoleVictim}, {"2", "3", RoleWitness}} {
 		r := Report{Pilot: Pilot{GameID: "1"}, Kill: Kill{OwnerID: test.owner, Killer: Pilot{GameID: test.killer}}}
 		if got := r.Role(); got != test.want {
 			t.Errorf("owner %s, killer %s: got %s", test.owner, test.killer, got)

@@ -12,12 +12,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * One destroyed ship: a kill, because the game credited a player other than the owner, whatever the reason says.
- * Ships the game credits to their own owner are no longer recorded (KillIngestor); is_own_loss marked those.
+ * Ships the game credits to their own owner are not recorded (KillIngestor).
  */
 #[Fillable([
     'environment', 'vehicle_id', 'destroyed_at', 'ship_id', 'killer_id', 'killer_ship_id', 'victim_id',
-    'victim_game_id', 'is_own_loss', 'reason', 'system', 'place', 'place_code', 'place_source', 'game_version',
-    'reports_count',
+    'victim_game_id', 'reason', 'system', 'place', 'place_code', 'place_source', 'game_version', 'reports_count',
 ])]
 class Kill extends Model
 {
@@ -35,19 +34,8 @@ class Kill extends Model
     {
         return [
             'destroyed_at' => 'datetime',
-            'is_own_loss' => 'boolean',
             'reports_count' => 'integer',
         ];
-    }
-
-    /**
-     * Kills by another player, without ships their owners destroyed themselves.
-     *
-     * @param  Builder<Kill>  $query
-     */
-    public function scopeByPlayers(Builder $query): void
-    {
-        $query->where('is_own_loss', false);
     }
 
     /**

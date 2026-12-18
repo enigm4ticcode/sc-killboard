@@ -25,7 +25,6 @@ class KillFactory extends Factory
             'killer_id' => Player::factory(),
             'victim_id' => Player::factory(),
             'victim_game_id' => (string) fake()->unique()->numberBetween(10 ** 11, 10 ** 12),
-            'is_own_loss' => false,
             'reason' => 'Combat',
             'system' => 'Stanton',
             'place' => 'Daymar',
@@ -33,11 +32,6 @@ class KillFactory extends Factory
             'game_version' => '4.10.3',
             'reports_count' => 1,
         ];
-    }
-
-    public function ownLoss(): static
-    {
-        return $this->state(['is_own_loss' => true, 'killer_id' => null, 'reason' => 'Collision']);
     }
 
     public function testServer(): static

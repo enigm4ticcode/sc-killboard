@@ -66,19 +66,16 @@ type Role string
 const (
 	RoleKiller  Role = "killer"
 	RoleVictim  Role = "victim"
-	RoleOwnLoss Role = "own_loss" // the pilot lost the ship without anybody else's help: never reported
 	RoleWitness Role = "witness"
 )
 
-// Role of the reporting pilot.
+// Role of the reporting pilot. A ship credited to its own owner never becomes a report (tracker.Flush), so the
+// killer is always somebody other than the owner.
 func (r Report) Role() Role {
-	owner, killer := r.Kill.OwnerID == r.Pilot.GameID, r.Kill.Killer.GameID == r.Pilot.GameID
-	switch {
-	case owner && killer:
-		return RoleOwnLoss
-	case killer:
+	switch r.Pilot.GameID {
+	case r.Kill.Killer.GameID:
 		return RoleKiller
-	case owner:
+	case r.Kill.OwnerID:
 		return RoleVictim
 	default:
 		return RoleWitness

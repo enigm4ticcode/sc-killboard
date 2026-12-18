@@ -21,7 +21,7 @@ class AccountController extends Controller
 
         return Inertia::render('Account', [
             'pilots' => $user->players()
-                ->withCount(['kills' => fn ($query) => $query->byPlayers()->live()])
+                ->withCount(['kills' => fn ($query) => $query->live()])
                 ->orderBy('name_key')
                 ->get()
                 ->map(fn (Player $player): array => [

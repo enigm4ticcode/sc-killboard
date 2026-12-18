@@ -17,7 +17,7 @@ it('lists the pilots and the connected apps of this person only', function (): v
     Player::factory()->for(User::factory())->create(['name' => 'Example_Orrin']);
     Kill::factory()->count(2)->for($vex, 'killer')->create();
     Kill::factory()->for($vex, 'killer')->testServer()->create();
-    Kill::factory()->for($vex, 'victim')->ownLoss()->create();
+    Kill::factory()->for($vex, 'victim')->create();
 
     $token = $user->createToken('Test-PC', ['report-kills'])->accessToken;
     User::factory()->create()->createToken('Other-PC', ['report-kills']);
