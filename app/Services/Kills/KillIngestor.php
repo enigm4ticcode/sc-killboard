@@ -67,7 +67,7 @@ class KillIngestor
         $gameId = $report['pilot']['game_id'];
 
         $pilot = $this->pilots->claim($user, $report['pilot']['name']);
-        $changed = $this->pilots->learn($environment, $gameId, $pilot, confirmed: true);
+        $pilotsWithChangedLosses = $this->pilots->learn($environment, $gameId, $pilot, confirmed: true);
 
         $number = $this->pilots->number($environment, $gameId);
         $isTheirs = $number?->player_id === $pilot->id;
@@ -108,20 +108,21 @@ class KillIngestor
                     continue;
                 }
 
-                [$kill, $status, $before] = $this->record($reporter, $item);
+                [$kill, $status, $changedWithIt] = $this->record($reporter, $item);
 
                 $stored += $status === 'duplicate' ? 0 : 1;
                 array_push($playerIds, $kill->killer_id, $kill->victim_id);
-                array_push($kills, $before, $kill);
+                array_push($kills, $kill, ...$changedWithIt);
                 $results[] = $this->result($item, $status, $kill->id);
             }
         } finally {
             // Kills recorded before a failure are saved, so the pages have to learn about them even then. Trouble
             // here is logged but not the app's business: its kills are safe.
-            rescue(function () use ($user, $pilot, $changed, $stored, $playerIds, $kills): void {
-                if ($changed || $stored > 0) {
-                    // The reporting pilot too: a number that became known puts their name on ships they lost earlier.
-                    $this->board->refresh($kills, [$pilot->id]);
+            rescue(function () use ($user, $pilotsWithChangedLosses, $stored, $playerIds, $kills): void {
+                if ($pilotsWithChangedLosses !== [] || $stored > 0) {
+                    // Those pilots too: a number that became known puts the reporting pilot's name on ships they lost
+                    // earlier, and takes those ships off the page of whoever they were listed under.
+                    $this->board->refresh($kills, $pilotsWithChangedLosses);
                 }
 
                 $this->limit->count($user, $stored);
@@ -158,8 +159,10 @@ class KillIngestor
      * and create two, so when the lock is not to be had the app is told to try again a little later.
      *
      * @param  array<string, mixed>  $item
-     * @return array{Kill, string, Kill} the kill, "recorded", "confirmed" or "duplicate", and the kill as it was before
-     *                                   this report: another report can move it to another pilot or place
+     * @return array{Kill, string, list<Kill>} the kill, "recorded", "confirmed" or "duplicate", and what changed with
+     *                                         it: the kill as it was before this report, because another report can
+     *                                         move it to another pilot or place, and other kills of its killer that
+     *                                         count or no longer count because of it (Standings)
      */
     private function record(Reporter $reporter, array $item): array
     {
@@ -181,7 +184,7 @@ class KillIngestor
 
     /**
      * @param  array<string, mixed>  $item
-     * @return array{Kill, string, Kill}
+     * @return array{Kill, string, list<Kill>}
      */
     private function recordAlone(Reporter $reporter, array $item): array
     {
@@ -205,7 +208,7 @@ class KillIngestor
                 $kill = $this->create($reporter, $item, $killer, $ship);
                 $status = 'recorded';
             } elseif ($kill->reports()->where('user_id', $reporter->user->id)->exists()) {
-                return [$kill, 'duplicate', $kill];
+                return [$kill, 'duplicate', []];
             }
 
             $before = clone $kill;
@@ -224,9 +227,7 @@ class KillIngestor
                 ],
             ]);
 
-            $this->merger->merge($kill);
-
-            return [$kill, $status, $before];
+            return [$kill, $status, [$before, ...$this->merger->merge($kill)]];
         }, 3);
     }
 

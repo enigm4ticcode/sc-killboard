@@ -48,9 +48,10 @@ class Moderation
      */
     public function removeReports(KillReport $report): int
     {
-        // The pilots and places whose pages change: those of every kill as it was, and as it is when it stays. Noted on
-        // the way, because the kills can be very many, and told to the board only when everything is stored: a page
-        // read before that would be the old one again.
+        // The pilots and places whose pages change: those of every kill as it was, and as it is when it stays, and
+        // those of the kills that count or no longer count because of it. Noted on the way, because the kills can be
+        // very many, and told to the board only when everything is stored: a page read before that would be the old
+        // one again.
         $pilots = collect();
         $places = collect();
 
@@ -69,9 +70,10 @@ class Moderation
                     $report->delete();
 
                     if ($kill->reports()->exists()) {
-                        $this->merger->merge($kill);
-                        $pilots->push($kill->killer_id, $kill->victim_id);
-                        $places->put("{$kill->system}/{$kill->place}", [$kill->system, $kill->place]);
+                        foreach ([$kill, ...$this->merger->merge($kill)] as $changed) {
+                            $pilots->push($changed->killer_id, $changed->victim_id);
+                            $places->put("{$changed->system}/{$changed->place}", [$changed->system, $changed->place]);
+                        }
                     } else {
                         $kill->delete();
                         $removed++;

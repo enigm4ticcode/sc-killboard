@@ -487,7 +487,8 @@ class Board
      * and the others never hear of the kill. So nothing may count on being forgotten: every entry also ends by itself,
      * a list after a few seconds and a pilot's numbers like the rankings.
      *
-     * @param  iterable<Kill>  $kills  the kills this is about; one that moved to another pilot or place also as it was before
+     * @param  iterable<Kill>  $kills  the kills this is about; one that moved to another pilot or place also as it was before, and
+     *                                 the kills that count or no longer count because of it
      * @param  iterable<int|null>  $pilots  ids of pilots whose pages changed without a kill, or that were noted while many kills changed
      * @param  iterable<array{string|null, string|null}>  $places  star system and place, noted in the same way
      */

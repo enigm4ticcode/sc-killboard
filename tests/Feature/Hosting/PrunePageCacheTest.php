@@ -3,14 +3,16 @@
 use Illuminate\Cache\FileStore;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
 
 /*
 | A real file cache in a folder of its own, set up like the one of the live site: entries in "data", locks in "locks".
+| Every test has a folder nobody else has, so that two runs at the same time do not delete each other's files. Its name
+| is random and not uniqid(): that is the time, and two runs started at the same moment get the same.
 */
 
 beforeEach(function (): void {
-    $this->folder = storage_path('framework/testing/page-cache');
-    File::deleteDirectory($this->folder);
+    $this->folder = storage_path('framework/testing/page-cache-'.Str::random(16));
     config([
         'killboard.cache_store' => 'file',
         'cache.stores.file.path' => "{$this->folder}/data",
@@ -53,6 +55,20 @@ it('deletes the entries that are past their time and nothing else', function () 
         ->and(array_filter($strangers, File::exists(...)))->toBe($strangers)
         ->and(File::allFiles("{$this->folder}/locks"))->toHaveCount(1)
         ->and(File::allFiles("{$this->folder}/data", true))->toHaveCount(5);
+});
+
+it('leaves alone what does not begin with the second an entry ends at, like an entry that is just being written', function () {
+    // The cache makes the file of a new entry and only then writes into it, so for a moment the file is empty.
+    $files = [pageCache()->path('just being written') => '', pageCache()->path('written by somebody else') => 'This is no entry.'];
+
+    foreach ($files as $file => $contents) {
+        File::ensureDirectoryExists(dirname($file));
+        File::put($file, $contents);
+    }
+
+    $this->artisan('page-cache:prune')->expectsOutputToContain('Past their time and deleted: 0. Kept: 2.')->assertSuccessful();
+
+    expect(array_filter(array_keys($files), File::exists(...)))->toHaveCount(2);
 });
 
 it('leaves a lock alone for as long as it is held', function () {

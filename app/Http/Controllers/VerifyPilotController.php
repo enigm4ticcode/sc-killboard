@@ -6,6 +6,7 @@ use App\Http\Requests\VerifyPilotRequest;
 use App\Jobs\RefreshPlayerProfile;
 use App\Models\Player;
 use App\Models\User;
+use App\Services\Board;
 use App\Services\Kills\Pilots;
 use App\Services\Rsi\CitizenPage;
 use App\Services\Rsi\RsiUnreachable;
@@ -40,7 +41,7 @@ class VerifyPilotController extends Controller
         ]);
     }
 
-    public function store(VerifyPilotRequest $request, CitizenPage $rsi, Pilots $pilots): RedirectResponse
+    public function store(VerifyPilotRequest $request, CitizenPage $rsi, Pilots $pilots, Board $board): RedirectResponse
     {
         $user = $request->user();
         $name = $request->validated('pilot');
@@ -67,6 +68,11 @@ class VerifyPilotController extends Controller
 
             return $pilots->award($user, $profile->name);
         });
+
+        // A pilot taken from another account loses the ships that account's app put their name on, and the owner
+        // usually opens the pilot's page next. Told only now: a page read before everything is stored would be the
+        // old one again.
+        $board->refresh(pilots: [$player->id]);
 
         RefreshPlayerProfile::dispatch($player);
 
