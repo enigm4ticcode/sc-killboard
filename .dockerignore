@@ -38,6 +38,5 @@ fly.toml
 Dockerfile
 .dockerignore
 phpunit.xml
-public/.htaccess
 **/*.log
 **/.DS_Store

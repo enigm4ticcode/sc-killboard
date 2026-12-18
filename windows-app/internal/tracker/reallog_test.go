@@ -47,8 +47,8 @@ func TestRealLog(t *testing.T) {
 		}
 	}
 
-	summary := fmt.Sprintf("kills %d, losses %d, own losses %d, witnessed %d, with body %d, with own ship %d, held %d",
-		roles[api.RoleKiller], roles[api.RoleVictim], roles[api.RoleOwnLoss], roles[api.RoleWitness], bodies, ships, tracker.Held())
+	summary := fmt.Sprintf("kills %d, losses %d, witnessed %d, with body %d, with own ship %d, held %d",
+		roles[api.RoleKiller], roles[api.RoleVictim], roles[api.RoleWitness], bodies, ships, tracker.Held())
 	t.Logf("%d of %d lines used: %s", used, lines, summary)
 	if want := os.Getenv("SC_KILLBOARD_REAL_LOG_WANT"); want != "" && want != summary {
 		t.Fatalf("want: %s", want)

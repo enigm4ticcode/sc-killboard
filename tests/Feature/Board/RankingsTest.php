@@ -16,7 +16,6 @@ it('ranks by kills within the period and on real servers only', function () {
     Kill::factory()->count(2)->create(['killer_id' => $first->id]);
     Kill::factory()->create(['killer_id' => $second->id, 'environment' => 'HOTFIX']);
     Kill::factory()->count(3)->testServer()->create(['killer_id' => $second->id]);
-    Kill::factory()->count(4)->ownLoss()->create(['victim_id' => $second->id]);
     Kill::factory()->count(2)->create(['killer_id' => $second->id, 'destroyed_at' => now()->subDays(20)]);
     Kill::factory()->count(5)->create(['killer_id' => $second->id, 'destroyed_at' => now()->subDays(60)]);
 
@@ -91,7 +90,6 @@ it('names the places with the most kills of the past 24 hours on the home page',
     $at('Checkmate Station', hoursAgo: 1, count: 2);
     $at('Yesterday Station', hoursAgo: 25, count: 9);
     Kill::factory()->count(5)->testServer()->create(['place' => 'Test Station', 'destroyed_at' => now()]);
-    Kill::factory()->count(5)->ownLoss()->create(['place' => 'Crash Site', 'destroyed_at' => now()]);
     Kill::factory()->count(5)->create(['place' => null, 'destroyed_at' => now()]);
 
     $this->get('/')->assertInertia(fn (AssertableInertia $page) => $page->where('places', [
@@ -110,7 +108,6 @@ it('counts the past week', function () {
     Kill::factory()->create(['killer_id' => $both->id, 'victim_id' => null, 'place' => null]);
     Kill::factory()->create(['destroyed_at' => now()->subDays(8)]);
     Kill::factory()->testServer()->create();
-    Kill::factory()->ownLoss()->create();
 
     expect(app(Board::class)->activity())->toBe(['kills' => 3, 'pilots' => 3, 'organizations' => 1, 'ships' => 2, 'places' => 2]);
 });

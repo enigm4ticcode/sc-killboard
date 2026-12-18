@@ -100,7 +100,6 @@ it('sends a kill in the agreed shape and nothing private', function () {
             ],
             'killerShip' => null,
             'victim' => ['name' => 'Test-Maru', 'url' => '/players/Test-Maru', 'avatar' => null, 'verified' => false, 'organization' => null],
-            'ownLoss' => false,
             'reason' => 'Combat',
             'system' => 'Stanton',
             'systemUrl' => '/systems/Stanton',
@@ -231,16 +230,6 @@ it('shows one kill with others of the same pilot from around that time', functio
         ->where('alsoToday.0.id', $near->id));
 });
 
-it('shows an own loss', function () {
-    $loss = Kill::factory()->ownLoss()->create();
-
-    // Nobody was shot down there, so the place and its system have no page to lead to.
-    $this->get("/kills/{$loss->id}")->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
-        ->where('kill.ownLoss', true)->where('kill.killer', null)->where('alsoToday', [])
-        ->where('kill.place', 'Daymar')->where('kill.placeUrl', null)->where('kill.systemUrl', null));
-    $this->get('/systems/Stanton/Daymar')->assertNotFound();
-});
-
 it('answers 404 for kills that do not exist', function (string $id) {
     $this->get("/kills/{$id}")->assertNotFound();
 })->with(['1', '0', '99999999999999999999999999']);
@@ -254,7 +243,7 @@ it('shows a pilot', function () {
     Kill::factory()->create(['killer_id' => $pilot->id]);
     Kill::factory()->testServer()->create(['killer_id' => $pilot->id]);
     Kill::factory()->create(['victim_id' => $pilot->id]);
-    $ownLoss = Kill::factory()->ownLoss()->create(['victim_id' => $pilot->id, 'destroyed_at' => now()]);
+    $latestLoss = Kill::factory()->create(['victim_id' => $pilot->id, 'destroyed_at' => now()]);
 
     $this->get('/players/Sample_Vex')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
         ->component('PlayerShow', false)
@@ -270,7 +259,7 @@ it('shows a pilot', function () {
         ])
         ->where('show', 'all')
         ->has('feed.data', 6)
-        ->where('feed.data.0.id', $ownLoss->id)
+        ->where('feed.data.0.id', $latestLoss->id)
         ->where('isViewer', false));
 
     expect($this->get('/players/Sample_Vex?show=kills')->inertiaProps('feed.data'))->toHaveCount(4);
@@ -278,7 +267,7 @@ it('shows a pilot', function () {
     $this->actingAs($user)->get('/players/Sample_Vex?show=losses')->assertInertia(fn (AssertableInertia $page) => $page
         ->where('show', 'losses')
         ->has('feed.data', 2)
-        ->where('feed.data.0.id', $ownLoss->id)
+        ->where('feed.data.0.id', $latestLoss->id)
         ->where('isViewer', true));
 });
 
@@ -306,7 +295,6 @@ it('shows an organization with the kills of its members', function () {
     $quiet = Player::factory()->for($organization)->create();
     Kill::factory()->count(2)->create(['killer_id' => $member->id]);
     Kill::factory()->create(['victim_id' => $quiet->id]);
-    Kill::factory()->ownLoss()->create(['victim_id' => $quiet->id]);
     Kill::factory()->create();
 
     $this->get('/organizations/TESTORG')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
@@ -395,7 +383,6 @@ it('shows a ship with what it destroyed and how often it was lost', function () 
     Kill::factory()->count(2)->create(['ship_id' => $gladius->id, 'killer_id' => $hunter->id, 'place' => 'Yela']);
     Kill::factory()->create(['killer_ship_id' => $gladius->id]);
     Kill::factory()->testServer()->create(['ship_id' => $gladius->id]);
-    Kill::factory()->ownLoss()->create(['ship_id' => $gladius->id]);
     Kill::factory()->create();
 
     $this->get('/ships/AEGS_Gladius')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page

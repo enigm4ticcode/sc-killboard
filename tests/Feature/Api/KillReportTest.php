@@ -97,7 +97,6 @@ it('records a kill', function (): void {
     expect($kill)
         ->environment->toBe('LIVE')
         ->vehicle_id->toBe('900000000103')
-        ->is_own_loss->toBeFalse()
         ->reason->toBe('Combat')
         ->victim_game_id->toBe(MARU['game_id'])
         ->victim_id->toBeNull()
@@ -117,7 +116,7 @@ it('records a kill', function (): void {
 it('counts a self-destruct as a kill when the game credits somebody who shot', function (): void {
     reportKills(User::factory()->create(), VEX, destroyed(['reason' => 'SelfDestruct']))->assertJsonPath('results.0.status', 'recorded');
 
-    expect(Kill::query()->sole())->is_own_loss->toBeFalse()->killer->name->toBe('Sample_Vex');
+    expect(Kill::query()->sole())->killer->name->toBe('Sample_Vex');
 });
 
 it('leaves out a ship that nobody else destroyed', function (string $reason, array $reporter): void {
@@ -276,7 +275,6 @@ it('does not let the victim talk a kill away', function (array $first, array $se
     reportKills(User::factory()->create(), $second[0], destroyed(['killer' => $second[1], 'reason' => 'Combat']));
 
     expect(Kill::query()->sole())
-        ->is_own_loss->toBeFalse()
         ->killer->name->toBe('Sample_Vex')
         ->victim->name->toBe('Test-Maru');
 })->with([

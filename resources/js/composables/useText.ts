@@ -3,7 +3,7 @@ import { usePage } from '@inertiajs/vue3';
 type Params = Record<string, string | number>;
 
 /** Fills {name} placeholders. */
-export function fill(text: string, params: Params = {}): string {
+function fill(text: string, params: Params = {}): string {
     return text.replace(/\{(\w+)\}/g, (whole, name: string) => (name in params ? String(params[name]) : whole));
 }
 

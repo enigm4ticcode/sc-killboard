@@ -71,13 +71,11 @@ final class Present
             'killer' => $kill->killer === null ? null : self::pilot($kill->killer),
             'killerShip' => $kill->killerShip === null ? null : self::ship($kill->killerShip),
             'victim' => $kill->victim === null ? null : self::pilot($kill->victim),
-            'ownLoss' => $kill->is_own_loss,
             'reason' => $kill->reason,
             'system' => $kill->system,
-            // A place has a page once a player destroyed another one there, which an own loss says nothing about.
-            'systemUrl' => $kill->is_own_loss ? null : self::placeUrl($kill->system),
+            'systemUrl' => self::placeUrl($kill->system),
             'place' => $kill->place,
-            'placeUrl' => $kill->is_own_loss || $kill->place === null ? null : self::placeUrl($kill->system, $kill->place),
+            'placeUrl' => $kill->place === null ? null : self::placeUrl($kill->system, $kill->place),
             'testServer' => in_array($kill->environment, Kill::REAL_SERVERS, true) ? null : $kill->environment,
             'reports' => $kill->reports_count,
         ];

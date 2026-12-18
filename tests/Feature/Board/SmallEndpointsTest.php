@@ -17,12 +17,6 @@ it('tells open pages about the newest kill without a session', function () {
         ->and($response->headers->getCookies())->toBe([]);
 });
 
-it('does not announce ships their owners destroyed themselves', function () {
-    Kill::factory()->ownLoss()->create();
-
-    $this->get('/live')->assertExactJson(['latestId' => 0]);
-});
-
 it('answers the health checks with one word', function () {
     $this->get('/up')->assertOk()->assertContent('ok')->assertHeader('Content-Type', 'text/plain; charset=utf-8');
     $this->get('/up/db')->assertOk()->assertContent('ok');

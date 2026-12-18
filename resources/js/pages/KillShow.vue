@@ -21,16 +21,14 @@ const { t, n } = useText();
 const { exact, ago } = useTime();
 
 const title = computed(() =>
-    props.kill.ownLoss
-        ? t('kill.title_own', { pilot: props.kill.victim?.name ?? t('pilot.unknown'), ship: props.kill.ship.name })
-        : t('kill.title', {
-              killer: props.kill.killer?.name ?? t('pilot.unknown'),
-              ship: props.kill.ship.name,
-              victim: props.kill.victim?.name ?? t('pilot.unknown'),
-          }),
+    t('kill.title', {
+        killer: props.kill.killer?.name ?? t('pilot.unknown'),
+        ship: props.kill.ship.name,
+        victim: props.kill.victim?.name ?? t('pilot.unknown'),
+    }),
 );
 const KNOWN = ['Combat', 'SelfDestruct', 'Collision', 'Ejection'];
-const how = computed(() => (KNOWN.includes(props.kill.reason) ? t(`reason.${props.kill.ownLoss ? 'own.' : ''}${props.kill.reason}`) : null));
+const how = computed(() => (KNOWN.includes(props.kill.reason) ? t(`reason.${props.kill.reason}`) : null));
 
 interface Party {
     label: string;
@@ -39,12 +37,10 @@ interface Party {
     side: 'kill' | 'loss';
 }
 
-const sides = computed<Party[]>(() => {
-    const { killer, killerShip, victim, ship, ownLoss } = props.kill;
-    const loser: Party = { label: ownLoss ? 'kill.pilot' : 'kill.victim', pilot: victim, ship, side: 'loss' };
-
-    return ownLoss ? [loser] : [{ label: 'kill.killer', pilot: killer, ship: killerShip, side: 'kill' }, loser];
-});
+const sides = computed<Party[]>(() => [
+    { label: 'kill.killer', pilot: props.kill.killer, ship: props.kill.killerShip, side: 'kill' },
+    { label: 'kill.victim', pilot: props.kill.victim, ship: props.kill.ship, side: 'loss' },
+]);
 
 const address = computed(() => page.props.appUrl + props.kill.url);
 const { state: copyState, copy } = useCopy();
@@ -61,7 +57,7 @@ const { state: copyState, copy } = useCopy();
 
         <div class="panel board">
             <p v-if="kill.testServer" class="pad border-b border-seam py-4">{{ t('kill.test_server_note', { name: kill.testServer }) }}</p>
-            <div class="grid" :class="{ 'md:grid-cols-2': sides.length > 1 }">
+            <div class="grid md:grid-cols-2">
                 <section v-for="{ label, pilot, ship, side } in sides" :key="label" class="pad py-5" :class="`side-${side}`">
                     <h2 class="text-base font-medium">{{ t(label) }}</h2>
                     <div class="mt-2.5 flex items-start gap-4">
@@ -101,7 +97,7 @@ const { state: copyState, copy } = useCopy();
                     <dt class="text-ink-2">{{ t('kill.how') }}</dt>
                     <dd class="font-semibold">{{ how }}</dd>
                 </div>
-                <div v-if="!kill.ownLoss">
+                <div>
                     <dt class="text-ink-2">{{ t('kill.source') }}</dt>
                     <dd class="font-semibold">{{ n('kill.reports', kill.reports) }}</dd>
                 </div>

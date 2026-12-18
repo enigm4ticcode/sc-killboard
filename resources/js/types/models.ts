@@ -37,12 +37,11 @@ export interface Kill {
     /** ISO 8601, UTC. */
     destroyedAt: string;
     ship: Ship;
-    /** Null only for an own loss. */
+    /** Null only when the pilot's record is gone; the pages then say that the pilot is unknown. */
     killer: Pilot | null;
     killerShip: Ship | null;
     /** Null while nobody has told the site whose ship it was. */
     victim: Pilot | null;
-    ownLoss: boolean;
     reason: string;
     system: string | null;
     systemUrl: string | null;

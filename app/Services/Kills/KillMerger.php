@@ -13,9 +13,8 @@ use Illuminate\Database\Eloquent\Collection;
  * Makes one kill out of everything that was reported about it. The result depends on the stored reports alone, so it
  * can be made again after one of them is gone.
  *
- * - Who destroyed which ship, and why, comes from one report. One that names a killer wins against one that calls it
- *   an own loss: nobody can talk away a kill others saw. Then the victim's and the killer's own apps win, if these
- *   pilots were known before, and then the earliest report.
+ * - Who destroyed which ship, and why, comes from one report: the victim's or the killer's own app, if that pilot
+ *   was known before, and else the earliest report.
  * - The killer's ship comes from that killer's own app only.
  * - The place comes from the victim's app, else the killer's, else a witness's.
  */
@@ -31,7 +30,6 @@ class KillMerger
     {
         $reports = $kill->reports()->oldest('id')->get();
         $decisive = $reports->sortBy([
-            ['is_own_loss', 'asc'],
             ['is_trusted', 'desc'],
             ['id', 'asc'],
         ])->first();
@@ -46,7 +44,6 @@ class KillMerger
 
         $kill->fill([
             'killer_id' => $decisive->killer_id,
-            'is_own_loss' => $decisive->is_own_loss,
             'reason' => $decisive->payload['reason'],
             'ship_id' => $this->ships->forClassName($decisive->payload['vehicle_class'])->id,
             'killer_ship_id' => $killers === null ? null : $this->ships->forClassName($killers->payload['pilot_ship_class'])->id,

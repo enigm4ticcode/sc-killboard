@@ -14,12 +14,12 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * Reports outlive the account: without them nobody could undo what a forger did who deleted the account afterwards.
  */
-#[Fillable(['kill_id', 'user_id', 'role', 'key', 'killer_id', 'is_own_loss', 'is_trusted', 'payload'])]
+#[Fillable(['kill_id', 'user_id', 'role', 'key', 'killer_id', 'is_trusted', 'payload'])]
 class KillReport extends Model
 {
     protected function casts(): array
     {
-        return ['role' => ReporterRole::class, 'is_own_loss' => 'boolean', 'is_trusted' => 'boolean', 'payload' => 'array'];
+        return ['role' => ReporterRole::class, 'is_trusted' => 'boolean', 'payload' => 'array'];
     }
 
     /**

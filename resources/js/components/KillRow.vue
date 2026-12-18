@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { computed } from 'vue';
 import KillParty from '@/components/KillParty.vue';
 import LongName from '@/components/LongName.vue';
 import ShipPicture from '@/components/ShipPicture.vue';
@@ -16,9 +15,6 @@ import type { Kill } from '@/types/models';
 const props = defineProps<{ kill: Kill; side?: 'kill' | 'loss' }>();
 const { t } = useText();
 const { agoShort, clockTime, exact } = useTime();
-
-const OWN = ['Combat', 'SelfDestruct', 'Collision', 'Ejection'];
-const ownWay = computed(() => (OWN.includes(props.kill.reason) ? t(`reason.own.${props.kill.reason}`) : null));
 </script>
 
 <template>
@@ -45,12 +41,8 @@ const ownWay = computed(() => (OWN.includes(props.kill.reason) ? t(`reason.own.$
             <KillParty :pilot="kill.victim" :ship="kill.ship" :side="side ? undefined : 'victim'" />
         </td>
         <td role="cell" class="kill-killer">
-            <span class="kill-role" aria-hidden="true">{{ kill.ownLoss ? '' : t('table.killer') }}</span>
-            <div v-if="kill.ownLoss" class="kill-party">
-                <span class="kill-name font-semibold">{{ ownWay ?? t('kill.no_killer') }}</span>
-                <span v-if="ownWay" class="kill-more"><span class="kill-org">{{ t('kill.no_killer') }}</span></span>
-            </div>
-            <KillParty v-else :pilot="kill.killer" :ship="kill.killerShip" :side="side ? undefined : 'killer'" />
+            <span class="kill-role" aria-hidden="true">{{ t('table.killer') }}</span>
+            <KillParty :pilot="kill.killer" :ship="kill.killerShip" :side="side ? undefined : 'killer'" />
         </td>
     </tr>
 </template>
