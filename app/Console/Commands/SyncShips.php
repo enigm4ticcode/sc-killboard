@@ -44,6 +44,7 @@ class SyncShips extends Command
         }
 
         $catalog->linkVariants();
+        $catalog->linkSameNames();
 
         // In a random order, so that real ships get their turn even when somebody made up hundreds.
         $unknown = Ship::query()->whereNull('details_synced_at')->inRandomOrder()

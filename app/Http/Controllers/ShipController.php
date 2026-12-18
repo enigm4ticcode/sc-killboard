@@ -18,13 +18,16 @@ class ShipController extends Controller
     public function __invoke(string $ship, Request $request, Board $board): Response|RedirectResponse
     {
         $found = preg_match('/^[A-Za-z0-9_-]{1,96}$/', $ship) === 1
-            ? Ship::query()->with('baseShip')->whereRaw('lower(class_name) = ?', [strtolower($ship)])->first()
+            ? Ship::query()->with('baseShip', 'listedAs')->whereRaw('lower(class_name) = ?', [strtolower($ship)])->first()
             : null;
 
         abort_if($found === null, 404);
 
-        if ($found->class_name !== $ship) {
-            return redirect()->route('ships.show', [...$request->query(), 'ship' => $found->class_name]);
+        // Another spelling of the class name, or a class name that shares the page of another one.
+        $listed = $found->listedAs ?? $found;
+
+        if ($listed->class_name !== $ship) {
+            return redirect()->route('ships.show', [...$request->query(), 'ship' => $listed->class_name]);
         }
 
         $show = $this->side($request);

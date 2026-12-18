@@ -72,6 +72,14 @@ it('finds ships and places', function () {
     expect($this->get('/search?q=pyro')->inertiaProps('places'))->toHaveCount(2);
 });
 
+it('finds a ship once, however many class names go by its name', function () {
+    $carrack = Ship::factory()->create(['class_name' => 'ANVL_Carrack', 'name' => 'Carrack']);
+    Ship::factory()->create(['class_name' => 'ANVL_Carrack_BIS2950', 'name' => 'Carrack', 'listed_as_id' => $carrack->id]);
+
+    expect(array_column($this->get('/search?q=carrack')->inertiaProps('ships'), 'url'))->toBe(['/ships/ANVL_Carrack']);
+    $this->getJson('/search/suggestions?q=carr')->assertJsonPath('ships.*.url', ['/ships/ANVL_Carrack']);
+});
+
 it('lists the first five of each kind under the search box', function () {
     foreach (range(1, 7) as $number) {
         Player::factory()->create(['name' => "Pilot_{$number}"]);
