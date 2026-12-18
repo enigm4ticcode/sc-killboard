@@ -1,4 +1,4 @@
-import type { Organization, RankedOrganization, RankedPilot, RankedPlace, Ship, ShipCount } from '@/types/models';
+import type { Organization, OrganizationLosses, RankedOrganization, RankedPilot, RankedPlace, Ship, ShipCount } from '@/types/models';
 
 /** One line of a short ranking. `ship` and `portrait` decide which kind of picture it gets, if any. */
 export interface Rank {
@@ -18,6 +18,9 @@ export const pilotRanks = (rows: RankedPilot[]): Rank[] =>
 
 export const organizationRanks = (rows: RankedOrganization[]): Rank[] =>
     rows.map(({ organization, kills }) => ({ key: organization.sid, name: organization.name, href: organization.url, portrait: organization.icon, count: kills }));
+
+export const organizationLossRanks = (rows: OrganizationLosses[]): Rank[] =>
+    rows.map(({ organization, losses }) => ({ key: organization.sid, name: organization.name, href: organization.url, portrait: organization.icon, count: losses }));
 
 export const shipRanks = (rows: ShipCount[]): Rank[] =>
     rows.map(({ ship, count }) => ({ key: String(ship.id), name: ship.name, href: ship.url, ship, count }));
