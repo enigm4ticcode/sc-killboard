@@ -55,6 +55,10 @@ type place struct {
 	body, station, stationName, jurisdiction string
 	stationLanding, landing                  string
 	atStation                                bool
+
+	// The destination that was chosen when a landing last put the pilot at a station. Empty once they left or chose
+	// the next one.
+	headingFor gamelog.QuantumTarget
 }
 
 // ship is the last one the log shows the pilot at the controls of. left is zero while they still are.
@@ -185,7 +189,7 @@ func (t *Tracker) Log(entry gamelog.Entry) {
 	case gamelog.Jurisdiction:
 		t.place.jurisdiction = event.Name
 	case gamelog.QuantumTarget:
-		t.ship, t.quantum = ship{Vehicle: event.Ship}, event
+		t.ship, t.quantum, t.place.headingFor = ship{Vehicle: event.Ship}, event, gamelog.QuantumTarget{}
 	case gamelog.QuantumArrival:
 		t.arriveByQuantum(event.Ship)
 	case gamelog.SeatLeft:
@@ -204,11 +208,11 @@ func (t *Tracker) arriveAtStation(code string) {
 
 func (t *Tracker) land(id string) {
 	if id == "0" {
-		t.place.atStation = false
+		t.place.atStation, t.place.headingFor = false, gamelog.QuantumTarget{}
 		return
 	}
 
-	t.place.landing, t.place.atStation = id, true
+	t.place.landing, t.place.atStation, t.place.headingFor = id, true, t.quantum
 	if id != t.place.stationLanding {
 		// The station's code follows in a line of its own.
 		t.place.station, t.place.stationName, t.place.body = "", "", ""
@@ -223,15 +227,27 @@ func (t *Tracker) nameStation(name string) {
 	}
 }
 
+// arriveByQuantum forgets the station the ship left. The log names the next one only when the pilot lands there,
+// maybe much later, and a kill without a place is better than one at the wrong place. The jurisdiction stays: its
+// notice is written when a border is crossed, during the jump, and not again on arrival.
 func (t *Tracker) arriveByQuantum(arrived gamelog.Vehicle) {
 	if arrived != t.quantum.Ship {
 		return
 	}
 
 	// 5.x writes a number instead of the destination's code. Then the old body is wrong and the new one unknown.
-	t.place.body, t.place.atStation = "", false
+	t.place.body = ""
 	if gamelog.IsBody(t.quantum.Destination) {
 		t.place.body = t.quantum.Destination
+	}
+
+	// Two kinds of arrival are at the station itself: the destination is the station's own code, or the pilot landed
+	// at the station after the destination was chosen and no line said that they left. 5.x writes the lines of a
+	// jump point's station before the arrival. The line with the station's code does not count as landing: the game
+	// asks for the inventory at other moments too.
+	cameOnThisJump := t.place.headingFor == t.quantum
+	if t.quantum.Destination != t.place.station && !cameOnThisJump {
+		t.place = place{body: t.place.body, jurisdiction: t.place.jurisdiction}
 	}
 }
 

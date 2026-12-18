@@ -164,6 +164,7 @@ it('says nothing when nothing is known', function (?array $place) {
     'no place' => [null],
     'empty' => [[]],
     'only empty fields' => [['source' => 'log', 'body' => null, 'station' => null, 'station_name' => null, 'at_station' => false]],
+    'only a jurisdiction' => [['source' => 'log', 'body' => null, 'station' => null, 'station_name' => null, 'at_station' => false, 'hierarchy' => [], 'jurisdiction' => 'UEE']],
     'wrong types' => [['source' => 'telemetry', 'hierarchy' => 'Stanton', 'body' => ['x'], 'station' => 12]],
     'signs only' => [['source' => 'log', 'body' => '///']],
 ]);

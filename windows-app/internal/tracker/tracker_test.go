@@ -309,11 +309,30 @@ func TestThePlaceInTheLog(t *testing.T) {
 		"next station":            {[]string{Grid("nyx1"), arrive("5", "Stanton3_Area18"), arrive("6", "RR_ARC_LEO")}, "log||RR_ARC_LEO||true|"},
 		"planet's name":           {[]string{arrive("6", "RR_ARC_LEO"), RouteStart(gladius, "ArcCorp")}, "log||RR_ARC_LEO||true|"},
 		"gateway's name":          {[]string{arrive("6", "RR_JP_NyxCastra"), RouteStart(gladius, "Stanton Gateway"), RouteStart(gladius, "Nyx")}, "log||RR_JP_NyxCastra|Stanton Gateway|true|"},
-		"quantum to a moon":       {[]string{arrive("6", "RR_HUR_LEO"), QuantumTarget(gladius, "OOC_Stanton_1b_Aberdeen"), Landing(Vex, "6", "0"), QuantumArrival(gladius)}, "log|OOC_Stanton_1b_Aberdeen|RR_HUR_LEO||false|"},
+		"quantum to a moon":       {[]string{arrive("6", "RR_HUR_LEO"), QuantumTarget(gladius, "OOC_Stanton_1b_Aberdeen"), Landing(Vex, "6", "0"), QuantumArrival(gladius)}, "log|OOC_Stanton_1b_Aberdeen|||false|"},
 		"quantum, not there yet":  {[]string{Grid("OOC_Stanton_1_Hurston"), QuantumTarget(gladius, "OOC_Stanton_1b_Aberdeen")}, "log|OOC_Stanton_1_Hurston|||false|"},
 		"quantum to a number":     {[]string{Grid("nyx1"), Jurisdiction("UEE"), QuantumTarget(gladius, "123456"), QuantumArrival(gladius)}, "log||||false|UEE"},
 		"somebody else's arrival": {[]string{Grid("nyx1"), QuantumTarget(gladius, "123456"), QuantumArrival(mantis)}, "log|nyx1|||false|"},
 		"back in the menu":        {[]string{Grid("nyx1"), Mode("SC_Frontend"), Mode("SC_Default")}, "nowhere"},
+
+		// A quantum jump leaves the station behind: the log names the next one only when the pilot lands there.
+		"quantum to a city":    {[]string{arrive("5", "Stanton3_Area18"), Jurisdiction("ArcCorp"), QuantumTarget(gladius, "ObjectContainer_Lorville_City"), Landing(Vex, "5", "0"), Jurisdiction("UEE"), Jurisdiction("Hurston Dynamics"), QuantumArrival(gladius)}, "log||||false|Hurston Dynamics"},
+		"quantum, left unseen": {[]string{arrive("5", "Stanton3_Area18"), QuantumTarget(gladius, "123456"), QuantumArrival(gladius)}, "nowhere"},
+		"another ship arrives": {[]string{arrive("5", "RR_HUR_L5"), Landing(Vex, "5", "0"), QuantumTarget(gladius, "123456"), QuantumArrival(mantis)}, "log||RR_HUR_L5||false|"},
+		"landed after quantum": {[]string{arrive("5", "Stanton3_Area18"), Landing(Vex, "5", "0"), QuantumTarget(gladius, "ObjectContainer_Lorville_City"), QuantumArrival(gladius), arrive("6", "Stanton1_Lorville")}, "log||Stanton1_Lorville||true|"},
+		"quantum, old landing": {[]string{arrive("5", "Stanton3_Area18"), Landing(Vex, "5", "0"), QuantumTarget(gladius, "123456"), QuantumArrival(gladius), Station(Vex, "Stanton1_Lorville"), Landing(Vex, "0", "5")}, "nowhere"},
+		"5.x, before arriving": {[]string{arrive("4", "RR_JP_NyxCastra"), QuantumTarget(gladius, "123456"), Landing(Vex, "4", "0"), Grid("nyx1")}, "log|nyx1|RR_JP_NyxCastra||false|"},
+		"5.x, after arriving":  {[]string{arrive("4", "RR_JP_NyxCastra"), QuantumTarget(gladius, "123456"), Landing(Vex, "4", "0"), Grid("nyx1"), QuantumArrival(gladius), Grid("nyx1")}, "log|nyx1|||false|"},
+
+		// Only a landing after the destination was chosen, with no leaving since, puts the arrival at the station.
+		"quantum, named again": {[]string{arrive("5", "RR_ARC_LEO"), Landing(Vex, "5", "0"), QuantumTarget(gladius, "123456"), Station(Vex, "RR_ARC_LEO"), QuantumArrival(gladius)}, "nowhere"},
+		"quantum after a stop": {[]string{arrive("5", "Stanton3_Area18"), Landing(Vex, "5", "0"), QuantumTarget(gladius, "123456"), arrive("6", "RR_ARC_LEO"), Landing(Vex, "6", "0"), QuantumArrival(gladius)}, "nowhere"},
+		"same target again":    {[]string{QuantumTarget(gladius, "123456"), QuantumArrival(gladius), arrive("5", "Stanton3_Area18"), QuantumTarget(gladius, "123456"), QuantumArrival(gladius)}, "nowhere"},
+
+		// An arrival at the station itself forgets nothing.
+		"quantum to a station": {[]string{arrive("5", "RR_ARC_LEO"), Landing(Vex, "5", "0"), QuantumTarget(gladius, "123456"), arrive("6", "RR_JP_StantonMagnus"), QuantumArrival(gladius)}, "log||RR_JP_StantonMagnus||true|"},
+		"quantum back":         {[]string{arrive("5", "RR_ARC_LEO"), Landing(Vex, "5", "0"), QuantumTarget(gladius, "123456"), Landing(Vex, "0", "5"), QuantumArrival(gladius)}, "log||RR_ARC_LEO||true|"},
+		"quantum to its code":  {[]string{arrive("5", "RR_HUR_L5"), Landing(Vex, "5", "0"), QuantumTarget(gladius, "RR_HUR_L5"), QuantumArrival(gladius)}, "log||RR_HUR_L5||false|"},
 	}
 
 	for name, test := range tests {
@@ -327,6 +346,25 @@ func TestThePlaceInTheLog(t *testing.T) {
 				t.Fatalf("got  %s\nwant %s", got, test.want)
 			}
 		})
+	}
+}
+
+// Since a jump leaves no station behind, more kills have no place. They wait one batch for it and no longer.
+func TestAKillWithoutAPlaceWaitsOneBatchAndIsSent(t *testing.T) {
+	for want, known := range map[string][]string{"nowhere": nil, "log||||false|UEE": {Jurisdiction("UEE")}} {
+		s := playing()
+		s.read(known...)
+		s.read(Landing(Vex, "0", "5"), Station(Vex, "Stanton3_Area18"), Landing(Vex, "5", "0"), QuantumTarget(gladius, "123456"),
+			QuantumArrival(gladius), Destroyed(mantis, Maru.ID, "Combat", Vex))
+		if len(s.Flush()) != 0 {
+			t.Fatalf("%s: reported before the next batch could name the place", want)
+		}
+		if got := placeText(one(t, s.Flush()).Kill.Place); got != want {
+			t.Fatalf("got  %s\nwant %s", got, want)
+		}
+		if len(s.Flush()) != 0 || len(s.waiting) != 0 {
+			t.Fatalf("%s: reported twice, or %d still wait", want, len(s.waiting))
+		}
 	}
 }
 

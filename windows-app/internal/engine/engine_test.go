@@ -297,7 +297,7 @@ func TestTheWholeEvening(t *testing.T) {
 				wantSource = "telemetry"
 			}
 			if first.VehicleClass != "RSI_Mantis" || first.Reason != "SelfDestruct" || first.PilotShipClass != "AEGS_Gladius" ||
-				first.Place == nil || first.Place.Source != wantSource || first.Place.Body != "OOC_Stanton_3a_Lyria" || first.Place.Station != "Stanton3_Area18" {
+				first.Place == nil || first.Place.Source != wantSource || first.Place.Body != "OOC_Stanton_3a_Lyria" || first.Place.Station != "" {
 				t.Errorf("got %+v %+v", first, first.Place)
 			}
 			if version == fakegame.Version5 && (len(first.Place.Hierarchy) != 2 || first.Place.Hierarchy[1].Name != "Lyria") {
