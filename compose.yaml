@@ -1,12 +1,12 @@
-# Local development with Laravel Sail: PHP 8.5 and Postgres 17. See README.md.
+# Local development with Laravel Sail: PHP 8.6 and Postgres 17. See README.md.
 services:
     laravel.test:
         build:
-            context: ./vendor/laravel/sail/runtimes/8.5
+            context: ./vendor/laravel/sail/runtimes/8.6
             dockerfile: Dockerfile
             args:
                 WWWGROUP: '${WWWGROUP}'
-        image: sail-8.5/app
+        image: sail-8.6/app
         extra_hosts:
             - 'host.docker.internal:host-gateway'
         ports:
