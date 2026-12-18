@@ -9,6 +9,7 @@ use App\Models\Ship;
 use App\Services\Places\PlaceCatalog;
 use App\Services\Places\PlaceText;
 use App\Support\Present;
+use App\Support\Spelling;
 use Closure;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Contracts\Cache\Repository;
@@ -377,7 +378,8 @@ class Board
     }
 
     /**
-     * Places whose name or system contains the text, the deadliest first.
+     * Places whose name or system contains the text, the deadliest first. When there are none, places whose name
+     * or system is the text but for a typing mistake: those with the fewest mistakes first.
      *
      * @return list<array{system: string|null, place: string, url: string|null, kills: int}>
      */
@@ -387,9 +389,26 @@ class Board
             fn (): Builder => $this->countedKills('all')->whereNotNull('system'), self::SEARCHED_PLACES,
         ));
 
-        return array_slice(array_values(array_filter(
+        $named = array_values(array_filter(
             $all, fn (array $place): bool => mb_stripos("{$place['place']} {$place['system']}", $text) !== false,
-        )), 0, $limit);
+        ));
+
+        if ($named === []) {
+            $mistakes = [];
+
+            foreach ($all as $place) {
+                $count = Spelling::mistakes($text, $place['place'], (string) $place['system']);
+
+                if ($count !== null) {
+                    $mistakes[] = [$count, $place];
+                }
+            }
+
+            usort($mistakes, fn (array $one, array $other): int => $one[0] <=> $other[0]);
+            $named = array_column($mistakes, 1);
+        }
+
+        return array_slice($named, 0, $limit);
     }
 
     /**
