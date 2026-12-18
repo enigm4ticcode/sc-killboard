@@ -183,14 +183,16 @@ class Board
     }
 
     /**
-     * The places with the most kills in the past 24 hours, the deadliest first.
+     * The places with the most kills in the past 24 hours, the deadliest first. A place is nobody's score, so this
+     * is everything the apps reported, confirmed or not: it stands beside the feed and must not say "all quiet"
+     * while the feed lists kills.
      *
      * @return list<array{system: string|null, place: string, url: string|null, kills: int}>
      */
     public function dangerousPlaces(): array
     {
         return $this->keepFresh('board.dangerous-places', fn (): array => $this->rankedPlaces(
-            fn (): Builder => $this->countedKills('day'), self::DANGEROUS_PLACES,
+            fn (): Builder => $this->reportedKills('day'), self::DANGEROUS_PLACES,
         ));
     }
 
@@ -390,20 +392,23 @@ class Board
     }
 
     /**
-     * What is known about a star system or one place in it. A system also lists its deadliest places.
+     * What is known about a star system or one place in it. A system also lists its deadliest places. How much
+     * happened there is everything the apps reported, like the feed under it; who destroyed the most there and what
+     * was destroyed most are rankings, and count confirmed kills only.
      *
      * @return array{tally: array{day: int, week: int, all: int}, pilots: list<array<string, mixed>>, ships: list<array<string, mixed>>, places: list<array<string, mixed>>}
      */
     public function placeFacts(string $system, ?string $place): array
     {
         return $this->keepFresh('board.place.'.sha1("{$system}/{$place}"), function () use ($system, $place): array {
-            $kills = fn (string $period = 'all'): Builder => $this->killsAt($system, $place, $this->countedKills($period));
+            $reported = fn (string $period = 'all'): Builder => $this->killsAt($system, $place, $this->reportedKills($period));
+            $counted = fn (): Builder => $this->killsAt($system, $place, $this->countedKills('all'));
 
             return [
-                'tally' => ['day' => $kills('day')->count(), 'week' => $kills('week')->count(), 'all' => $kills()->count()],
-                'pilots' => $this->rankedPilots($kills),
-                'ships' => $this->shipCounts($kills(), self::SIDE_LIST),
-                'places' => $place === null ? $this->rankedPlaces($kills, (int) config('killboard.leaderboards.positions')) : [],
+                'tally' => ['day' => $reported('day')->count(), 'week' => $reported('week')->count(), 'all' => $reported()->count()],
+                'pilots' => $this->rankedPilots($counted),
+                'ships' => $this->shipCounts($counted(), self::SIDE_LIST),
+                'places' => $place === null ? $this->rankedPlaces($reported, (int) config('killboard.leaderboards.positions')) : [],
             ];
         });
     }
@@ -588,7 +593,8 @@ class Board
     }
 
     /**
-     * Kills that count within the period: every ranking and every total is made of these, and of no others.
+     * Kills that count within the period: every ranking and every total of pilots, organizations and ships is made
+     * of these, and of no others.
      *
      * @return Builder<Kill>
      */
@@ -598,7 +604,8 @@ class Board
     }
 
     /**
-     * Everything the apps reported from a real server within the period, counted or not.
+     * Everything the apps reported from a real server within the period, counted or not: what the numbers of the
+     * past week and the numbers of places are made of.
      *
      * @return Builder<Kill>
      */

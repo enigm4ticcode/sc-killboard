@@ -47,6 +47,28 @@ it('counts confirmed kills only, and lists the others all the same', function ()
         ->and($board->feed('/kills')['data'])->toHaveCount(5);
 });
 
+it('counts every reported kill for a place, and confirmed kills only for the pilots and ships there', function () {
+    $pilot = Player::factory()->create(['name' => 'Sample_Vex']);
+    $at = fn (array $with = []): array => ['killer_id' => $pilot->id, 'system' => 'Stanton', 'place' => 'Yela', 'destroyed_at' => now()->subHour(), ...$with];
+    Kill::factory()->create($at());
+    Kill::factory()->unconfirmed()->count(2)->create($at());
+    Kill::factory()->create($at(['standing' => KillStanding::TooMany]));
+    Kill::factory()->unconfirmed()->create($at(['destroyed_at' => now()->subDays(3)]));
+    Kill::factory()->unconfirmed()->testServer()->create($at());
+
+    $board = app(Board::class);
+    $yela = [['system' => 'Stanton', 'place' => 'Yela', 'url' => '/systems/Stanton/Yela', 'kills' => 4]];
+    $place = $board->placeFacts('Stanton', 'Yela');
+
+    expect($board->dangerousPlaces())->toBe($yela)
+        ->and($place['tally'])->toBe(['day' => 4, 'week' => 5, 'all' => 5])
+        ->and(array_column($place['pilots'], 'kills'))->toBe([1])
+        ->and(array_column($place['ships'], 'count'))->toBe([1])
+        ->and($board->placeFacts('Stanton', null)['places'])->toBe([[...$yela[0], 'kills' => 5]])
+        // The leaderboards are one page with one rule: confirmed kills only, also in their list of places.
+        ->and($board->rankings('week')['places'])->toBe([[...$yela[0], 'kills' => 1]]);
+});
+
 it('shows what each ranked pilot destroyed most, at most eight types', function () {
     $pilot = Player::factory()->create();
     $ships = Ship::factory()->count(10)->create();
