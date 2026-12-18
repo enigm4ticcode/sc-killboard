@@ -13,6 +13,7 @@ use App\Http\Controllers\PlaceController;
 use App\Http\Controllers\PlayerController;
 use App\Http\Controllers\PreferencesController;
 use App\Http\Controllers\SearchController;
+use App\Http\Controllers\SearchSuggestionController;
 use App\Http\Controllers\ShipController;
 use App\Http\Controllers\VerifyPilotController;
 use Illuminate\Support\Facades\Route;
@@ -32,6 +33,7 @@ Route::middleware('throttle:pages')->group(function (): void {
 
 Route::get('/leaderboards', LeaderboardController::class)->name('leaderboards');
 Route::get('/search', SearchController::class)->middleware('throttle:search')->name('search');
+Route::get('/search/suggestions', SearchSuggestionController::class)->middleware('throttle:suggestions')->name('search.suggestions');
 Route::get('/app', AppPageController::class)->name('app');
 Route::get('/legal', LegalController::class)->name('legal');
 Route::post('/preferences', PreferencesController::class)->name('preferences');

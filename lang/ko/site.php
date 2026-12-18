@@ -23,6 +23,9 @@ return [
     'search.organizations' => '조직',
     'search.ships' => '함선',
     'search.places' => '장소',
+    'search.suggestions' => '검색 제안',
+    'search.all' => '‘{query}’ 검색 결과 모두 보기',
+    'search.nothing' => '아직 SC Killboard에 없는 이름이에요.',
 
     'kills.other' => '격추 {count}회',
     'losses.other' => '손실 {count}회',
@@ -32,6 +35,8 @@ return [
     'home.empty_title' => '첫 격추의 주인공이 되세요',
     'home.pitch' => 'SC Killboard는 게임하는 동안 Star Citizen 함선 격추를 기록해요. Windows 앱을 한 번만 설치하면 내 격추 기록이 여기에 자동으로 올라와요.',
     'home.get_app' => 'Windows 앱 받기',
+    'home.how' => '이용 방법',
+    'home.first_ship' => '어떤 함선이 가장 먼저 격추될까요?',
     'home.feed' => '최근 격추',
     'home.all_kills' => '격추 기록 모두 보기',
     'home.top' => '이번 주 최다 격추',
@@ -176,6 +181,7 @@ return [
 
     'app.title' => 'Windows 앱 받기',
     'app.intro' => '작업 표시줄 시계 옆에 자리 잡는 작은 앱이에요. 게임하는 동안 내 함선 격추를 감지해서 SC Killboard에 올려 줘요. 설정은 한 번만 하면 돼요.',
+    'app.window_alt' => '하루 저녁의 격추 기록이 표시된 SC Killboard 앱',
     'app.not_yet' => '아직은 앱을 다운로드할 수 없어요. 조만간 다시 들러 주세요.',
     'app.step_install' => '다운로드하고 설치하기',
     'app.step_connect' => '내 계정에 연결하기',
@@ -282,6 +288,9 @@ return [
 
     'legal.title' => '법적 고지 및 개인정보 보호',
     'legal.updated' => '마지막 업데이트: 2026년 12월 17일',
+    'legal.promise_1' => '광고도, 추적도, 데이터 판매도 없어요',
+    'legal.promise_2' => '로그 파일은 절대 PC 밖으로 나가지 않아요',
+    'legal.promise_3' => '계정은 언제든지 직접 삭제할 수 있어요',
     'legal.fansite' => '비공식 팬 사이트',
     'legal.fansite_1' => 'SC Killboard는 플레이어들이 만들어요. Cloud Imperium 또는 Roberts Space Industries 그룹사의 공식 승인을 받지 않았고 제휴 관계도 없어요.',
     'legal.fansite_2' => 'Star Citizen®, Squadron 42®, Roberts Space Industries®와 모든 게임 콘텐츠, 이름, 이미지는 Cloud Imperium Rights LLC와 Cloud Imperium Rights Ltd.의 소유예요.',

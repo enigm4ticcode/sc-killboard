@@ -72,6 +72,36 @@ it('finds ships and places', function () {
     expect($this->get('/search?q=pyro')->inertiaProps('places'))->toHaveCount(2);
 });
 
+it('lists the first five of each kind under the search box', function () {
+    foreach (range(1, 7) as $number) {
+        Player::factory()->create(['name' => "Pilot_{$number}"]);
+    }
+    Organization::factory()->create(['spectrum_id' => 'PILOTS', 'name' => 'Sample Pilots']);
+    Ship::factory()->create(['name' => 'Pilot Trainer', 'class_name' => 'TEST_Pilot_Trainer']);
+    Kill::factory()->create(['system' => 'Pyro', 'place' => 'Pilot Rest']);
+
+    $this->getJson('/search/suggestions?q=pilot')->assertOk()
+        ->assertJsonPath('pilots.*.name', ['Pilot_1', 'Pilot_2', 'Pilot_3', 'Pilot_4', 'Pilot_5'])
+        ->assertJsonPath('organizations.0.sid', 'PILOTS')
+        ->assertJsonPath('ships.0.url', '/ships/TEST_Pilot_Trainer')
+        ->assertJsonPath('places.0.url', '/systems/Pyro/Pilot%20Rest');
+});
+
+it('lists nothing under the search box for too little text', function (string $query) {
+    Player::factory()->create(['name' => 'Aa']);
+
+    $this->getJson("/search/suggestions{$query}")->assertOk()
+        ->assertExactJson(['pilots' => [], 'organizations' => [], 'ships' => [], 'places' => []]);
+})->with(['', '?q=a', '?q[]=aa', '?q=%00%00']);
+
+it('stops answering somebody who asks for the list too often', function () {
+    foreach (range(1, 120) as $request) {
+        $this->getJson('/search/suggestions?q=aa')->assertOk();
+    }
+
+    $this->getJson('/search/suggestions?q=aa')->assertTooManyRequests();
+});
+
 it('finds a place despite a typing mistake', function (string $query, array $expected) {
     Kill::factory()->create(['system' => 'Pyro', 'place' => 'Ruin Station']);
     Kill::factory()->count(2)->create(['system' => 'Stanton', 'place' => 'Grim HEX']);
@@ -112,6 +142,17 @@ describe('on Postgres', function () {
         expect(array_column($this->get('/search?q=sampel+pilots')->inertiaProps('organizations'), 'sid'))->toBe(['TESTORG']);
         expect(array_column($this->get('/search?q=carack')->inertiaProps('ships'), 'url'))->toBe(['/ships/ANVL_Carrack', '/ships/ANVL_Carrack_Expedition']);
         expect(array_column($this->get('/search?q=gladuis')->inertiaProps('ships'), 'url'))->toBe(['/ships/AEGS_Gladius']);
+    });
+
+    it('lists a pilot and a ship under the search box despite a typing mistake', function () {
+        Player::factory()->create(['name' => 'Sample_Pilot']);
+        Ship::factory()->create(['name' => 'Carrack', 'class_name' => 'ANVL_Carrack']);
+        Ship::factory()->create(['name' => 'Gladius', 'class_name' => 'AEGS_Gladius']);
+
+        $this->getJson('/search/suggestions?q=sampel_pilot')->assertOk()->assertJsonPath('pilots.*.name', ['Sample_Pilot']);
+        $this->getJson('/search/suggestions?q=carack')->assertOk()
+            ->assertJsonPath('ships.*.url', ['/ships/ANVL_Carrack'])
+            ->assertJsonPath('pilots', []);
     });
 
     it('prefers names that contain the text, then names with the fewest mistakes', function () {

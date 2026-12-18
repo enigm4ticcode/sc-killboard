@@ -23,6 +23,9 @@ return [
     'search.organizations' => 'Organizaciones',
     'search.ships' => 'Naves',
     'search.places' => 'Lugares',
+    'search.suggestions' => 'Sugerencias',
+    'search.all' => 'Todos los resultados para «{query}»',
+    'search.nothing' => 'Todavía no hay nada con ese nombre en SC Killboard.',
 
     'kills.one' => '{count} derribo',
     'kills.many' => '{count} de derribos',
@@ -36,6 +39,8 @@ return [
     'home.empty_title' => 'Consigue el primer derribo',
     'home.pitch' => 'SC Killboard registra los derribos de naves en Star Citizen mientras juegas. Instala la app para Windows una sola vez y tus derribos aparecerán aquí automáticamente.',
     'home.get_app' => 'Obtener la app para Windows',
+    'home.how' => 'Cómo funciona',
+    'home.first_ship' => '¿Qué nave caerá primero?',
     'home.feed' => 'Últimos derribos',
     'home.all_kills' => 'Ver todos los derribos',
     'home.top' => 'Más derribos esta semana',
@@ -184,6 +189,7 @@ return [
 
     'app.title' => 'Obtén la app para Windows',
     'app.intro' => 'Una pequeña app que se queda junto al reloj de Windows, detecta tus derribos de naves mientras juegas y los publica en SC Killboard. Solo tienes que configurarla una vez.',
+    'app.window_alt' => 'La app de SC Killboard con los derribos de una tarde',
     'app.not_yet' => 'La app todavía no está lista para descargar. Vuelve a pasar por aquí dentro de poco.',
     'app.step_install' => 'Descarga e instala',
     'app.step_connect' => 'Conecta la app a tu cuenta',
@@ -290,6 +296,9 @@ return [
 
     'legal.title' => 'Aviso legal y privacidad',
     'legal.updated' => 'Última actualización: 17 de diciembre de 2026',
+    'legal.promise_1' => 'Sin anuncios, sin rastreo y sin venta de datos',
+    'legal.promise_2' => 'Tu archivo de registro nunca sale de tu PC',
+    'legal.promise_3' => 'Puedes eliminar tu cuenta cuando quieras',
     'legal.fansite' => 'Un sitio de fans no oficial',
     'legal.fansite_1' => 'SC Killboard está hecho por jugadores. No está respaldado por el grupo de empresas Cloud Imperium o Roberts Space Industries ni afiliado a él.',
     'legal.fansite_2' => 'Star Citizen®, Squadron 42®, Roberts Space Industries® y todo el contenido, los nombres y las imágenes del juego pertenecen a Cloud Imperium Rights LLC y a Cloud Imperium Rights Ltd.',

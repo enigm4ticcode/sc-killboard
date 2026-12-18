@@ -3,6 +3,8 @@ import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import BiggestShips from '@/components/BiggestShips.vue';
 import DangerousPlaces from '@/components/DangerousPlaces.vue';
+import FleetRow from '@/components/FleetRow.vue';
+import HowItWorks from '@/components/HowItWorks.vue';
 import KillFeed from '@/components/KillFeed.vue';
 import KillPlace from '@/components/KillPlace.vue';
 import KillScene from '@/components/KillScene.vue';
@@ -15,7 +17,7 @@ import WeekNumbers from '@/components/WeekNumbers.vue';
 import { useLive } from '@/composables/useLive';
 import { organizationRanks, pilotRanks, shipRanks } from '@/composables/useRanks';
 import { useText } from '@/composables/useText';
-import type { Activity, AppRelease, Kill, KillPage, RankedOrganization, RankedPilot, RankedPlace, ServerStatus, ShipCount } from '@/types/models';
+import type { Activity, AppRelease, Kill, KillPage, RankedOrganization, RankedPilot, RankedPlace, ServerStatus, Ship, ShipCount } from '@/types/models';
 
 const props = defineProps<{
     latest: Kill | null;
@@ -26,13 +28,15 @@ const props = defineProps<{
     top: RankedPilot[];
     organizations: RankedOrganization[];
     ships: ShipCount[];
+    /** Ships to look at while the board is empty: the first one for the top of the page. */
+    fleet: Ship[];
     release: AppRelease;
     latestId: number;
     servers: ServerStatus;
 }>();
 const page = usePage();
 const { t } = useText();
-useLive(() => props.latestId, ['latest', 'feed', 'places', 'biggest', 'activity', 'top', 'organizations', 'ships']);
+useLive(() => props.latestId, ['latest', 'feed', 'places', 'biggest', 'activity', 'top', 'organizations', 'ships', 'fleet']);
 
 // Who signed in has the app already or knows where it is.
 const invite = computed(() => !page.props.auth || !props.latest);
@@ -47,7 +51,7 @@ const nameSize = computed(() => {
 <template>
     <PageHead :description="t('home.pitch')" :image="latest?.ship.image?.large" />
 
-    <KillScene :ship="latest?.ship ?? null">
+    <KillScene :ship="latest?.ship ?? fleet[0] ?? null">
         <h1 v-if="latest" class="sentence text-[1.375rem] leading-snug font-medium md:text-[1.625rem]">
             <RichText :text="latest.victim ? 'home.latest' : 'home.latest_unknown'">
                 <template #killer>
@@ -69,7 +73,10 @@ const nameSize = computed(() => {
             <Link v-if="release.url" href="/app" class="btn mt-4">{{ t('home.get_app') }}</Link>
             <p v-else class="mt-4 max-w-[33rem] font-semibold">{{ t('app.not_yet') }}</p>
         </template>
-        <template v-if="latest" #beside><DangerousPlaces :places="places" /></template>
+        <template #beside>
+            <DangerousPlaces v-if="latest" :places="places" />
+            <HowItWorks v-else />
+        </template>
     </KillScene>
 
     <template v-if="latest">
@@ -95,4 +102,8 @@ const nameSize = computed(() => {
             </div>
         </div>
     </template>
+    <section v-else-if="fleet.length > 1">
+        <h2 class="shade mb-2.5">{{ t('home.first_ship') }}</h2>
+        <FleetRow :ships="fleet.slice(1)" />
+    </section>
 </template>

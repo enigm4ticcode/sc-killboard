@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\ShipKind;
 use App\Models\Kill;
 use App\Models\Organization;
 use App\Models\Player;
@@ -55,6 +56,9 @@ class Board
 
     private const int SEARCHED_PLACES = 2000;
 
+    /** One for the top of the empty front page and six for the row under it. */
+    private const int SHOWCASED_SHIPS = 7;
+
     public function __construct(private readonly PlaceCatalog $places) {}
 
     /**
@@ -103,6 +107,30 @@ class Board
     public function latest(): ?array
     {
         return $this->front()['page']['data'][0] ?? null;
+    }
+
+    /**
+     * Ships to look at while the board is still empty: the longest for the top of the front page, the others for
+     * the row under it. Only real ships with a picture of their own, and a different handful every day.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function showcase(): array
+    {
+        return $this->keepFresh('board.showcase', function (): array {
+            $day = now()->toDateString();
+
+            return Ship::query()
+                ->whereNotNull('image_hash')->whereNull('base_ship_id')->where('kind', ShipKind::Ship)
+                ->get()
+                ->unique('name')
+                ->sortBy(fn (Ship $ship): int => crc32("{$day}/{$ship->class_name}"))
+                ->take(self::SHOWCASED_SHIPS)
+                ->sortByDesc('length')
+                ->map(Present::ship(...))
+                ->values()
+                ->all();
+        });
     }
 
     /**

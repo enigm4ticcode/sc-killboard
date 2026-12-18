@@ -12,6 +12,7 @@ const { t } = useText();
 // Known only in the browser. A phone cannot install the app, so it gets the address for the PC instead.
 const onWindows = ref(true);
 onMounted(() => (onWindows.value = /Windows/.test(navigator.userAgent)));
+const FACTS = ['reads', 'sends', 'counts', 'limits'];
 const address = `${usePage().props.appUrl.replace(/^https?:\/\//, '')}/app`;
 
 const downloaded = ref(false);
@@ -38,15 +39,15 @@ onMounted(() => {
 
 <template>
     <PageHead :title="t('app.title')" :description="t('app.intro')" />
-    <div class="shade pt-10 pb-8 md:pt-14">
-        <h1>{{ t('app.title') }}</h1>
-        <p class="mt-4 max-w-[40rem] text-lg">{{ t('app.intro') }}</p>
-    </div>
+    <div class="app-top">
+        <div class="shade pt-10 pb-8 md:pt-14">
+            <h1>{{ t('app.title') }}</h1>
+            <p class="mt-4 max-w-[40rem] text-lg">{{ t('app.intro') }}</p>
+        </div>
 
-    <div class="grid items-start gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-        <p v-if="!release.url && !connected" class="panel text-lg">{{ t('app.not_yet') }}</p>
+        <p v-if="!release.url && !connected" class="app-steps panel text-lg">{{ t('app.not_yet') }}</p>
 
-        <StepList v-else :steps="steps" :current="current">
+        <StepList v-else class="app-steps" :steps="steps" :current="current">
             <template #install>
                 <template v-if="onWindows">
                     <p class="mb-4">{{ t('app.install_text') }}</p>
@@ -87,14 +88,15 @@ onMounted(() => {
             </template>
         </StepList>
 
-        <section class="panel">
-            <h2 class="mb-4">{{ t('app.how_title') }}</h2>
-            <div class="grid gap-4">
-                <p>{{ t('app.how_reads') }}</p>
-                <p>{{ t('app.how_sends') }}</p>
-                <p>{{ t('app.how_counts') }}</p>
-                <p>{{ t('app.how_limits') }}</p>
-            </div>
-        </section>
+        <figure class="app-window">
+            <img src="/images/app-window.webp" :alt="t('app.window_alt')" width="420" height="616" />
+        </figure>
     </div>
+
+    <section class="panel mt-6">
+        <h2 class="mb-4">{{ t('app.how_title') }}</h2>
+        <div class="facts">
+            <p v-for="fact in FACTS" :key="fact">{{ t(`app.how_${fact}`) }}</p>
+        </div>
+    </section>
 </template>
