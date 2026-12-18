@@ -69,6 +69,58 @@ it('counts every reported kill for a place, and confirmed kills only for the pil
         ->and(array_column($board->rankings('week')['pilots'], 'kills'))->toBe([1]);
 });
 
+it('ranks organizations by the ships their members lost, within the period and on real servers only', function () {
+    $wing = Player::factory()->for(Organization::factory()->create(['name' => 'Sample Wing']))->create();
+    $fleet = Organization::factory()->create(['name' => 'Test Fleet']);
+    $one = Player::factory()->for($fleet)->create();
+    $other = Player::factory()->for($fleet)->create();
+    Kill::factory()->count(2)->create(['victim_id' => $wing->id]);
+    Kill::factory()->create(['victim_id' => $one->id, 'environment' => 'HOTFIX']);
+    Kill::factory()->count(3)->testServer()->create(['victim_id' => $one->id]);
+    Kill::factory()->count(2)->create(['victim_id' => $other->id, 'destroyed_at' => now()->subDays(20)]);
+    Kill::factory()->count(5)->create(['victim_id' => $one->id, 'destroyed_at' => now()->subDays(60)]);
+
+    $ranking = fn (string $period): array => array_column(
+        array_map(fn (array $row): array => [$row['organization']['name'], $row['losses']], app(Board::class)->rankings($period)['organizationLosses']), 1, 0,
+    );
+
+    expect($ranking('week'))->toBe(['Sample Wing' => 2, 'Test Fleet' => 1])
+        ->and($ranking('month'))->toBe(['Test Fleet' => 3, 'Sample Wing' => 2])
+        ->and($ranking('all'))->toBe(['Test Fleet' => 8, 'Sample Wing' => 2]);
+});
+
+it('counts a lost ship for an organization only when the kill is confirmed', function () {
+    $pilot = Player::factory()->for(Organization::factory())->create();
+    Kill::factory()->create(['victim_id' => $pilot->id]);
+    Kill::factory()->unconfirmed()->count(2)->create(['victim_id' => $pilot->id]);
+    Kill::factory()->create(['victim_id' => $pilot->id, 'standing' => KillStanding::TooMany]);
+    Kill::factory()->create(['victim_id' => $pilot->id, 'standing' => KillStanding::SameVictim]);
+
+    expect(array_column(app(Board::class)->rankings('week')['organizationLosses'], 'losses'))->toBe([1]);
+});
+
+it('counts a lost ship for no organization when its pilot shows none', function () {
+    $member = Player::factory()->for(Organization::factory())->create();
+    Kill::factory()->create(['killer_id' => $member->id, 'victim_id' => Player::factory()->create()->id]);
+    Kill::factory()->create(['killer_id' => $member->id, 'victim_id' => null]);
+
+    $rankings = app(Board::class)->rankings('week');
+
+    expect(array_column($rankings['organizations'], 'kills'))->toBe([2])
+        ->and($rankings['organizationLosses'])->toBe([]);
+});
+
+it('counts a kill inside one organization as a kill for it and as a lost ship for it', function () {
+    $organization = Organization::factory()->create(['spectrum_id' => 'TESTORG']);
+    [$killer, $victim] = Player::factory()->count(2)->for($organization)->create();
+    Kill::factory()->create(['killer_id' => $killer->id, 'victim_id' => $victim->id]);
+
+    $rankings = app(Board::class)->rankings('week');
+
+    expect(array_map(fn (array $row): array => [$row['organization']['sid'], $row['kills']], $rankings['organizations']))->toBe([['TESTORG', 1]])
+        ->and(array_map(fn (array $row): array => [$row['organization']['sid'], $row['losses']], $rankings['organizationLosses']))->toBe([['TESTORG', 1]]);
+});
+
 it('shows what each ranked pilot destroyed most, at most eight types', function () {
     $pilot = Player::factory()->create();
     $ships = Ship::factory()->count(10)->create();
@@ -92,12 +144,13 @@ it('fills every list of the leaderboards page', function () {
     $unknownSize = Ship::factory()->create(['length' => null]);
     Kill::factory()->count(2)->create(['killer_id' => $pilot->id, 'ship_id' => $small->id, 'place' => 'Yela']);
     $biggest = Kill::factory()->create(['killer_id' => $pilot->id, 'ship_id' => $big->id, 'place' => 'Daymar']);
-    Kill::factory()->create(['ship_id' => $unknownSize->id, 'place' => null, 'system' => null]);
+    Kill::factory()->create(['victim_id' => $pilot->id, 'ship_id' => $unknownSize->id, 'place' => null, 'system' => null]);
 
     $this->get('/leaderboards')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
         ->component('Leaderboards', false)
         ->where('period', 'week')
         ->where('organizations', [['organization' => ['name' => $organization->name, 'sid' => 'TESTORG', 'url' => '/organizations/TESTORG', 'icon' => null], 'kills' => 3]])
+        ->where('organizationLosses', [['organization' => ['name' => $organization->name, 'sid' => 'TESTORG', 'url' => '/organizations/TESTORG', 'icon' => null], 'losses' => 1]])
         ->where('places', [
             ['system' => 'Stanton', 'place' => 'Yela', 'url' => '/systems/Stanton/Yela', 'kills' => 2],
             ['system' => 'Stanton', 'place' => 'Daymar', 'url' => '/systems/Stanton/Daymar', 'kills' => 1],
@@ -196,6 +249,22 @@ it('serves an old ranking at once and rebuilds it after the response', function 
 
     $this->get('/leaderboards')->assertInertia(fn (AssertableInertia $page) => $page->has('pilots', 1));
     $this->get('/leaderboards')->assertInertia(fn (AssertableInertia $page) => $page->has('pilots', 2));
+});
+
+it('counts a ship that was just lost for its organization when the rankings are rebuilt, not at once', function () {
+    $pilot = Player::factory()->for(Organization::factory())->create();
+    Kill::factory()->create(['victim_id' => $pilot->id]);
+    $lost = fn (): array => array_column($this->get('/leaderboards')->inertiaProps('organizationLosses'), 'losses');
+    expect($lost())->toBe([1]);
+
+    Kill::factory()->create(['victim_id' => $pilot->id, 'destroyed_at' => now()]);
+    app(Board::class)->refresh();
+    expect($lost())->toBe([1]);
+
+    $this->travel(61)->seconds();
+
+    expect($lost())->toBe([1])
+        ->and($lost())->toBe([2]);
 });
 
 it('stores nothing but plain arrays in the cache', function () {

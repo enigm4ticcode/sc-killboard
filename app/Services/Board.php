@@ -167,11 +167,12 @@ class Board
     }
 
     /**
-     * The leaderboards of a period. Pilots, organizations and ships are ranked by confirmed kills. Places are nobody's
-     * score: they count everything the apps reported, as on the front page.
+     * The leaderboards of a period. Pilots, organizations and ships are ranked by confirmed kills, and organizations
+     * also by the ships their members lost in those kills. Places are nobody's score: they count everything the apps
+     * reported, as on the front page.
      *
      * @param  'week'|'month'|'all'  $period
-     * @return array{pilots: list<array<string, mixed>>, organizations: list<array<string, mixed>>, ships: list<array<string, mixed>>, places: list<array<string, mixed>>, biggest: list<array<string, mixed>>}
+     * @return array{pilots: list<array<string, mixed>>, organizations: list<array<string, mixed>>, organizationLosses: list<array<string, mixed>>, ships: list<array<string, mixed>>, places: list<array<string, mixed>>, biggest: list<array<string, mixed>>}
      */
     public function rankings(string $period): array
     {
@@ -181,6 +182,7 @@ class Board
             return [
                 'pilots' => $this->rankedPilots($kills),
                 'organizations' => $this->rankedOrganizations($kills),
+                'organizationLosses' => $this->rankedOrganizations($kills, 'losses'),
                 'ships' => $this->shipCounts($kills(), (int) config('killboard.leaderboards.positions')),
                 'places' => $this->rankedPlaces(fn (): Builder => $this->reportedKills($period), (int) config('killboard.leaderboards.positions')),
                 'biggest' => $this->biggestKills($kills),
@@ -752,12 +754,17 @@ class Board
     }
 
     /**
+     * The organizations whose members scored the most of these kills, or lost the most ships in them. Either way a
+     * kill goes to the public main organization its pilot is in today, and to none when the pilot shows none. A kill
+     * inside one organization is a kill for it and a loss for it.
+     *
      * @param  Closure(): Builder<Kill>  $kills
-     * @return list<array{organization: array<string, mixed>, kills: int}>
+     * @param  'kills'|'losses'  $counted
+     * @return list<array{organization: array<string, mixed>, kills?: int, losses?: int}>
      */
-    private function rankedOrganizations(Closure $kills): array
+    private function rankedOrganizations(Closure $kills, string $counted = 'kills'): array
     {
-        $counts = $kills()->join('players', 'players.id', '=', 'kills.killer_id')
+        $counts = $kills()->join('players', 'players.id', '=', $counted === 'losses' ? 'kills.victim_id' : 'kills.killer_id')
             ->whereNotNull('players.organization_id')
             ->groupBy('players.organization_id')->selectRaw('players.organization_id, count(*) as total')
             ->orderByDesc('total')->orderBy('players.organization_id')
@@ -768,7 +775,7 @@ class Board
 
         return $counts->map(fn (int $total, int $organizationId): array => [
             'organization' => Present::organization($organizations[$organizationId]),
-            'kills' => $total,
+            $counted => $total,
         ])->values()->all();
     }
 

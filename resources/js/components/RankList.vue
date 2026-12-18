@@ -8,8 +8,8 @@ import type { Rank } from '@/composables/useRanks';
 import { useText } from '@/composables/useText';
 
 /**
- * A short ranking for the side of a page: pilots, organizations, ships or places with their number of kills, or
- * of losses where `losses` is set. A list longer than `max` opens up when asked.
+ * A short ranking for the side of a page, or for half its width: pilots, organizations, ships or places with their
+ * number of kills, or of losses where `losses` is set. A list longer than `max` opens up when asked.
  */
 const props = withDefaults(defineProps<{ title: string; rows: Rank[]; losses?: boolean; max?: number }>(), { max: 10 });
 const { t, n, number } = useText();

@@ -88,6 +88,12 @@ export interface RankedOrganization {
     kills: number;
 }
 
+/** An organization in the list of those that lost the most ships. */
+export interface OrganizationLosses {
+    organization: Organization;
+    losses: number;
+}
+
 export interface RankedPlace {
     system: string | null;
     place: string;
