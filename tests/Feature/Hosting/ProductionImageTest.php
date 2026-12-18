@@ -42,3 +42,8 @@ it('keeps the settings of the machine above the first table of fly.toml, where F
     expect(preg_match("/^{$setting} = /m", $toml, $matches, PREG_OFFSET_CAPTURE))->toBe(1)
         ->and($matches[0][1])->toBeLessThan(strpos($toml, "\n["));
 })->with(['swap_size_mb', 'kill_signal', 'kill_timeout']);
+
+it('installs mbstring in the image, which the base image for PHP 8.6 comes without', function () {
+    expect(preg_match('/^RUN install-php-extensions (.+)$/m', file_get_contents(base_path('Dockerfile')), $matches))->toBe(1)
+        ->and(explode(' ', $matches[1]))->toContain('mbstring');
+});

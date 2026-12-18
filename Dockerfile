@@ -6,14 +6,16 @@
 #   docker build -t sc-killboard .
 
 ARG FRANKENPHP_VERSION=1.14
-ARG PHP_VERSION=8.5
+ARG PHP_VERSION=8.6
 ARG NODE_VERSION=24
 
 FROM node:${NODE_VERSION}-trixie-slim AS node
 
 # ---- PHP with the extensions the application needs ----------------------------------------------------------------
 FROM dunglas/frankenphp:${FRANKENPHP_VERSION}-php${PHP_VERSION}-trixie AS base
-RUN install-php-extensions pdo_pgsql pgsql gd intl pcntl zip
+# mbstring by name: the base image for PHP 8.6 comes without it, and the stand-in among the packages lacks functions
+# that Laravel calls (Str::limit needs mb_strimwidth).
+RUN install-php-extensions pdo_pgsql pgsql gd intl mbstring pcntl zip
 WORKDIR /var/www/html
 
 # ---- The application with its PHP packages ------------------------------------------------------------------------
