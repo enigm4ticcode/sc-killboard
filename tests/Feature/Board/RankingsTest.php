@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\KillStanding;
 use App\Models\Kill;
 use App\Models\Organization;
 use App\Models\Player;
@@ -26,6 +27,24 @@ it('ranks by kills within the period and on real servers only', function () {
     expect($ranking('week'))->toBe(['Sample_Vex' => 2, 'Test-Maru' => 1])
         ->and($ranking('month'))->toBe(['Test-Maru' => 3, 'Sample_Vex' => 2])
         ->and($ranking('all'))->toBe(['Test-Maru' => 8, 'Sample_Vex' => 2]);
+});
+
+it('counts confirmed kills only, and lists the others all the same', function () {
+    $pilot = Player::factory()->create(['name' => 'Sample_Vex']);
+    Kill::factory()->create(['killer_id' => $pilot->id]);
+    Kill::factory()->unconfirmed()->count(2)->create(['killer_id' => $pilot->id]);
+    Kill::factory()->create(['killer_id' => $pilot->id, 'standing' => KillStanding::TooMany]);
+    Kill::factory()->create(['killer_id' => $pilot->id, 'standing' => KillStanding::SameVictim]);
+
+    $board = app(Board::class);
+    $rankings = $board->rankings('week');
+
+    expect($rankings['pilots'])->toHaveCount(1)
+        ->and($rankings['pilots'][0]['kills'])->toBe(1)
+        ->and(array_sum(array_column($rankings['ships'], 'count')))->toBe(1)
+        ->and($board->pilotTally($pilot))->toBe(['kills' => 1, 'losses' => 0, 'waiting' => 2])
+        ->and($board->activity()['kills'])->toBe(5)
+        ->and($board->feed('/kills')['data'])->toHaveCount(5);
 });
 
 it('shows what each ranked pilot destroyed most, at most eight types', function () {

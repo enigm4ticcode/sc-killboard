@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { Tally } from '@/types/models';
 
-/** Kills and losses as two numbers, and as two parts of one bar. */
-defineProps<{ tally: Tally; kills: string; losses: string }>();
+/** Kills and losses as two numbers, and as two parts of one bar. `note` says what is in neither number. */
+defineProps<{ tally: Tally; kills: string; losses: string; note?: string }>();
 </script>
 
 <template>
@@ -15,5 +15,6 @@ defineProps<{ tally: Tally; kills: string; losses: string }>();
             <i v-if="tally.kills" class="bg-kill" :style="{ flexGrow: tally.kills }" />
             <i v-if="tally.losses" class="bg-loss" :style="{ flexGrow: tally.losses }" />
         </div>
+        <p v-if="note" class="mt-2.5 text-ink-2">{{ note }}</p>
     </div>
 </template>

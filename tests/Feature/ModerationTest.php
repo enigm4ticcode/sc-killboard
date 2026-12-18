@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\KillStanding;
 use App\Enums\ReporterRole;
 use App\Models\Kill;
 use App\Models\KillReport;
@@ -73,6 +74,18 @@ it('removes everything a forger reported and keeps what others saw', function (b
         ->and(KillReport::query()->count())->toBe(2)
         ->and(PlayerGameId::query()->orderBy('game_id')->pluck('game_id')->all())->not->toContain('888');
 })->with(['while the account exists' => [false], 'after it was deleted' => [true]]);
+
+it('no longer counts a kill when the reports of one of its two sides are removed', function (): void {
+    tell($this->vex, ['Sample_Vex', '101'], '5', ['Sample_Vex', '101'], '666');
+    $kill = tell($this->forger, ['Forger_One', '666'], '5', ['Sample_Vex', '101'], '666');
+
+    expect($kill->standing)->toBe(KillStanding::Counted);
+
+    $this->artisan('reports:remove', ['kill' => $kill->id, '--report' => $kill->reports()->where('user_id', $this->forger->id)->sole()->id, '--force' => true])
+        ->assertSuccessful();
+
+    expect($kill->fresh())->reports_count->toBe(1)->standing->toBe(KillStanding::Unconfirmed);
+});
 
 it('asks which report is meant when several accounts saw the kill', function (): void {
     $kill = tell($this->forger, ['Forger_One', '666'], '1', ['Forger_One', '666'], '102');

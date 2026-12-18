@@ -78,6 +78,7 @@ final class Present
             'placeUrl' => $kill->place === null ? null : self::placeUrl($kill->system, $kill->place),
             'testServer' => in_array($kill->environment, Kill::REAL_SERVERS, true) ? null : $kill->environment,
             'reports' => $kill->reports_count,
+            'standing' => $kill->standing->value,
         ];
     }
 

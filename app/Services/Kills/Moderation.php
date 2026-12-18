@@ -41,7 +41,8 @@ class Moderation
 
     /**
      * Takes back everything the account behind this report has reported. Kills nobody else reported disappear; the
-     * others become what the remaining reports say.
+     * others become what the remaining reports say, and count only while the killer's app and the victim's app both
+     * still say so.
      *
      * @return int how many kills disappeared
      */

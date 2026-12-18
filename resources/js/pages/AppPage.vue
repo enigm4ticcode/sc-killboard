@@ -12,7 +12,7 @@ const { t } = useText();
 // Known only in the browser. A phone cannot install the app, so it gets the address for the PC instead.
 const onWindows = ref(true);
 onMounted(() => (onWindows.value = /Windows/.test(navigator.userAgent)));
-const FACTS = ['reads', 'sends', 'counts', 'limits'];
+const FACTS = ['reads', 'sends', 'counts', 'confirmed', 'limits'];
 const address = `${usePage().props.appUrl.replace(/^https?:\/\//, '')}/app`;
 
 const downloaded = ref(false);

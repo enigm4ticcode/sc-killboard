@@ -15,7 +15,7 @@ import { useText } from '@/composables/useText';
 import { useTime } from '@/composables/useTime';
 import type { Kill, Pilot, Ship } from '@/types/models';
 
-const props = defineProps<{ kill: Kill; alsoToday: Kill[] }>();
+const props = defineProps<{ kill: Kill; alsoToday: Kill[]; limits: { tenMinutes: number; day: number; sameVictim: number } }>();
 const page = usePage();
 const { t, n } = useText();
 const { exact, ago } = useTime();
@@ -42,6 +42,15 @@ const sides = computed<Party[]>(() => [
     { label: 'kill.victim', pilot: props.kill.victim, ship: props.kill.ship, side: 'loss' },
 ]);
 
+/** Why the kill is in no ranking, when it is not. A test server is reason enough, whatever else is true. */
+const notCounted = computed(() => {
+    if (props.kill.testServer) {
+        return t('kill.test_server_note', { name: props.kill.testServer });
+    }
+
+    return props.kill.standing === 'counted' ? null : t(`kill.${props.kill.standing}_note`, props.limits);
+});
+
 const address = computed(() => page.props.appUrl + props.kill.url);
 const { state: copyState, copy } = useCopy();
 </script>
@@ -56,7 +65,9 @@ const { state: copyState, copy } = useCopy();
         </KillScene>
 
         <div class="panel board">
-            <p v-if="kill.testServer" class="pad border-b border-seam py-4">{{ t('kill.test_server_note', { name: kill.testServer }) }}</p>
+            <p v-if="notCounted" class="pad border-b border-seam py-4">
+                <span class="block max-w-[56rem]">{{ notCounted }}</span>
+            </p>
             <div class="grid md:grid-cols-2">
                 <section v-for="{ label, pilot, ship, side } in sides" :key="label" class="pad py-5" :class="`side-${side}`">
                     <h2 class="text-base font-medium">{{ t(label) }}</h2>
