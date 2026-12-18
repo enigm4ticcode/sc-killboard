@@ -11,6 +11,7 @@ import Portrait from '@/components/Portrait.vue';
 import RichText from '@/components/RichText.vue';
 import ShipPicture from '@/components/ShipPicture.vue';
 import { useCopy } from '@/composables/useCopy';
+import { fitWidth, twoLines } from '@/composables/useFit';
 import { useText } from '@/composables/useText';
 import { useTime } from '@/composables/useTime';
 import type { Kill, Pilot, Ship } from '@/types/models';
@@ -36,6 +37,12 @@ interface Party {
     ship: Ship | null;
     side: 'kill' | 'loss';
 }
+
+/**
+ * Whether two lines beside the portrait hold the name on a narrow phone, in the smallest type a name gets: twelve
+ * em for the longer line. A name longer than that keeps to one line there and is cut; the headline has it whole.
+ */
+const twoLinesHold = (name: string): boolean => fitWidth(name) * twoLines(name).share <= 12;
 
 const sides = computed<Party[]>(() => [
     { label: 'kill.killer', pilot: props.kill.killer, ship: props.kill.killerShip, side: 'kill' },
@@ -74,8 +81,9 @@ const { state: copyState, copy } = useCopy();
                     <div class="mt-2.5 flex items-start gap-4">
                         <Portrait :name="pilot?.name ?? '?'" :image="pilot?.avatar ?? null" class="size-20 shrink-0 text-4xl" />
                         <div class="@container min-w-0 flex-1">
-                            <Link v-if="pilot" :href="pilot.url" class="block text-2xl leading-tight hover:underline" :class="side === 'kill' ? 'text-kill' : 'text-loss'"
-                                ><LongName :name="pilot.name" fit
+                            <!-- The size is the name's own (--cap), not the link's: lines of smaller type would stand too far apart. -->
+                            <Link v-if="pilot" :href="pilot.url" class="block leading-tight [--cap:1.5rem] [--floor:1.2rem] hover:underline" :class="side === 'kill' ? 'text-kill' : 'text-loss'"
+                                ><LongName :name="pilot.name" fit :whole="twoLinesHold(pilot.name)"
                             /></Link>
                             <span v-else class="block text-xl font-semibold">{{ t('pilot.unknown') }}</span>
                             <p v-if="ship" class="mt-0.5">
@@ -123,7 +131,7 @@ const { state: copyState, copy } = useCopy();
     <section v-if="alsoToday.length && kill.killer" class="panel board mt-6">
         <h2 class="@container pad pt-[1.125rem] pb-2.5">
             <RichText text="kill.also"
-                ><template #pilot><LongName :name="kill.killer.name" fit whole class="inline-block max-w-full [--floor:0.75em]" /></template
+                ><template #pilot><LongName :name="kill.killer.name" fit whole class="inline-block max-w-full [--floor:1em]" /></template
             ></RichText>
         </h2>
         <KillTable :kills="alsoToday" :label="t('kill.also', { pilot: kill.killer.name })" />

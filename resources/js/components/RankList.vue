@@ -28,12 +28,12 @@ const shown = computed(() => (open.value ? props.rows : props.rows.slice(0, prop
                 <!-- A column of its own, so that each link is as wide as its words and as high as its line. -->
                 <span class="flex min-w-0 flex-1 flex-col items-start leading-tight">
                     <Link v-if="row.href" :href="row.href" class="tap-up max-w-full hover:underline"><LongName :name="row.name" /></Link>
-                    <LongName v-else :name="row.name" />
+                    <LongName v-else :name="row.name" whole />
                     <template v-if="row.note">
                         <Link v-if="row.note.href" :href="row.note.href" class="tap-down mt-0.5 max-w-full text-[0.9063rem] text-ink-2 hover:text-ink hover:underline"
                             ><LongName :name="row.note.name" class="font-normal"
                         /></Link>
-                        <LongName v-else :name="row.note.name" class="mt-0.5 text-[0.9063rem] font-normal text-ink-2" />
+                        <LongName v-else :name="row.note.name" whole class="mt-0.5 text-[0.9063rem] font-normal text-ink-2" />
                     </template>
                 </span>
                 <span class="display shrink-0 text-xl tabular-nums" :class="losses ? 'text-loss' : 'text-kill'"

@@ -34,32 +34,41 @@ export function fitWidth(name: string): number {
     return Math.round(widthInEm(name) * 102) / 100 || 1;
 }
 
-/** Where a name may go on to a second line, the best kind first: between words, after "_" or "-", where a capital or a number begins. */
-const BREAKS = [
+/**
+ * Where a name may go on to a second line, the best kind first: between words, after "_" or "-", where a capital
+ * or a number begins, and at last between any two letters.
+ */
+const BREAKS: ((before: string, after: string) => boolean)[] = [
     (before: string, after: string): boolean => /\s/.test(before) && !/\s/.test(after),
     (before: string, after: string): boolean => '_-'.includes(before) && !'_-'.includes(after),
     (before: string, after: string): boolean => (/[\p{Ll}\d]/u.test(before) && /\p{Lu}/u.test(after)) || (/\p{L}/u.test(before) && /\d/.test(after)),
+    (): boolean => true,
 ];
+
+/** The first two kinds of break part a name between its words: nothing is lost by taking one early. */
+const BREAKS_BETWEEN_WORDS = 2;
 
 /**
  * How a name that needs two lines is broken: at the place that makes the longer of the two lines the shortest,
  * unless the other line would then hold less than three tenths of the name. `share` is how much of the name the
- * longer line holds, which decides the size of the type. A name with no such place breaks where the line ends:
- * type that fits six tenths of it on a line leaves four tenths for the second.
+ * longer line holds, which decides the size of the type, and `clean` says that the break is between words. A
+ * name with no better place is broken in the middle, so that neither line is a letter or two. Only a name of
+ * one or two letters has no place at all.
  */
-export function twoLines(name: string): { lines: string[]; share: number } {
+export function twoLines(name: string): { lines: string[]; share: number; clean: boolean } {
+    const letters = [...name];
     const whole = widthInEm(name);
 
-    for (const breaksBetween of BREAKS) {
+    for (const [kind, breaksBetween] of BREAKS.entries()) {
         let best: string[] | null = null;
         let longest = whole * 0.7;
 
-        for (let at = 1; at < name.length; at++) {
-            if (!breaksBetween(name[at - 1], name[at])) {
+        for (let at = 1; at < letters.length; at++) {
+            if (!breaksBetween(letters[at - 1], letters[at])) {
                 continue;
             }
 
-            const lines = [name.slice(0, at), name.slice(at)];
+            const lines = [letters.slice(0, at).join(''), letters.slice(at).join('')];
             const longer = Math.max(...lines.map((line) => widthInEm(line.trimEnd())));
 
             if (longer <= longest) {
@@ -69,9 +78,9 @@ export function twoLines(name: string): { lines: string[]; share: number } {
         }
 
         if (best) {
-            return { lines: best, share: Math.ceil((longest / whole) * 100) / 100 };
+            return { lines: best, share: Math.ceil((longest / whole) * 100) / 100, clean: kind < BREAKS_BETWEEN_WORDS };
         }
     }
 
-    return { lines: [name], share: 0.6 };
+    return { lines: [name], share: 1, clean: false };
 }

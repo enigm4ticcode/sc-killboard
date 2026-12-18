@@ -52,8 +52,9 @@ const periods: Period[] = ['week', 'month', 'all'];
                         >
                             <span class="display text-xl text-ink-2">{{ index + 1 }}</span>
                             <Portrait :name="row.pilot.name" :image="row.pilot.avatar" class="size-12 text-2xl md:size-14" />
-                            <span class="min-w-0 leading-tight">
-                                <Link :href="row.pilot.url" class="tap-up block text-lg leading-tight hover:underline md:text-xl"><LongName :name="row.pilot.name" /></Link>
+                            <!-- A long name gets smaller type before it is cut: in the full size a narrow phone kept ten letters of it. -->
+                            <span class="@container min-w-0 leading-tight">
+                                <Link :href="row.pilot.url" class="tap-up block text-lg leading-tight [--floor:0.8em] hover:underline md:text-xl"><LongName :name="row.pilot.name" fit /></Link>
                                 <Link v-if="row.pilot.organization" :href="row.pilot.organization.url" class="tap-down mt-0.5 block text-[0.9375rem] text-ink-2 hover:text-ink hover:underline"
                                     ><LongName :name="row.pilot.organization.name" class="font-normal"
                                 /></Link>
