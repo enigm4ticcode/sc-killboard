@@ -324,10 +324,14 @@ func TestThePlaceInTheLog(t *testing.T) {
 		"5.x, before arriving": {[]string{arrive("4", "RR_JP_NyxCastra"), QuantumTarget(gladius, "123456"), Landing(Vex, "4", "0"), Grid("nyx1")}, "log|nyx1|RR_JP_NyxCastra||false|"},
 		"5.x, after arriving":  {[]string{arrive("4", "RR_JP_NyxCastra"), QuantumTarget(gladius, "123456"), Landing(Vex, "4", "0"), Grid("nyx1"), QuantumArrival(gladius), Grid("nyx1")}, "log|nyx1|||false|"},
 
+		// Only a landing after the destination was chosen, with no leaving since, puts the arrival at the station.
+		"quantum, named again": {[]string{arrive("5", "RR_ARC_LEO"), Landing(Vex, "5", "0"), QuantumTarget(gladius, "123456"), Station(Vex, "RR_ARC_LEO"), QuantumArrival(gladius)}, "nowhere"},
+		"quantum after a stop": {[]string{arrive("5", "Stanton3_Area18"), Landing(Vex, "5", "0"), QuantumTarget(gladius, "123456"), arrive("6", "RR_ARC_LEO"), Landing(Vex, "6", "0"), QuantumArrival(gladius)}, "nowhere"},
+		"same target again":    {[]string{QuantumTarget(gladius, "123456"), QuantumArrival(gladius), arrive("5", "Stanton3_Area18"), QuantumTarget(gladius, "123456"), QuantumArrival(gladius)}, "nowhere"},
+
 		// An arrival at the station itself forgets nothing.
 		"quantum to a station": {[]string{arrive("5", "RR_ARC_LEO"), Landing(Vex, "5", "0"), QuantumTarget(gladius, "123456"), arrive("6", "RR_JP_StantonMagnus"), QuantumArrival(gladius)}, "log||RR_JP_StantonMagnus||true|"},
 		"quantum back":         {[]string{arrive("5", "RR_ARC_LEO"), Landing(Vex, "5", "0"), QuantumTarget(gladius, "123456"), Landing(Vex, "0", "5"), QuantumArrival(gladius)}, "log||RR_ARC_LEO||true|"},
-		"quantum back, named":  {[]string{arrive("5", "RR_ARC_LEO"), Landing(Vex, "5", "0"), QuantumTarget(gladius, "123456"), Station(Vex, "RR_ARC_LEO"), QuantumArrival(gladius)}, "log||RR_ARC_LEO||true|"},
 		"quantum to its code":  {[]string{arrive("5", "RR_HUR_L5"), Landing(Vex, "5", "0"), QuantumTarget(gladius, "RR_HUR_L5"), QuantumArrival(gladius)}, "log||RR_HUR_L5||false|"},
 	}
 

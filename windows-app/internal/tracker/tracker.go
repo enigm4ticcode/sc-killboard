@@ -56,7 +56,8 @@ type place struct {
 	stationLanding, landing                  string
 	atStation                                bool
 
-	// The destination that was chosen when a line last put the pilot at the station.
+	// The destination that was chosen when a landing last put the pilot at a station. Empty once they left or chose
+	// the next one.
 	headingFor gamelog.QuantumTarget
 }
 
@@ -188,7 +189,7 @@ func (t *Tracker) Log(entry gamelog.Entry) {
 	case gamelog.Jurisdiction:
 		t.place.jurisdiction = event.Name
 	case gamelog.QuantumTarget:
-		t.ship, t.quantum = ship{Vehicle: event.Ship}, event
+		t.ship, t.quantum, t.place.headingFor = ship{Vehicle: event.Ship}, event, gamelog.QuantumTarget{}
 	case gamelog.QuantumArrival:
 		t.arriveByQuantum(event.Ship)
 	case gamelog.SeatLeft:
@@ -202,12 +203,12 @@ func (t *Tracker) arriveAtStation(code string) {
 	if code != t.place.station {
 		t.place.station, t.place.stationName, t.place.body = code, "", ""
 	}
-	t.place.stationLanding, t.place.atStation, t.place.headingFor = t.place.landing, true, t.quantum
+	t.place.stationLanding, t.place.atStation = t.place.landing, true
 }
 
 func (t *Tracker) land(id string) {
 	if id == "0" {
-		t.place.atStation = false
+		t.place.atStation, t.place.headingFor = false, gamelog.QuantumTarget{}
 		return
 	}
 
@@ -240,10 +241,11 @@ func (t *Tracker) arriveByQuantum(arrived gamelog.Vehicle) {
 		t.place.body = t.quantum.Destination
 	}
 
-	// Two kinds of arrival are at the station itself: the destination is the station's own code, or a line put the
-	// pilot at the station after the destination was chosen and none said that they left. 5.x writes the lines of a
-	// jump point's station before the arrival.
-	cameOnThisJump := t.place.atStation && t.place.headingFor == t.quantum
+	// Two kinds of arrival are at the station itself: the destination is the station's own code, or the pilot landed
+	// at the station after the destination was chosen and no line said that they left. 5.x writes the lines of a
+	// jump point's station before the arrival. The line with the station's code does not count as landing: the game
+	// asks for the inventory at other moments too.
+	cameOnThisJump := t.place.headingFor == t.quantum
 	if t.quantum.Destination != t.place.station && !cameOnThisJump {
 		t.place = place{body: t.place.body, jurisdiction: t.place.jurisdiction}
 	}
