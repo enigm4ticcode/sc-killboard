@@ -14,7 +14,7 @@ return [
     'user_agent' => env('KILLBOARD_USER_AGENT', 'Killboard/2.0'),
 
     // Pages keep their query results in this cache store. The file store is on the machine itself, so a
-    // cached page costs no database query at all.
+    // cached page costs no database query at all. What expired there is deleted by page-cache:prune.
     'cache_store' => env('KILLBOARD_CACHE_STORE', 'file'),
 
     'feed' => [

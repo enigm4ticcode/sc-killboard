@@ -27,13 +27,22 @@ class PlayerController extends Controller
         }
 
         $show = $this->side($request);
+        $facts = null;
+
+        // Four props share the facts, and a visitor who only asks for older kills needs none of them: read when the
+        // first is asked for, and once.
+        $fact = function (string $name) use ($board, $player, &$facts): array {
+            $facts ??= $board->pilotFacts($player);
+
+            return $facts[$name];
+        };
 
         return Inertia::render('PlayerShow', [
             'pilot' => fn (): array => Present::pilot($player->loadMissing('organization')),
-            'tally' => fn (): array => $board->pilotTally($player),
-            'marks' => fn (): array => $board->pilotMarks($player),
-            'flown' => fn (): array => $board->pilotFlown($player),
-            'places' => fn (): array => $board->pilotPlaces($player),
+            'tally' => fn (): array => $fact('tally'),
+            'marks' => fn (): array => $fact('marks'),
+            'flown' => fn (): array => $fact('flown'),
+            'places' => fn (): array => $fact('places'),
             'feed' => fn (): array => $board->pilotFeed(
                 $player, $show, route('players.show', $player->name, absolute: false), $this->text($request, 'cursor'),
             ),

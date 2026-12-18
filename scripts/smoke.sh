@@ -64,9 +64,13 @@ expect_header "X-Content-Type-Options" '^x-content-type-options: nosniff'
 expect_header "X-Frame-Options" '^x-frame-options: DENY'
 expect_header "Referrer-Policy" '^referrer-policy: strict-origin-when-cross-origin'
 expect_header "Strict-Transport-Security" '^strict-transport-security: max-age='
-expect_header "session cookie is Secure, HttpOnly and SameSite=Lax" '^set-cookie: [^=]*-session=.*secure.*httponly.*samesite=lax'
+expect_no_header "a visitor with nothing to remember gets no cookie" '^set-cookie:'
 expect_no_header "no version of PHP is given away" '^x-powered-by:'
 expect_header "no proxy may inject anything (no-transform)" '^cache-control:.*no-transform'
+# A session begins with the first thing worth remembering: here, the page to return to after signing in.
+get /account
+expect_status "a page for signed-in visitors sends to the sign-in page" 302
+expect_header "session cookie is Secure, HttpOnly and SameSite=Lax" '^set-cookie: [^=]*-session=.*secure.*httponly.*samesite=lax'
 get / -H 'Accept-Encoding: zstd, br, gzip'
 expect_header "pages are compressed" '^content-encoding: (zstd|br|gzip)'
 

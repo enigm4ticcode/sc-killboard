@@ -310,6 +310,7 @@ return [
     'flash.verify.unreachable' => 'Le site RSI ne répond pas en ce moment. Ton code reste le même, alors réessaie simplement plus tard.',
 
     'error.home' => 'Voir les derniers kills',
+    'error.again' => 'Réessayer',
     'error.403_title' => 'Tu ne peux pas ouvrir cette page',
     'error.403_text' => 'Elle appartient à quelqu’un d’autre.',
     'error.404_title' => 'Il n’y a rien ici',

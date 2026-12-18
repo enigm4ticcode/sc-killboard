@@ -36,8 +36,12 @@ it('asks the rendering server how it is', function () {
     $this->get('/up/ssr')->assertServiceUnavailable()->assertContent('unavailable');
 });
 
+/*
+| The choice of language arrives the way the footer sends it: through Inertia, which marks its requests with a
+| header. Without that header it is refused (PreferencesRequest).
+*/
 it('remembers the language for a year', function () {
-    $response = $this->from('/leaderboards')->post('/preferences', ['locale' => 'zh-CN'])
+    $response = $this->from('/leaderboards')->withHeader('X-Inertia', 'true')->post('/preferences', ['locale' => 'zh-CN'])
         ->assertRedirect('/leaderboards')
         ->assertPlainCookie(SetLocale::COOKIE, 'zh-CN');
 
@@ -45,8 +49,20 @@ it('remembers the language for a year', function () {
 });
 
 it('refuses an unknown language', function (mixed $locale) {
-    $this->post('/preferences', ['locale' => $locale])->assertSessionHasErrors('locale')->assertCookieMissing(SetLocale::COOKIE);
+    $this->withHeader('X-Inertia', 'true')->post('/preferences', ['locale' => $locale])->assertSessionHasErrors('locale')->assertCookieMissing(SetLocale::COOKIE);
 })->with(['xx', '../en', [['en']], null]);
+
+it('returns to the page the language was chosen on, also when the browser does not say where it comes from', function () {
+    $this->withHeader('X-Inertia', 'true')->post('/preferences', ['locale' => 'de', 'from' => '/kills?page=2'])
+        ->assertRedirect('/kills?page=2')
+        ->assertPlainCookie(SetLocale::COOKIE, 'de');
+});
+
+it('sends nobody to another site after the choice of language', function (mixed $from) {
+    $this->withHeader('X-Inertia', 'true')->post('/preferences', ['locale' => 'de', 'from' => $from])
+        ->assertRedirect('/')
+        ->assertPlainCookie(SetLocale::COOKIE, 'de');
+})->with(['//other.example/page', 'https://other.example/page', '/\\other.example/page', "/kills\nLocation: https://other.example", [['/kills']], 'kills']);
 
 it('says how the game servers are', function (mixed $answer, string $expected) {
     Http::fake(['status.robertsspaceindustries.com/*' => Http::response($answer)]);

@@ -11,6 +11,7 @@ import Portrait from '@/components/Portrait.vue';
 import RichText from '@/components/RichText.vue';
 import ShipPicture from '@/components/ShipPicture.vue';
 import { useCopy } from '@/composables/useCopy';
+import { fitWidth, twoLines } from '@/composables/useFit';
 import { useText } from '@/composables/useText';
 import { useTime } from '@/composables/useTime';
 import type { Kill, Pilot, Ship } from '@/types/models';
@@ -45,6 +46,12 @@ interface Party {
     side: 'kill' | 'loss';
 }
 
+/**
+ * Whether two lines beside the portrait hold the name on a narrow phone, in the smallest type a name gets: twelve
+ * em for the longer line. A name longer than that keeps to one line there and is cut; the headline has it whole.
+ */
+const twoLinesHold = (name: string): boolean => fitWidth(name) * twoLines(name).share <= 12;
+
 const sides = computed<Party[]>(() => [
     { label: 'kill.killer', pilot: props.kill.killer, ship: props.kill.killerShip, side: 'kill' },
     { label: 'kill.victim', pilot: props.kill.victim, ship: props.kill.ship, side: 'loss' },
@@ -67,7 +74,7 @@ const { state: copyState, copy } = useCopy();
     <PageHead :title="title" :description="description" :image="kill.ship.image?.large" />
     <article>
         <KillScene :ship="kill.ship">
-            <h1 class="sentence text-[clamp(1.625rem,2.9vw,2.25rem)] leading-[1.2] font-medium md:py-12 [&_.display]:text-[1.3em] [&_.display]:leading-none [&_.display]:font-bold">
+            <h1 class="sentence @container text-[clamp(1.625rem,2.9vw,2.25rem)] leading-[1.2] font-medium [--cap:1.3em] md:py-12 [&_.display]:leading-none [&_.display]:font-bold">
                 <KillSentence :kill="kill" />
             </h1>
         </KillScene>
@@ -81,9 +88,10 @@ const { state: copyState, copy } = useCopy();
                     <h2 class="text-base font-medium">{{ t(label) }}</h2>
                     <div class="mt-2.5 flex items-start gap-4">
                         <Portrait :name="pilot?.name ?? '?'" :image="pilot?.avatar ?? null" class="size-20 shrink-0 text-4xl" />
-                        <div class="min-w-0 flex-1">
-                            <Link v-if="pilot" :href="pilot.url" class="block text-2xl leading-tight hover:underline" :class="side === 'kill' ? 'text-kill' : 'text-loss'"
-                                ><LongName :name="pilot.name"
+                        <div class="@container min-w-0 flex-1">
+                            <!-- The size is the name's own (--cap), not the link's: lines of smaller type would stand too far apart. -->
+                            <Link v-if="pilot" :href="pilot.url" class="block leading-tight [--cap:1.5rem] [--floor:1.2rem] hover:underline" :class="side === 'kill' ? 'text-kill' : 'text-loss'"
+                                ><LongName :name="pilot.name" fit :whole="twoLinesHold(pilot.name)"
                             /></Link>
                             <span v-else class="block text-xl font-semibold">{{ t('pilot.unknown') }}</span>
                             <p v-if="ship" class="mt-0.5">
@@ -129,7 +137,11 @@ const { state: copyState, copy } = useCopy();
         </div>
     </article>
     <section v-if="alsoToday.length && kill.killer" class="panel board mt-6">
-        <h2 class="pad pt-[1.125rem] pb-2.5">{{ t('kill.also', { pilot: kill.killer.name }) }}</h2>
+        <h2 class="@container pad pt-[1.125rem] pb-2.5">
+            <RichText text="kill.also"
+                ><template #pilot><LongName :name="kill.killer.name" fit whole class="inline-block max-w-full [--floor:1em]" /></template
+            ></RichText>
+        </h2>
         <KillTable :kills="alsoToday" :label="t('kill.also', { pilot: kill.killer.name })" />
     </section>
 </template>

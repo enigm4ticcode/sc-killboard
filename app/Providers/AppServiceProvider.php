@@ -2,10 +2,14 @@
 
 namespace App\Providers;
 
+use App\Http\Middleware\StartSessionWhenNeeded;
 use App\Services\RememberedRendering;
+use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Contracts\Cache\Repository;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Session\SessionManager;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
@@ -46,6 +50,12 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(Gateway::class, RememberedRendering::class);
+
+        // Built the way the framework builds the session middleware it replaces (SessionServiceProvider).
+        $this->app->singleton(StartSessionWhenNeeded::class, fn (Application $app): StartSessionWhenNeeded => new StartSessionWhenNeeded(
+            $app->make(SessionManager::class),
+            fn (): CacheFactory => $app->make(CacheFactory::class),
+        ));
     }
 
     public function boot(): void

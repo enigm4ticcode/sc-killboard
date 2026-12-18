@@ -50,21 +50,32 @@ class Moderation
      */
     public function removeReports(KillReport $report): int
     {
-        $removed = DB::transaction(function () use ($report): int {
+        // The pilots and places whose pages change: those of every kill as it was, and as it is when it stays, and
+        // those of the kills that count or no longer count because of it. Noted on the way, because the kills can be
+        // very many, and told to the board only when everything is stored: a page read before that would be the old
+        // one again.
+        $pilots = collect();
+        $places = collect();
+
+        [$removed, $players] = DB::transaction(function () use ($report, $pilots, $places): array {
             $removed = 0;
             $players = collect();
             $ships = collect();
 
             $this->reportsOfTheSameAccount($report)->with('kill')->lazyById()->each(
-                function (KillReport $report) use (&$removed, $players, $ships): void {
+                function (KillReport $report) use (&$removed, $players, $ships, $pilots, $places): void {
                     $kill = $report->kill;
                     $players->push($report->killer_id, $kill->killer_id, $kill->victim_id);
                     $ships->push($kill->ship_id, $kill->killer_ship_id);
+                    $places->put("{$kill->system}/{$kill->place}", [$kill->system, $kill->place]);
                     $this->forgetNumber($report, $kill);
                     $report->delete();
 
                     if ($kill->reports()->exists()) {
-                        $this->merger->merge($kill);
+                        foreach ([$kill, ...$this->merger->merge($kill)] as $changed) {
+                            $pilots->push($changed->killer_id, $changed->victim_id);
+                            $places->put("{$changed->system}/{$changed->place}", [$changed->system, $changed->place]);
+                        }
                     } else {
                         $kill->delete();
                         $removed++;
@@ -75,10 +86,10 @@ class Moderation
             PlaceSighting::query()->where('user_id', $report->user_id)->delete();
             $this->deleteUnused($players, $ships);
 
-            return $removed;
+            return [$removed, $players];
         });
 
-        $this->board->refresh();
+        $this->board->refresh(pilots: $players->concat($pilots)->unique(), places: $places);
 
         return $removed;
     }
@@ -108,7 +119,7 @@ class Moderation
             $player->update(['user_id' => null, 'verified_at' => null]);
         });
 
-        $this->board->refresh();
+        $this->board->refresh(pilots: [$player->id]);
     }
 
     /**
@@ -127,7 +138,7 @@ class Moderation
             'avatar' => null,
         ])->save();
 
-        $this->board->refresh();
+        $this->board->refresh(pilots: [$player->id]);
         $this->sitemap->refresh();
     }
 

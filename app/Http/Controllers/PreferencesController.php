@@ -15,6 +15,9 @@ class PreferencesController extends Controller
 
     public function __invoke(PreferencesRequest $request): RedirectResponse
     {
-        return back()->withCookie(cookie(SetLocale::COOKIE, $request->validated('locale'), self::YEAR_IN_MINUTES));
+        $page = $request->pageChosenOn();
+
+        return ($page === null ? back() : redirect($page))
+            ->withCookie(cookie(SetLocale::COOKIE, $request->validated('locale'), self::YEAR_IN_MINUTES));
     }
 }

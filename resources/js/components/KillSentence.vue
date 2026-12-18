@@ -11,8 +11,8 @@ const text = computed(() => (props.kill.victim ? 'kill.sentence' : 'kill.sentenc
 
 <template>
     <RichText :text="text">
-        <template #killer><PilotName :pilot="kill.killer" side="killer" /></template>
-        <template #victim><PilotName :pilot="kill.victim" side="victim" /></template>
+        <template #killer><PilotName :pilot="kill.killer" side="killer" headline /></template>
+        <template #victim><PilotName :pilot="kill.victim" side="victim" headline /></template>
         <template #ship
             ><Link v-if="linked" :href="kill.url" class="font-bold text-loss hover:underline">{{ kill.ship.name }}</Link
             ><strong v-else class="font-bold text-loss">{{ kill.ship.name }}</strong></template

@@ -310,6 +310,7 @@ return [
     'flash.verify.unreachable' => 'El sitio web de RSI no responde en este momento. Tu código seguirá siendo el mismo, así que inténtalo más tarde.',
 
     'error.home' => 'Ver los últimos derribos',
+    'error.again' => 'Volver a intentarlo',
     'error.403_title' => 'No puedes abrir esta página',
     'error.403_text' => 'Pertenece a otra persona.',
     'error.404_title' => 'Aquí no hay nada',
