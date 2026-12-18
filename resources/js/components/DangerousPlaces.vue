@@ -23,12 +23,14 @@ const lit = (kills: number) => (most.value > CELLS ? Math.max(1, Math.round((kil
         <p class="mt-0.5 text-ink-2">{{ t(places.length ? 'home.dangerous_note' : 'home.dangerous_empty') }}</p>
         <ol v-if="places.length" class="mt-3.5 grid gap-3">
             <li v-for="place in places" :key="`${place.system}/${place.place}`" class="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4">
-                <p class="flex flex-wrap items-baseline gap-x-2.5 leading-tight">
-                    <Link v-if="place.url" :href="place.url" class="text-[1.0625rem] hover:underline"><LongName :name="place.place" /></Link>
-                    <LongName v-else :name="place.place" class="text-[1.0625rem]" />
+                <p class="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 leading-tight">
+                    <Link v-if="place.url" :href="place.url" class="tap max-w-full text-[1.0625rem] hover:underline"><LongName :name="place.place" /></Link>
+                    <LongName v-else :name="place.place" whole class="text-[1.0625rem]" />
                     <template v-if="place.system && place.system !== place.place">
-                        <Link v-if="systemUrl(place.url)" :href="systemUrl(place.url)!" class="text-[0.9375rem] text-ink-2 hover:text-ink hover:underline">{{ place.system }}</Link>
-                        <span v-else class="text-[0.9375rem] text-ink-2">{{ place.system }}</span>
+                        <Link v-if="systemUrl(place.url)" :href="systemUrl(place.url)!" class="tap max-w-full text-[0.9375rem] text-ink-2 hover:text-ink hover:underline"
+                            ><LongName :name="place.system" class="font-normal"
+                        /></Link>
+                        <LongName v-else :name="place.system" whole class="text-[0.9375rem] font-normal text-ink-2" />
                     </template>
                 </p>
                 <p class="display text-xl leading-tight whitespace-nowrap text-kill">{{ n('kills', place.kills) }}</p>

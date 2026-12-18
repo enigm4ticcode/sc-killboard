@@ -31,9 +31,10 @@ const { agoShort, clockTime, exact } = useTime();
         <td role="cell" class="kill-picture"><ShipPicture :ship="kill.ship" :alt="kill.ship.name" class="cut size-full [--cut:0.625rem]" /></td>
         <td role="cell" class="kill-where">
             <Link v-if="kill.place && kill.placeUrl" :href="kill.placeUrl" class="kill-place"><LongName :name="kill.place" /></Link>
-            <span v-else class="kill-place" :class="{ 'text-ink-2': !kill.place }">{{ kill.place ?? t('place.unknown') }}</span>
+            <span v-else-if="kill.place" class="kill-place"><LongName :name="kill.place" whole /></span>
+            <span v-else class="kill-place text-ink-2">{{ t('place.unknown') }}</span>
             <span class="kill-more">
-                <Link v-if="kill.system && kill.systemUrl && kill.system !== kill.place" :href="kill.systemUrl" class="kill-org">{{ kill.system }}</Link>
+                <Link v-if="kill.system && kill.systemUrl && kill.system !== kill.place" :href="kill.systemUrl" class="kill-org"><LongName :name="kill.system" /></Link>
                 <span v-if="kill.testServer" class="kill-test">{{ t('kill.test_server', { name: kill.testServer }) }}</span>
                 <span v-else-if="kill.standing !== 'counted'" class="kill-test">{{ t(kill.standing === 'unconfirmed' ? 'kill.unconfirmed' : 'kill.not_counted') }}</span>
             </span>

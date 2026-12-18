@@ -27,7 +27,7 @@ const groups = computed(() => foundGroups(props));
                     <Portrait v-else-if="item.portrait !== undefined" :name="item.name" :image="item.portrait" class="size-13 shrink-0 text-2xl" />
                     <span class="min-w-0">
                         <Link v-if="item.href" :href="item.href" class="text-lg leading-tight hover:underline"><LongName :name="item.name" /></Link>
-                        <LongName v-else :name="item.name" class="text-lg leading-tight" />
+                        <LongName v-else :name="item.name" whole class="text-lg leading-tight" />
                         <span v-if="item.note" class="block text-[0.9375rem] text-ink-2">{{ item.note }}</span>
                     </span>
                 </li>

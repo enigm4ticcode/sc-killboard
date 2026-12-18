@@ -41,10 +41,11 @@ useLive(() => props.latestId, ['latest', 'feed', 'places', 'biggest', 'activity'
 // Who signed in has the app already or knows where it is.
 const invite = computed(() => !page.props.auth || !props.latest);
 
-const nameSize = computed(() => {
+// The largest size of the name. A name too wide for the line in that size gets smaller type, down to --floor.
+const nameCap = computed(() => {
     const letters = props.latest?.killer?.name.length ?? 0;
 
-    return letters <= 12 ? 'text-[clamp(2.75rem,5.4vw,4.75rem)]' : letters <= 18 ? 'text-[clamp(2.25rem,4.2vw,3.5rem)]' : 'text-[clamp(1.75rem,3vw,2.5rem)]';
+    return letters <= 12 ? '[--cap:clamp(2.75rem,5.4vw,4.75rem)]' : letters <= 18 ? '[--cap:clamp(2.25rem,4.2vw,3.5rem)]' : '[--cap:clamp(1.75rem,3vw,2.5rem)]';
 });
 </script>
 
@@ -52,12 +53,12 @@ const nameSize = computed(() => {
     <PageHead :description="t('home.pitch')" :image="latest?.ship.image?.large" />
 
     <KillScene :ship="latest?.ship ?? fleet[0] ?? null">
-        <h1 v-if="latest" class="sentence text-[1.375rem] leading-snug font-medium md:text-[1.625rem]">
+        <h1 v-if="latest" class="sentence @container text-[1.375rem] leading-snug font-medium md:text-[1.625rem]">
             <RichText :text="latest.victim ? 'home.latest' : 'home.latest_unknown'">
                 <template #killer>
-                    <span class="mb-2 block leading-[0.95] [&_.display]:font-extrabold" :class="nameSize"><PilotName :pilot="latest.killer" side="killer" /></span>
+                    <span class="mb-2 block leading-[0.95] [--floor:clamp(1.25rem,2.2vw,2rem)] [&_.display]:font-extrabold" :class="nameCap"><PilotName :pilot="latest.killer" side="killer" headline /></span>
                 </template>
-                <template #victim><PilotName :pilot="latest.victim" side="victim" /></template>
+                <template #victim><PilotName :pilot="latest.victim" side="victim" headline /></template>
                 <template #ship
                     ><Link :href="latest.url" class="font-bold text-loss hover:underline">{{ latest.ship.name }}</Link></template
                 >
