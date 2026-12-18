@@ -18,6 +18,8 @@
     @inertiaHead
 </head>
 <body>
+    {{-- Space and what moves in it (sky.css). It is outside the app, so it stays as it is while pages change. --}}
+    <div class="sky" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
     @inertia
 </body>
 </html>
