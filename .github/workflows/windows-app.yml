@@ -1,6 +1,6 @@
 name: App (Windows and Mac)
 
-# Every push to main or dev tests the app and builds it: the installer for Windows, and the Mac app, which is for
+# Every push to main tests the app and builds it: the installer for Windows, and the Mac app, which is for
 # testing. Both are on the page of the run, under "Artifacts". A tag such as windows-v1.0.0 also publishes the
 # installer as a GitHub release:
 #
@@ -9,7 +9,7 @@ on:
   pull_request:
     paths: ['windows-app/**', '.github/workflows/windows-app.yml']
   push:
-    branches: [dev, main]
+    branches: [main]
     tags: ['windows-v*']
 
 permissions:
