@@ -1,9 +1,10 @@
 <!DOCTYPE html>
 {{--
     What somebody gets who asked for pages too often (bootstrap/app.php). Whoever hammers the site gets it for every
-    request, so it must cost next to nothing: no script, no style sheet, no picture, no typeface, nothing from the
-    database. The Content-Security-Policy forbids <style> elements, so the look of app.css is repeated here in
-    style="" attributes.
+    request, so it must cost next to nothing: no script, no style sheet, no typeface, nothing from the database. Its
+    one picture is the logo that every page of the site carries: the web server hands that file out without starting
+    PHP, and a program that hammers the site does not ask for pictures. The Content-Security-Policy forbids <style>
+    elements, so the look of app.css is repeated here in style="" attributes.
 --}}
 <html lang="{{ app()->getLocale() }}" style="background:#030b18">
 <head>
@@ -28,11 +29,19 @@
             <p style="margin:1.5rem 0 0"><a href="{{ request()->fullUrl() }}" style="display:inline-flex;box-sizing:border-box;min-height:2.875rem;align-items:center;padding:.375rem 1.5rem;background:linear-gradient(-45deg,transparent .53rem,#49b1ff 0);color:#02101f;font-weight:700;line-height:1.2;text-align:center;text-decoration:none;outline-color:#85d0ff;outline-offset:3px">{{ __('site.error.again') }}</a></p>
         </div>
     </main>
-    {{-- The words the Star Citizen Fankit Agreement prescribes for every page, as in FanNotice.vue. --}}
+    {{--
+        The logo and the words the Star Citizen Fankit Agreement prescribes, on every page and unchanged, as in
+        FanNotice.vue. Where the words do not fit beside the logo, on a phone, they go below it.
+    --}}
     <footer style="margin-top:5rem;border-top:1px solid rgb(104 168 226/.3);background:rgb(4 14 30/.88)">
         <div style="box-sizing:border-box;max-width:90rem;margin:0 auto;padding:2.25rem clamp(1rem,3.65vw,1.75rem)">
-            <p style="max-width:56rem;margin:0;font-size:1.125rem;font-weight:600;line-height:1.375">{{ __('site.footer.fansite') }}</p>
-            <p lang="en" style="max-width:56rem;margin:.625rem 0 0;font-size:1rem">This site is not endorsed by or affiliated with the Cloud Imperium or Roberts Space Industries group of companies. All game content and materials are copyright Cloud Imperium Rights LLC and Cloud Imperium Rights Ltd. Star Citizen®, Squadron 42®, Roberts Space Industries®, and Cloud Imperium® are registered trademarks of Cloud Imperium Rights LLC. All rights reserved.</p>
+            <div style="display:flex;max-width:56rem;flex-wrap:wrap;align-items:flex-start;gap:1rem 1.75rem">
+                <img src="/images/made-by-the-community.webp" alt="Star Citizen, made by the community" width="112" height="112" style="flex:none;width:clamp(6rem,25vw,7rem);height:auto">
+                <div style="flex:1 1 18rem;min-width:0">
+                    <p style="margin:0;font-size:1.125rem;font-weight:600;line-height:1.375">{{ __('site.footer.fansite') }}</p>
+                    <p lang="en" style="margin:.625rem 0 0;font-size:1rem">This site is not endorsed by or affiliated with the Cloud Imperium or Roberts Space Industries group of companies. All game content and materials are copyright Cloud Imperium Rights LLC and Cloud Imperium Rights Ltd. Star Citizen®, Squadron 42®, Roberts Space Industries®, and Cloud Imperium® are registered trademarks of Cloud Imperium Rights LLC. All rights reserved.</p>
+                </div>
+            </div>
         </div>
     </footer>
 </body>

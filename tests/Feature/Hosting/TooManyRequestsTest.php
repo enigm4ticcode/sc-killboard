@@ -41,13 +41,37 @@ it('refuses in the language the visitor picked', function (): void {
         ->assertSeeInOrder(['Zu schnell', 'Warte eine Minute und versuch es dann noch einmal.', 'Noch einmal versuchen']);
 });
 
-it('needs nothing the content security policy could block: no script, style sheet or other file', function (): void {
+it('needs nothing the content security policy could block: no script, no style sheet, only the logo from the site itself', function (): void {
+    useUpTheSignInLimit();
+
+    $page = $this->get('/sign-in')
+        ->assertTooManyRequests()
+        ->assertHeader('Content-Security-Policy')
+        ->assertDontSee(['<script', '<style', '<link', 'url('], false);
+
+    preg_match_all('/\bsrc(?:set)?=["\']?([^"\'\s>]+)/', $page->getContent(), $files);
+
+    expect($files[1])->toBe(['/images/made-by-the-community.webp']);
+});
+
+it('carries the logo of a fan site with the notice, as every page does', function (): void {
     useUpTheSignInLimit();
 
     $this->get('/sign-in')
         ->assertTooManyRequests()
-        ->assertHeader('Content-Security-Policy')
-        ->assertDontSee(['<script', '<style', '<link', '<img', 'src=', 'url('], false);
+        ->assertSeeInOrder([
+            '<img src="/images/made-by-the-community.webp" alt="Star Citizen, made by the community"',
+            'This site is not endorsed by or affiliated with the Cloud Imperium or Roberts Space Industries',
+        ], false);
+
+    expect(public_path('images/made-by-the-community.webp'))->toBeFile();
+});
+
+it('tells the browser that one address has two answers, so it never shows the Inertia answer as a page', function (): void {
+    useUpTheSignInLimit();
+
+    $this->get('/sign-in')->assertTooManyRequests()->assertHeader('Vary', 'X-Inertia');
+    $this->get('/sign-in', ['X-Inertia' => 'true'])->assertTooManyRequests()->assertHeader('Vary', 'X-Inertia');
 });
 
 it('still answers a page that is already open with the Inertia error page', function (): void {
