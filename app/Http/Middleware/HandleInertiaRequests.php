@@ -29,6 +29,7 @@ class HandleInertiaRequests extends Middleware
             'links' => [
                 'github' => config('killboard.github_url'),
                 'contact' => config('killboard.contact'),
+                'author' => config('killboard.author'),
             ],
             'flash' => [
                 'status' => fn (): ?string => $request->session()->get('status'),
@@ -52,7 +53,7 @@ class HandleInertiaRequests extends Middleware
             'messages' => self::messages(app()->getLocale()),
             'appUrl' => rtrim((string) config('app.url'), '/'),
             'auth' => null,
-            'links' => ['github' => config('killboard.github_url'), 'contact' => config('killboard.contact')],
+            'links' => ['github' => config('killboard.github_url'), 'contact' => config('killboard.contact'), 'author' => config('killboard.author')],
             'flash' => ['status' => null, 'error' => null],
         ];
     }

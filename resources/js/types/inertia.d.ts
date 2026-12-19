@@ -6,7 +6,7 @@ declare module '@inertiajs/core' {
         messages: Record<string, string>;
         appUrl: string;
         auth: { name: string; avatar: string | null } | null;
-        links: { github: string; contact: string };
+        links: { github: string; contact: string; author: { name: string; url: string } };
         flash: { status: string | null; error: string | null };
     }
 }

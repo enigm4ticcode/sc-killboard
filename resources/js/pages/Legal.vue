@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { usePage } from '@inertiajs/vue3';
 import PageHead from '@/components/PageHead.vue';
+import RichText from '@/components/RichText.vue';
 import { useText } from '@/composables/useText';
 
 const page = usePage();
@@ -33,7 +34,14 @@ const PROMISES = ['data', 'kills', 'rights'];
         <section v-for="[section, paragraphs] in sections" :id="section" :key="section" class="panel">
             <h2 class="mb-3">{{ t(`legal.${section}`) }}</h2>
             <div class="grid gap-3">
-                <p v-for="number in paragraphs" :key="number">{{ t(`legal.${section}_${number}`, { contact: page.props.links.contact }) }}</p>
+                <p v-for="number in paragraphs" :key="number">
+                    <RichText :text="`legal.${section}_${number}`"
+                        ><template #contact>{{ page.props.links.contact }}</template
+                        ><template #author
+                            ><a :href="page.props.links.author.url" class="link" rel="author noopener">{{ page.props.links.author.name }}</a></template
+                        ></RichText
+                    >
+                </p>
             </div>
         </section>
     </div>

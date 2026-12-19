@@ -29,6 +29,7 @@ final class StructuredData
             'name' => self::SITE_NAME,
             'alternateName' => self::ALTERNATE_NAME,
             'url' => self::address('/'),
+            'author' => ['@type' => 'Person', 'name' => config('killboard.author.name'), 'url' => config('killboard.author.url')],
             'inLanguage' => app()->getLocale(),
         ];
     }
