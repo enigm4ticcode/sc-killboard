@@ -309,6 +309,7 @@ return [
     'flash.verify.not_found' => 'RSI no tiene ningún piloto con ese nombre. Revisa cómo está escrito e inténtalo de nuevo.',
     'flash.verify.code_missing' => 'No encontramos tu código en ese perfil. Pégalo en «Short bio» (biografía breve), guarda los cambios, espera un minuto y vuelve a comprobarlo.',
     'flash.verify.unreachable' => 'El sitio web de RSI no responde en este momento. Tu código seguirá siendo el mismo, así que inténtalo más tarde.',
+    'flash.verify.busy' => 'Ahora mismo estamos comprobando muchos perfiles en el sitio web de RSI. Tu código seguirá siendo el mismo, así que inténtalo de nuevo dentro de un minuto.',
 
     'error.home' => 'Ver los últimos derribos',
     'error.again' => 'Volver a intentarlo',
@@ -344,7 +345,7 @@ return [
     'legal.data_5' => 'Podemos bloquear una cuenta que envíe derribos falsos. En ese caso conservamos su número de cuenta de Discord para que siga bloqueada.',
     'legal.kills' => 'Qué muestra SC Killboard',
     'legal.kills_1' => 'La app envía los derribos de naves que detecta en tu PC: los nombres de los pilotos en el juego, sus números de jugador, las naves, el lugar y la hora, y si tú habías estado poco antes a los mandos de la nave destruida. Nunca envía tu archivo de registro.',
-    'legal.kills_2' => 'De los pilotos que aparecen en SC Killboard también mostramos la imagen pública y la organización principal de su perfil de RSI.',
+    'legal.kills_2' => 'De los pilotos que aparecen en SC Killboard también mostramos la imagen pública y la organización principal de su perfil de RSI. Guardamos una pequeña copia propia de esa imagen y del emblema de la organización, y mostramos esa copia. Solo volvemos a consultar un perfil cuando se envía un derribo nuevo en el que aparece el piloto, como mucho una vez al mes, o cuando alguien demuestra aquí que el piloto es suyo. Hasta entonces nuestra copia se queda como está, aunque la imagen de RSI haya cambiado o se haya quitado. Cuando un piloto se elimina de SC Killboard, borramos su copia. Un navegador que ya haya cargado la imagen puede seguir teniéndola, y la red que distribuye nuestras imágenes puede conservarla un tiempo para quien conozca su dirección exacta.',
     'legal.kills_3' => 'Si tu piloto aparece en SC Killboard y quieres que lo retiremos, escríbenos.',
     'legal.cookies' => 'Cookies',
     'legal.cookies_1' => 'Solo usamos las cookies que el sitio necesita: una que mantiene tu sesión iniciada, una que protege los formularios y, si lo eliges, una para tu idioma. Por eso no hay ningún aviso de cookies.',

@@ -73,10 +73,33 @@ return [
     'rsi' => [
         'profile_url' => 'https://robertsspaceindustries.com/en/citizens',
         'status_url' => 'https://status.robertsspaceindustries.com/index.json',
-        'refresh_profile_days' => 7,
+        // A pilot's profile is looked up once in this many days, and not more often.
+        'refresh_profile_days' => 30,
         // Profiles looked up in a day because of one account's reports.
         'lookups_per_day' => 100,
+        // Profile pages and pictures asked of RSI in a minute, by all machines and queue workers together. Ten a minute
+        // are 14,400 a day: enough for more than a hundred thousand pilots who are each looked up once a month.
+        // People who verify a pilot are counted in it and do not wait; they alone may ask as often again. A minute is
+        // one of the clock: at the end of one and the start of the next, RSI can get both minutes' worth in seconds.
+        'requests_per_minute' => (int) env('KILLBOARD_RSI_REQUESTS_PER_MINUTE', 10),
+        // How long nothing is asked of RSI after it answered "too many requests" or "service unavailable" without
+        // saying for how long. When it says so, and that is longer, it gets what it asks for.
+        'pause_minutes' => 15,
         'timeout' => 8,
+    ],
+
+    // The site's own small copies of pilots' pictures and organizations' emblems, in a public bucket in Cloudflare R2.
+    // Its three secrets are in config/services.php. Without them no copy is made and pages show a letter.
+    'pictures' => [
+        'bucket' => env('PICTURES_BUCKET', 'sc-killboard-pictures'),
+        // Where everybody can read the bucket. Pages show pictures from here and from nowhere else.
+        'url' => env('PICTURES_URL', 'https://img.sc-killboard.com'),
+        // A picture is only ever downloaded from these hosts, which are RSI's own. One that a profile names elsewhere
+        // waits, with the copy the site has, and the log names its host once a day: add it here if it is RSI's.
+        'hosts' => ['robertsspaceindustries.com', 'cdn.robertsspaceindustries.com', 'media.robertsspaceindustries.com'],
+        // Pictures that wait for their copy are worked through this many a minute (pictures:catch-up), so that the
+        // look-ups of new pilots keep most of the pace above.
+        'catch_up_per_minute' => 3,
     ],
 
     'ships' => [

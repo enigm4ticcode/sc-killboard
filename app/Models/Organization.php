@@ -8,7 +8,12 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['spectrum_id', 'name', 'icon'])]
+/**
+ * A pilot's main organization, as their RSI profile shows it. "icon" is the address of its emblem on RSI. Pages
+ * never show it: they show the site's own copy, "picture_hash", which was made from the address in
+ * "picture_source" (App\Services\Pictures\Pictures).
+ */
+#[Fillable(['spectrum_id', 'name', 'icon', 'picture_hash', 'picture_source'])]
 class Organization extends Model
 {
     /** @use HasFactory<OrganizationFactory> */

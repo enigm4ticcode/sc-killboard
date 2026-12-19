@@ -11,6 +11,7 @@ use App\Models\PlayerGameId;
 use App\Models\Ship;
 use App\Models\User;
 use App\Services\Board;
+use App\Services\Pictures\Pictures;
 use App\Services\Sitemap;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -26,6 +27,7 @@ class Moderation
         private readonly KillMerger $merger,
         private readonly Pilots $pilots,
         private readonly Board $board,
+        private readonly Pictures $pictures,
         private readonly Sitemap $sitemap,
     ) {}
 
@@ -59,7 +61,7 @@ class Moderation
         $pilots = collect();
         $places = collect();
 
-        [$removed, $players] = DB::transaction(function () use ($report, $pilots, $places): array {
+        [$removed, $players, $copies] = DB::transaction(function () use ($report, $pilots, $places): array {
             $removed = 0;
             $players = collect();
             $ships = collect();
@@ -86,10 +88,12 @@ class Moderation
             );
 
             PlaceSighting::query()->where('user_id', $report->user_id)->delete();
-            $this->deleteUnused($players, $ships);
 
-            return [$removed, $players];
+            return [$removed, $players, $this->deleteUnused($players, $ships)];
         });
+
+        // After everything is stored: had that failed, the pilots would still be there and their pictures gone.
+        $copies->each(fn (string $hash) => $this->pictures->discard(Pictures::PILOTS, $hash));
 
         $this->board->refresh(pilots: $players->concat($pilots)->unique(), places: $places);
 
@@ -126,11 +130,14 @@ class Moderation
 
     /**
      * Takes a pilot's name, picture and organization off the board for good. Their kills stay, as those of a pilot
-     * without a name, and so will everything that is reported about them later. The lists for search engines are
+     * without a name, and so will everything that is reported about them later. The site's own copy of the picture
+     * is deleted from the bucket, unless another pilot shows the very same one. The lists for search engines are
      * built anew, so the name is in none of them any more.
      */
     public function anonymize(Player $player): void
     {
+        $copy = $player->picture_hash;
+
         $player->forceFill([
             'removed_key' => Player::removedKey($player->name),
             'name' => "Removed_Pilot_{$player->id}",
@@ -138,8 +145,11 @@ class Moderation
             'verified_at' => null,
             'organization_id' => null,
             'avatar' => null,
+            'picture_hash' => null,
+            'picture_source' => null,
         ])->save();
 
+        $this->pictures->discard(Pictures::PILOTS, $copy);
         $this->board->refresh(pilots: [$player->id]);
         $this->sitemap->refresh();
     }
@@ -166,19 +176,24 @@ class Moderation
      *
      * @param  Collection<int, int|null>  $players
      * @param  Collection<int, int|null>  $ships
+     * @return Collection<int, string> the site's own copies of the pictures of the pilots that are gone
      */
-    private function deleteUnused(Collection $players, Collection $ships): void
+    private function deleteUnused(Collection $players, Collection $ships): Collection
     {
-        Player::query()->whereKey($players->filter()->unique()->values())
+        $unused = Player::query()->whereKey($players->filter()->unique()->values())
             ->whereNull('user_id')->whereNull('removed_key')
             ->whereDoesntHave('kills')->whereDoesntHave('losses')
             ->whereNotIn('id', KillReport::query()->select('killer_id')->whereNotNull('killer_id'))
-            ->whereDoesntHave('gameIds', fn (Builder $query) => $query->whereNotNull('confirmed_at'))
-            ->delete();
+            ->whereDoesntHave('gameIds', fn (Builder $query) => $query->whereNotNull('confirmed_at'));
+
+        $copies = $unused->clone()->whereNotNull('picture_hash')->pluck('picture_hash');
+        $unused->delete();
 
         Ship::query()->whereKey($ships->filter()->unique()->values())->whereNull('details_synced_at')
             ->whereNotIn('id', Kill::query()->select('ship_id'))
             ->whereNotIn('id', Kill::query()->select('killer_ship_id')->whereNotNull('killer_ship_id'))
             ->delete();
+
+        return $copies;
     }
 }

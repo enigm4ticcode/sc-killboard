@@ -5,6 +5,8 @@
 # privacy page has to name that service first).
 # DATABASE_URL is set by "fly mpg attach". BACKUP_ENDPOINT, BACKUP_ACCESS_KEY_ID and BACKUP_SECRET_ACCESS_KEY switch the
 # backups on (README, "Backups").
+# PICTURES_ENDPOINT, PICTURES_ACCESS_KEY_ID and PICTURES_SECRET_ACCESS_KEY switch the site's own copies of pilot pictures
+# on (README, "Pilot pictures").
 app = 'sc-killboard'
 primary_region = 'iad'
 

@@ -309,6 +309,7 @@ return [
     'flash.verify.not_found' => 'RSI ne connaît aucun pilote de ce nom. Vérifie l’orthographe et réessaie.',
     'flash.verify.code_missing' => 'Nous n’avons pas trouvé ton code dans ce profil. Colle-le dans « Short bio », enregistre, attends une minute et relance la vérification.',
     'flash.verify.unreachable' => 'Le site RSI ne répond pas en ce moment. Ton code reste le même, alors réessaie simplement plus tard.',
+    'flash.verify.busy' => 'Nous vérifions beaucoup de profils sur le site RSI en ce moment. Ton code reste le même, alors réessaie dans une minute.',
 
     'error.home' => 'Voir les derniers kills',
     'error.again' => 'Réessayer',
@@ -344,7 +345,7 @@ return [
     'legal.data_5' => 'Nous pouvons bannir un compte qui signale de faux kills. Nous gardons alors son numéro de compte Discord pour qu’il reste banni.',
     'legal.kills' => 'Ce que montre le killboard',
     'legal.kills_1' => 'L’appli signale les destructions de vaisseaux qu’elle voit sur ton PC : les noms et les numéros des pilotes dans le jeu, les vaisseaux, le lieu et l’heure, et si tu étais toi-même aux commandes du vaisseau détruit peu avant. Elle n’envoie jamais ton fichier journal.',
-    'legal.kills_2' => 'Pour les pilotes présents sur le killboard, nous affichons aussi l’image publique et l’organisation principale de leur profil RSI.',
+    'legal.kills_2' => 'Pour les pilotes présents sur le killboard, nous affichons aussi l’image publique et l’organisation principale de leur profil RSI. Nous gardons notre propre petite copie de cette image et de l’emblème de l’organisation, et c’est cette copie que nous affichons. Nous ne consultons de nouveau un profil que lorsqu’un nouveau kill signalé nomme le pilote, au plus une fois par mois, ou lorsque quelqu’un prouve ici que le pilote est le sien. D’ici là, notre copie reste telle quelle, même si l’image a changé ou a été retirée sur RSI. Quand un pilote est retiré du killboard, nous supprimons sa copie. Un navigateur qui a déjà chargé l’image peut encore l’avoir, et le réseau qui distribue nos images peut la garder un certain temps pour quelqu’un qui en connaît l’adresse exacte.',
     'legal.kills_3' => 'Si ton pilote figure sur le killboard et que tu veux qu’il en soit retiré, écris-nous.',
     'legal.cookies' => 'Cookies',
     'legal.cookies_1' => 'Nous n’utilisons que les cookies dont le site a besoin : un pour maintenir ta connexion, un pour protéger les formulaires et un pour ta langue, si tu la choisis. C’est pourquoi il n’y a pas de bandeau de cookies.',

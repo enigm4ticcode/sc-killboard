@@ -4,6 +4,7 @@ namespace App\Services\Ships;
 
 use App\Enums\ShipKind;
 use App\Models\Ship;
+use App\Services\Rsi\Pace;
 use Generator;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -27,6 +28,8 @@ class ShipSource
     private const int PICTURE_WIDTH = 1280;
 
     private const string MATRIX_KEY = 'ships.matrix-pictures';
+
+    public function __construct(private readonly Pace $pace) {}
 
     /**
      * Every ship on the API's list, page by page and one request per second.
@@ -128,10 +131,19 @@ class ShipSource
     }
 
     /**
+     * The list is RSI's, so it is not asked for during a break RSI asked for (App\Services\Rsi\Pace). That counts
+     * as RSI not answering: the ship is looked at again later.
+     *
      * @return array<string, string> address by simplified ship name
+     *
+     * @throws ConnectionException|RequestException
      */
     private function allMatrixPictures(): array
     {
+        if ($this->pace->pausedFor() > 0) {
+            throw new ConnectionException('RSI asked for a break, and it is not over yet.');
+        }
+
         $ships = $this->http()->get(config('killboard.ships.matrix_url'))->throw()->json('data');
         $pictures = [];
 

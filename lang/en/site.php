@@ -306,6 +306,7 @@ return [
     'flash.verify.not_found' => 'RSI has no pilot by that name. Check the spelling and try again.',
     'flash.verify.code_missing' => 'We couldn’t find your code in that profile. Paste it into “Short bio”, save, wait a minute and check again.',
     'flash.verify.unreachable' => 'The RSI website isn’t answering right now. Your code stays the same, so just try again later.',
+    'flash.verify.busy' => 'We’re checking a lot of profiles on the RSI website right now. Your code stays the same, so try again in a minute.',
 
     'error.home' => 'Go to the latest kills',
     'error.again' => 'Try again',
@@ -341,7 +342,7 @@ return [
     'legal.data_5' => 'We can ban an account that reports false kills. We then keep its Discord account number, so that it stays banned.',
     'legal.kills' => 'What the board shows',
     'legal.kills_1' => 'The app reports ship kills it sees on your PC: the pilots’ names in the game, their game numbers, the ships, the place and the time, and whether you had been at the controls of the destroyed ship shortly before. It never sends your log file.',
-    'legal.kills_2' => 'For pilots on the board we also show the public picture and main organization from their RSI profile.',
+    'legal.kills_2' => 'For pilots on the board we also show the public picture and main organization from their RSI profile. We keep our own small copy of that picture and of the organization’s emblem, and show the copy. We look at a profile again only when a new kill is reported that names the pilot, at most once a month, or when somebody proves here that the pilot is theirs. Until then our copy stays as it is, also when the picture on RSI changed or was taken down. When a pilot is removed from the board, we delete their copy. A browser that has already loaded the picture may still have it, and the network that delivers our pictures may keep it for some time for somebody who knows its exact address.',
     'legal.kills_3' => 'If you are a pilot on the board and want to be removed, write to us.',
     'legal.cookies' => 'Cookies',
     'legal.cookies_1' => 'We only use cookies the site needs: one that keeps you signed in, one that protects forms, and one for your language if you choose it. That is why there is no cookie banner.',

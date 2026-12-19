@@ -11,16 +11,6 @@ use Illuminate\Support\Facades\Http;
 
 const SAMPLE_PROFILE = 'https://robertsspaceindustries.com/en/citizens/Sample_Vex';
 
-const VISIBLE_ORGANIZATION = <<<'HTML'
-    <div class="main-org right-col visibility-V"><span class="title">Main organization </span><div class="inner clearfix">
-        <div class="thumb"><a href="/orgs/TESTORG"><img src="/media/abc123/heap_infobox/Test-Logo.png" /></a></div>
-        <div class="info">
-            <p class="entry"><a href="/orgs/TESTORG" class="value data10">Test &amp;  Company</a></p>
-            <p class="entry"><span class="label">Spectrum Identification (SID)</span> <strong class="value">TESTORG</strong></p>
-        </div>
-    </div></div>
-    HTML;
-
 it('reads the picture, the bio and the main organization', function (): void {
     Http::fake(['robertsspaceindustries.com/en/citizens/sample_vex' => Http::response(
         rsiProfilePage(organization: VISIBLE_ORGANIZATION, bio: 'Hello [sc-killboard:ABCDEFGHJK]'),
@@ -123,7 +113,7 @@ it('changes nothing while RSI is down', function (Closure $answer): void {
 
     expect(fn () => RefreshPlayerProfile::dispatchSync($player))->toThrow(RsiUnreachable::class)
         ->and($player->fresh()->getAttributes())->toBe($before);
-})->with('rsi outages');
+})->with('rsi failures');
 
 it('keeps what it knows about a pilot RSI no longer has', function (): void {
     $player = Player::factory()->for(Organization::factory())->create(['name' => 'Sample_Vex', 'profile_checked_at' => null]);
@@ -134,14 +124,26 @@ it('keeps what it knows about a pilot RSI no longer has', function (): void {
     expect($player->fresh())->organization_id->not->toBeNull()->profile_checked_at->not->toBeNull();
 });
 
-dataset('rsi outages', [
-    'no connection' => [fn () => throw new ConnectionException('made-up outage')],
-    'server error' => [fn () => Http::response('', 500)],
-    'maintenance' => [fn () => Http::response('<h1>Maintenance</h1>', 503)],
-    'refused' => [fn () => Http::response('', 403)],
-    'another page' => [fn () => Http::response('<html><body><h1>Please wait</h1></body></html>')],
-    'empty page' => [fn () => Http::response('')],
-    'profile of another pilot' => [fn () => Http::response(rsiProfilePage(name: 'Example_Orrin'))],
-    'changed layout' => [fn () => Http::response(rsiProfilePage(organization: '<div class="main-org visibility-V"><b>Test Org</b></div>'))],
-    'no organization box' => [fn () => Http::response(rsiProfilePage(organization: ''))],
-]);
+/**
+ * Answers after which the look-up of a pilot is tried again soon, as a job that failed.
+ *
+ * @return array<string, array{Closure}>
+ */
+function rsiFailures(): array
+{
+    return [
+        'no connection' => [fn () => throw new ConnectionException('made-up outage')],
+        'server error' => [fn () => Http::response('', 500)],
+        'refused' => [fn () => Http::response('', 403)],
+        'another page' => [fn () => Http::response('<html><body><h1>Please wait</h1></body></html>')],
+        'empty page' => [fn () => Http::response('')],
+        'profile of another pilot' => [fn () => Http::response(rsiProfilePage(name: 'Example_Orrin'))],
+        'changed layout' => [fn () => Http::response(rsiProfilePage(organization: '<div class="main-org visibility-V"><b>Test Org</b></div>'))],
+        'no organization box' => [fn () => Http::response(rsiProfilePage(organization: ''))],
+    ];
+}
+
+dataset('rsi failures', rsiFailures());
+
+// After "service unavailable" a look-up waits with everybody else and has not failed (Pictures\PoliteToRsiTest).
+dataset('rsi outages', [...rsiFailures(), 'maintenance' => [fn () => Http::response('<h1>Maintenance</h1>', 503)]]);

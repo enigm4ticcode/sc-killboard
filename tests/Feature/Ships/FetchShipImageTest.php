@@ -3,6 +3,7 @@
 use App\Jobs\FetchShipImage;
 use App\Models\Ship;
 use App\Models\ShipImage;
+use App\Services\Rsi\Pace;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
@@ -204,6 +205,24 @@ it('keeps the old picture and tries again when a site is down', function (mixed 
     'no connection' => [fn () => Http::failedConnection(), ConnectionException::class],
     'half a picture' => [fn () => Http::response(substr(jpeg(), 0, 2000), 200, ['Content-Length' => '9000']), ConnectionException::class],
 ]);
+
+it('asks RSI for no ship list and no picture during a break RSI asked for, and looks again later', function (?string $namedPicture) {
+    fakePictureSites([
+        'matrix' => Http::response(['data' => [['name' => 'Asgard', 'media' => [['images' => ['slideshow_wide' => MATRIX_PICTURE]]]]]]),
+        MATRIX_PICTURE => fn () => Http::response(jpeg()),
+    ]);
+    $ship = Ship::factory()->create(['name' => 'Asgard', 'image_source_url' => $namedPicture]);
+    app(Pace::class)->pause();
+
+    expect(fn () => FetchShipImage::dispatchSync($ship))->toThrow(ConnectionException::class)
+        ->and(Http::recorded(fn ($request): bool => str_contains($request->url(), 'robertsspaceindustries.com')))->toHaveCount(0)
+        ->and($ship->fresh())->image_hash->toBeNull()->image_checked_at->toBeNull();
+
+    $this->travel(16)->minutes();
+    FetchShipImage::dispatchSync($ship);
+
+    expect($ship->fresh()->image_hash)->not->toBeNull();
+})->with(['a picture RSI\'s ship list names' => [null], 'a picture on RSI\'s hosts that the API names' => [MATRIX_PICTURE]]);
 
 it('uses another source while the first one is down, and looks again later', function () {
     fakePictureSites([

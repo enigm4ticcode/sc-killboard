@@ -1,5 +1,16 @@
 <?php
 
+/** The box of a profile page that shows the pilot's main organization, when the pilot does not hide it. */
+const VISIBLE_ORGANIZATION = <<<'HTML'
+    <div class="main-org right-col visibility-V"><span class="title">Main organization </span><div class="inner clearfix">
+        <div class="thumb"><a href="/orgs/TESTORG"><img src="/media/abc123/heap_infobox/Test-Logo.png" /></a></div>
+        <div class="info">
+            <p class="entry"><a href="/orgs/TESTORG" class="value data10">Test &amp;  Company</a></p>
+            <p class="entry"><span class="label">Spectrum Identification (SID)</span> <strong class="value">TESTORG</strong></p>
+        </div>
+    </div></div>
+    HTML;
+
 /**
  * A profile page as robertsspaceindustries.com sends it, reduced to what matters, about a made-up pilot.
  */
