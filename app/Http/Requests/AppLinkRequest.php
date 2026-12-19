@@ -10,9 +10,12 @@ class AppLinkRequest extends FormRequest
 {
     /**
      * A PC can have any name. Characters nobody can see are left out, so that the name on the page is the whole name.
+     * An app too old to report kills is not connected either: it has to update first.
      */
     protected function prepareForValidation(): void
     {
+        AppVersion::refuseOutdated($this->input('app_version'));
+
         $name = $this->input('device_name');
 
         if (is_string($name)) {

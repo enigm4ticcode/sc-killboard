@@ -72,32 +72,47 @@ func (s *shell) paint() {
 	menu.Add(frontend.Text("menu.open")).OnClick(func(*application.Context) { s.open(false) })
 	kills := menu.Add(frontend.Text("menu.kills")).SetEnabled(false)
 	kills.OnClick(func(*application.Context) { s.openPage(s.engine.Status().Account.KillsURL) })
-	menu.Add(frontend.Text("menu.settings")).OnClick(func(*application.Context) { s.open(true) })
+	settings := menu.Add(frontend.Text("menu.settings")).OnClick(func(*application.Context) { s.open(true) })
 	menu.AddSeparator()
 	menu.Add(frontend.Text("menu.quit")).OnClick(func(*application.Context) { s.app.Quit() })
 
-	var shown mood
+	var (
+		shown, shownTip string
+		before          engine.Status
+	)
 	for {
 		status := s.engine.Status()
 		now := moodOf(status)
+		// A version that has to be updated offers nothing but the update.
+		words := string(now)
+		if forced(status) {
+			words = "update_required"
+		}
 		application.InvokeSync(func() {
-			line.SetLabel(frontend.Text("menu." + string(now)))
+			line.SetLabel(frontend.Text("menu." + words))
 			kills.SetEnabled(status.Account.KillsURL != "")
+			kills.SetHidden(forced(status))
+			settings.SetHidden(forced(status))
 		})
 		if shown == "" {
 			tray.SetMenu(menu)
 		}
-		if now != shown {
-			shown = now
+		if string(now) != shown {
+			shown = string(now)
 			light, dark := trayIcons(now)
 			if runtime.GOOS == "darwin" && !s.app.Env.IsDarkMode() {
 				dark = light // Wails shows the last one there, whatever the menu bar looks like
 			}
 			tray.SetIcon(light)
 			tray.SetDarkModeIcon(dark)
-			tray.SetTooltip(frontend.Text("tray." + string(now)))
+		}
+		if words != shownTip {
+			shownTip = words
+			tray.SetTooltip(frontend.Text("tray." + words))
 		}
 		s.app.Event.Emit("state", s.state(status))
+		s.tellAboutUpdate(before, status)
+		before = status
 
 		select {
 		case <-s.app.Context().Done():

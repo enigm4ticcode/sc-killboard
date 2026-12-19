@@ -6,6 +6,7 @@ use App\Models\Kill;
 use App\Models\Organization;
 use App\Models\Player;
 use App\Models\Ship;
+use App\Services\Kills\AppVersion;
 use App\Services\Pictures\Pictures;
 use App\Services\Pictures\PictureStore;
 
@@ -114,15 +115,17 @@ final class Present
     }
 
     /**
-     * The newest Windows app; both fields are null until the first release is published.
+     * The newest Windows app (App\Services\AppReleases); both fields are null until the first release is published.
      *
      * @return array{version: string|null, url: string|null}
      */
     public static function release(): array
     {
+        $latest = AppVersion::latest();
+
         return [
-            'version' => config('killboard.app.version'),
-            'url' => config('killboard.app.download_url'),
+            'version' => $latest['version'] ?? null,
+            'url' => $latest['url'] ?? null,
         ];
     }
 

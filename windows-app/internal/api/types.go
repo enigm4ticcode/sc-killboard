@@ -157,3 +157,15 @@ type Release struct {
 	Version string `json:"version"`
 	URL     string `json:"url"`
 }
+
+// Newest is what the site says about the versions of the app (GET /release). Fields the site does not know are "".
+type Newest struct {
+	Version string `json:"version"`
+	// URL is the installer of Version, and SHA256 its checksum in hexadecimal.
+	URL    string `json:"url"`
+	SHA256 string `json:"sha256"`
+	// MinimumVersion is the oldest version that may report kills. An older one has to update first.
+	MinimumVersion string `json:"minimum_version"`
+	// PageURL is the download page, for an update the app cannot install itself.
+	PageURL string `json:"page_url"`
+}

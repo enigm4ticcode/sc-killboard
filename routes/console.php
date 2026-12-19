@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\RefreshAppReleases;
 use App\Jobs\RefreshServerStatus;
 use App\Jobs\RenameKillPlaces;
 use App\Models\AppLink;
@@ -37,6 +38,10 @@ Schedule::job(new RenameKillPlaces)->everyFifteenMinutes()->onOneServer()
     ->when(fn (): bool => app(PlaceRenamer::class)->hasNewCorrections());
 
 Schedule::job(new RefreshServerStatus)->everyFiveMinutes()->onOneServer();
+
+// A new release of the Windows app reaches the apps without a deploy. Six requests an hour, a tenth of what GitHub
+// allows without an account.
+Schedule::job(new RefreshAppReleases)->everyTenMinutes()->onOneServer();
 
 // The site's own copies of pilots' pictures: those that wait for a turn, and all from before the site made copies. A
 // few every minute, never a burst (App\Services\Rsi\Pace), and no process is started while there is nothing to do.

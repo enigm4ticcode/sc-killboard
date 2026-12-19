@@ -41,3 +41,27 @@ func TestThePageMayOnlyLoadItsOwnFiles(t *testing.T) {
 		t.Error("the page has no security policy")
 	}
 }
+
+func TestAForcedUpdateWaitsForTheEndOfTheGame(t *testing.T) {
+	usual := engine.Status{Update: &engine.Update{Version: "1.10.0"}}
+	forcedNow := engine.Status{Update: &engine.Update{Version: "1.10.0", Forced: true}}
+	inGame := func(s engine.Status) engine.Status { s.GameRunning = true; return s }
+
+	for name, test := range map[string]struct {
+		before, now engine.Status
+		open, tell  bool
+	}{
+		"forced outside the game":      {before: usual, now: forcedNow, open: true},
+		"forced during a game":         {before: inGame(usual), now: inGame(forcedNow), tell: true},
+		"the game ends":                {before: inGame(forcedNow), now: forcedNow, open: true},
+		"still forced":                 {before: forcedNow, now: forcedNow},
+		"still in the game":            {before: inGame(forcedNow), now: inGame(forcedNow)},
+		"forced at the start":          {before: engine.Status{}, now: forcedNow, open: true},
+		"an update that is not forced": {before: engine.Status{}, now: usual},
+		"no longer forced":             {before: forcedNow, now: usual},
+	} {
+		if open, tell := whenForced(test.before, test.now); open != test.open || tell != test.tell {
+			t.Errorf("%s: open %v, tell %v", name, open, tell)
+		}
+	}
+}

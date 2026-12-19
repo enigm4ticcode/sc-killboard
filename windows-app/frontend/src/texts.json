@@ -6,9 +6,11 @@
     "tray.recording": "SC Killboard is recording your kills",
     "tray.waiting": "SC Killboard is waiting for Star Citizen",
     "tray.attention": "SC Killboard needs you. Click to see why",
+    "tray.update_required": "SC Killboard needs an update. Click to install it",
     "menu.recording": "Recording your kills",
     "menu.waiting": "Waiting for Star Citizen",
     "menu.attention": "Needs your attention",
+    "menu.update_required": "Update needed",
     "menu.open": "Open SC Killboard",
     "menu.kills": "My kills on the website",
     "menu.settings": "Settings",
@@ -20,6 +22,10 @@
     "notify.loss_text": "Destroyed by {killer}.",
     "notify.tray": "SC Killboard keeps running",
     "notify.tray_text": "You find it next to the clock. Right-click it there to quit.",
+    "notify.update": "SC Killboard {version} is ready",
+    "notify.update_text": "Click here, then Update now, whenever it suits you.",
+    "notify.update_required": "SC Killboard needs an update",
+    "notify.update_required_text": "It sends no kills until then. Update after this game and it still finds them.",
 
     "fatal.text": "SC Killboard can’t start. Restart your PC and try again. If that doesn’t help, download SC Killboard from the website again and install it over this one.",
 
@@ -110,7 +116,13 @@
     "kill.open": "Show on the website",
 
     "update.text": "Version {version} is ready.",
-    "update.button": "Download",
+    "update.button": "Update now",
+    "update.downloading": "Downloading the update: {progress}%",
+    "update.installing": "Installing. SC Killboard closes and opens again by itself.",
+    "update.failed_offline": "The download stopped. Check that this PC is online, then try again.",
+    "update.failed_damaged": "The download arrived damaged, so it was deleted. Try again.",
+    "update.failed_install": "The update could not be installed. Download it from the website and open it.",
+    "update.again": "Try again",
 
     "settings.log": "Game.log",
     "settings.log_text": "The game writes your kills into this file.",

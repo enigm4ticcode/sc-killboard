@@ -46,6 +46,16 @@ it('refuses a link request it cannot read', function (array $body, string $field
     'strange version' => [['app_version' => 'latest'], 'app_version'],
 ]);
 
+it('does not connect an app too old to report kills', function (): void {
+    config()->set('killboard.app', [...config('killboard.app'), 'minimum_version' => '1.2.0', 'version' => '1.3.0', 'download_url' => 'https://example.com/app.exe']);
+
+    $this->postJson('/api/app/v1/links', ['device_name' => 'Test-PC', 'app_version' => '1.1.9'])
+        ->assertStatus(426)
+        ->assertJson(['error' => 'update_required', 'latest' => ['version' => '1.3.0', 'url' => 'https://example.com/app.exe']]);
+
+    expect(AppLink::query()->count())->toBe(0);
+});
+
 it('accepts a PC with any name and shows what can be seen of it', function (string $name, string $shown): void {
     $this->postJson('/api/app/v1/links', ['device_name' => $name, 'app_version' => '1.0.0'])->assertCreated();
 
@@ -130,12 +140,12 @@ it('slows down whoever starts links all the time', function (): void {
         ->assertHeader('Retry-After');
 });
 
-it('protects everything but connecting', function (): void {
+it('protects everything but connecting and the newest version', function (): void {
     $open = collect(Route::getRoutes()->getRoutes())
         ->filter(fn ($route): bool => str_starts_with($route->uri(), 'api/') && ! in_array('auth:sanctum', $route->gatherMiddleware(), true))
         ->map(fn ($route): string => $route->uri())
         ->values()
         ->all();
 
-    expect($open)->toBe(['api/app/v1/links', 'api/app/v1/links/token']);
+    expect($open)->toBe(['api/app/v1/release', 'api/app/v1/links', 'api/app/v1/links/token']);
 });

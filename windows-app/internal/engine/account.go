@@ -8,6 +8,7 @@ import (
 
 	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/api"
 	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/settings"
+	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/update"
 )
 
 // StartLink asks the site for a code. The person approves it on the page at ConnectURL, and the engine connects
@@ -31,10 +32,7 @@ func (e *Engine) StartLink(ctx context.Context) (Link, error) {
 	if err != nil {
 		var update *api.UpdateRequiredError
 		if errors.As(err, &update) {
-			e.mu.Lock()
-			e.updateRequired = update
-			e.mu.Unlock()
-			e.change()
+			e.refused(update)
 		}
 		return Link{}, err
 	}
@@ -186,11 +184,44 @@ func (e *Engine) tellSession(token string, session api.Session, err error) {
 	case err == nil:
 		e.session = session
 		e.obey(session.LogOnly)
+		if e.sessionKnowsMore(session) {
+			signal(e.checkUpdate)
+		}
 	case errors.Is(err, api.ErrUnauthorized):
 		e.revoked = true
 	case errors.As(err, &update):
+		before := e.forced()
 		e.updateRequired = update
+		signal(e.checkUpdate)
+		defer e.forcedChanged(before, true)
 	}
+}
+
+// sessionKnowsMore tells whether the session names a newer version, or a higher minimum, than the last answer about
+// the versions. Before the first answer it does not matter: that comes soon after the start anyway. e.mu is held.
+func (e *Engine) sessionKnowsMore(session api.Session) bool {
+	if e.newest == nil {
+		return false
+	}
+	latest := ""
+	if session.Latest != nil {
+		latest = session.Latest.Version
+	}
+
+	return update.Newer(latest, e.newest.Version) || update.Newer(session.MinimumVersion, e.newest.MinimumVersion)
+}
+
+// refused learns that the site no longer takes kills from this version, and asks at once which one it wants. That
+// lasts until the app is updated or started again, whatever later answers say, so that the two can never take turns.
+func (e *Engine) refused(answer *api.UpdateRequiredError) {
+	e.mu.Lock()
+	before := e.forced()
+	e.updateRequired = answer
+	e.mu.Unlock()
+
+	signal(e.checkUpdate)
+	e.forcedChanged(before, true)
+	e.change()
 }
 
 // obey remembers whether the site lets the app use telemetry. e.mu is held.
@@ -222,6 +253,9 @@ func (e *Engine) send(ctx context.Context, reports []api.Report) ([]api.Result, 
 	if token == "" {
 		return nil, api.ErrUnauthorized
 	}
+	if e.isForced() {
+		return nil, errStillForced
+	}
 
 	results, err := e.api.SendKills(ctx, token, reports)
 	if errors.Is(err, api.ErrUnauthorized) {
@@ -247,7 +281,9 @@ func (e *Engine) answered(sent []api.Report, results []api.Result, err error) {
 		refused     *api.RefusedError
 	)
 	pilot := sent[0].Pilot.Name
+	tooOld := false
 	switch {
+	case errors.Is(err, errStillForced): // nothing was sent
 	case err == nil:
 		e.offline, e.updateRequired = false, nil
 		if e.nameTakenPilot == pilot {
@@ -261,7 +297,7 @@ func (e *Engine) answered(sent []api.Report, results []api.Result, err error) {
 	case errors.As(err, &nameTaken):
 		e.offline, e.nameTaken, e.nameTakenPilot = false, nameTaken, pilot
 	case errors.As(err, &update):
-		e.offline, e.updateRequired = false, update
+		e.offline, tooOld = false, true
 	case errors.Is(err, api.ErrUnauthorized):
 		e.offline = false
 	case errors.As(err, &refused), errors.As(err, &rateLimited):
@@ -272,6 +308,9 @@ func (e *Engine) answered(sent []api.Report, results []api.Result, err error) {
 		e.log.Warn("the site cannot be reached", "error", err)
 	}
 	e.mu.Unlock()
+	if tooOld {
+		e.refused(update)
+	}
 	e.change()
 
 	for _, kill := range news {
@@ -308,7 +347,7 @@ func (e *Engine) givenUp(keys []string) {
 	e.change()
 }
 
-// Retry sends waiting kills now instead of later.
+// Retry sends waiting kills now instead of later. A version the site has refused sends nothing until it is updated.
 func (e *Engine) Retry() {
 	e.sender.Restart()
 	signal(e.refreshSession)

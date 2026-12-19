@@ -25,7 +25,7 @@ class SessionController extends Controller
                 'name' => $player->name,
                 'verified' => $player->verified_at !== null,
             ]),
-            'minimum_version' => config('killboard.app.minimum_version'),
+            'minimum_version' => AppVersion::minimum(),
             'latest' => AppVersion::latest(),
             // The button "My kills on the website". The account page lists the pilots of somebody with several.
             'kills_url' => $pilots->count() === 1 ? route('players.show', $pilots->first()->name) : route('account'),

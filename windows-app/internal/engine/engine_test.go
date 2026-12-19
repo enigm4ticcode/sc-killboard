@@ -19,10 +19,12 @@ import (
 	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/fakegame"
 	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/game"
 	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/telemetry"
+	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/update"
 )
 
 func init() {
 	pollEvery, lookEvery, sessionRetry, frameEvery = 20*time.Millisecond, 60*time.Millisecond, 50*time.Millisecond, 10*time.Millisecond
+	firstUpdateCheck, updateRetry = 10*time.Millisecond, 50*time.Millisecond
 }
 
 // board plays the killboard.
@@ -34,6 +36,7 @@ type board struct {
 	expired  bool
 	logOnly  bool                             // the site has switched telemetry off for everybody
 	refuse   func(w http.ResponseWriter) bool // answers /kills instead of the board when it returns true
+	newest   map[string]any                   // the answer about the versions; nil answers 503
 	kills    map[string]api.Kill
 	requests []string
 }
@@ -42,6 +45,13 @@ func newBoard(t *testing.T) *board {
 	t.Helper()
 	b := &board{token: "1|made-up-token", kills: map[string]api.Kill{}}
 	routes := http.NewServeMux()
+	routes.HandleFunc("GET /api/app/v1/release", func(w http.ResponseWriter, r *http.Request) {
+		if b.newest == nil {
+			reply(w, 503, nil)
+			return
+		}
+		reply(w, 200, b.newest)
+	})
 	routes.HandleFunc("POST /api/app/v1/links", func(w http.ResponseWriter, r *http.Request) {
 		reply(w, 201, map[string]any{"device_code": "device", "user_code": "KRT-4921", "connect_url": b.URL + "/connect?code=KRT-4921", "interval": 0, "expires_in": 900})
 	})
@@ -102,6 +112,12 @@ func newBoard(t *testing.T) *board {
 		routes.ServeHTTP(w, r)
 	}))
 	t.Cleanup(b.Close)
+	b.set(func() {
+		b.newest = map[string]any{
+			"version": "1.10.0", "url": update.Origin + "1.10.0/SC-Killboard-Setup-1.10.0.exe", "sha256": strings.Repeat("a", 64),
+			"minimum_version": "0.1.0", "page_url": b.URL + "/app",
+		}
+	})
 
 	return b
 }
@@ -281,8 +297,8 @@ func TestTheWholeEvening(t *testing.T) {
 			if status.Pilot == nil || *status.Pilot != (Pilot{"Sample_Vex", true}) || status.GameLog.Channel != "LIVE" || status.GameLog.Version != version || !status.GameLog.Automatic {
 				t.Errorf("got %+v and %+v", status.Pilot, status.GameLog)
 			}
-			if status.NewVersion == nil || status.NewVersion.Version != "1.10.0" {
-				t.Errorf("new version is %+v", status.NewVersion)
+			if status.Update == nil || status.Update.Version != "1.10.0" || status.Update.Forced || status.Update.URL != b.URL+"/app" {
+				t.Errorf("the update is %+v", status.Update)
 			}
 			for i, want := range []api.Role{api.RoleVictim, api.RoleKiller, api.RoleWitness, api.RoleKiller} {
 				if got := status.Kills[i]; got.Role != want || got.Status != api.StatusRecorded || got.URL != b.URL+"/kills/1" {
@@ -517,10 +533,18 @@ func TestProblemsWithTheSite(t *testing.T) {
 
 	refuse(426, map[string]any{"error": "update_required", "message": "Please update.", "latest": map[string]any{"version": "2.0.0", "url": b.URL + "/app"}})
 	kill("03")
-	if got := p.untilProblem(t, ProblemUpdateRequired); got.Problem.URL != b.URL+"/app" {
-		t.Fatalf("got %+v", got.Problem)
+	if got := p.untilProblem(t, ProblemUpdateRequired); got.Problem.URL != b.URL+"/app" || got.Update == nil || !got.Update.Forced {
+		t.Fatalf("got %+v and %+v", got.Problem, got.Update)
 	}
-	accept()
+	// A refused version waits for its update. The next start sends the kill, with those it reads in the log again.
+	b.set(func() { b.refuse = nil })
+	p.Retry()
+	if got := p.Status(); got.Waiting != 1 || got.Problem == nil || got.Problem.Code != ProblemUpdateRequired {
+		t.Fatalf("a refused version goes on: %+v with %d waiting", got.Problem, got.Waiting)
+	}
+	p.Stop()
+	p.start(t, b, nil)
+	p.until(t, "sent after the start", func(s Status) bool { return len(s.Kills) == 3 && s.Waiting == 0 && s.Problem == nil })
 
 	b.set(func() { b.token = "2|another-token" })
 	kill("04")
@@ -807,16 +831,5 @@ func TestTheStatusIsPublishedOncePerChange(t *testing.T) {
 	}
 	if content, _ := json.Marshal(seen[0]); !strings.Contains(string(content), `"kills":[]`) {
 		t.Fatalf("the window wants an empty list, got %s", content)
-	}
-}
-
-func TestNewer(t *testing.T) {
-	for _, test := range []struct {
-		version, than string
-		want          bool
-	}{{"1.10.0", "1.9.2", true}, {"1.0.0", "1.0.0", false}, {"1.0.0", "1.0.1", false}, {"v2.0", "1.9.9", true}, {"", "1.0.0", false}, {"1.0.0", "dev", true}} {
-		if got := newer(test.version, test.than); got != test.want {
-			t.Errorf("%q newer than %q: %v", test.version, test.than, got)
-		}
 	}
 }

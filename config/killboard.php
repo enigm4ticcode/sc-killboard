@@ -37,11 +37,16 @@ return [
     ],
 
     'app' => [
-        // Shown on the download page; null until the first release is published.
+        // The newest app comes from GitHub (App\Services\AppReleases). These two stand in while GitHub has never named
+        // a release; null shows "not yet" on the download page.
         'download_url' => env('KILLBOARD_APP_DOWNLOAD_URL'),
         'version' => env('KILLBOARD_APP_VERSION'),
-        // Reports from older app versions are refused with a plain "please update".
+        // Older apps may not report kills or connect, and show nothing but the update: a forced update. A release
+        // whose notes say "Update: forced" raises it to its own version.
         'minimum_version' => env('KILLBOARD_APP_MINIMUM_VERSION', '0.1.0'),
+        // Releases are tagged "windows-v1.2.3" (.github/workflows/windows-app.yml). Asked every ten minutes.
+        'releases_url' => 'https://api.github.com/repos/enigm4ticcode/sc-killboard/releases',
+        'github_timeout' => 10,
         'link_minutes' => 15,
         // Every app then uses Game.log alone and leaves the game's telemetry out: for the day CIG takes it away from
         // players. Kills come from Game.log anyway; telemetry adds the ship flown and a more exact place.

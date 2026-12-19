@@ -11,7 +11,7 @@ use Illuminate\Support\ServiceProvider;
 class RateLimitServiceProvider extends ServiceProvider
 {
     /** Requests a minute, counted per visitor. */
-    private const PER_CLIENT = ['pages' => 240, 'sign-in' => 10, 'search' => 60, 'suggestions' => 120, 'app-link' => 10, 'app-link-poll' => 60];
+    private const PER_CLIENT = ['pages' => 240, 'sign-in' => 10, 'search' => 60, 'suggestions' => 120, 'app-link' => 10, 'app-link-poll' => 60, 'app-release' => 30];
 
     /** Requests a minute, counted per signed-in person. */
     private const PER_USER = ['app-api' => 120, 'connect' => 20, 'verify' => 6];

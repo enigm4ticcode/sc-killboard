@@ -26,6 +26,9 @@ type Settings struct {
 	SetupDone bool `json:"setup_done"`
 	// ToldAboutTray means that the person knows that the app goes on without its window.
 	ToldAboutTray bool `json:"told_about_tray"`
+	// ToldUpdate is the newest version a notification has said is ready; ToldForcedUpdate the one it said is needed.
+	ToldUpdate       string `json:"told_update,omitempty"`
+	ToldForcedUpdate string `json:"told_forced_update,omitempty"`
 }
 
 func defaults() Settings {

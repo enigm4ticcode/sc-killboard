@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { useAction, useApp } from '../app';
 import community from '../assets/made-by-the-community.webp';
 import { t, type TextKey } from '../text';
+import UpdateNote from './UpdateNote.vue';
 
 const { state } = useApp();
 const log = useAction();
@@ -113,10 +114,7 @@ async function set(method: 'SetStartWithWindows' | 'SetNotifications' | 'SetLogO
 
         <section class="block">
             <p>{{ t('settings.version', { version: state.version }) }}</p>
-            <p v-if="state.newVersion">
-                {{ t('update.text', { version: state.newVersion.version }) }}
-                <button type="button" class="link" @click="account.run('OpenPage', 'update')">{{ t('update.button') }}</button>
-            </p>
+            <UpdateNote />
             <div class="fan">
                 <img :src="community" alt="Star Citizen, made by the community" width="72" height="72" />
                 <div>

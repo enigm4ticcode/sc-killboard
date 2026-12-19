@@ -5,7 +5,6 @@ namespace App\Http\Requests;
 use App\Models\Player;
 use App\Services\Kills\AppVersion;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -32,15 +31,7 @@ class KillReportRequest extends FormRequest
      */
     protected function prepareForValidation(): void
     {
-        $version = $this->input('app_version');
-
-        if (is_string($version) && preg_match(AppVersion::PATTERN, $version) === 1 && AppVersion::isOutdated($version)) {
-            throw new HttpResponseException(response()->json([
-                'error' => 'update_required',
-                'message' => 'This version of the app is too old. Update it to keep reporting kills.',
-                'latest' => AppVersion::latest(),
-            ], 426));
-        }
+        AppVersion::refuseOutdated($this->input('app_version'));
 
         $this->refuseFlood();
     }
