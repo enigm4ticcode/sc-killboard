@@ -123,5 +123,11 @@ gh attestation verify .\SC-Killboard-Setup-<version>.exe --repo enigm4ticcode/sc
 
 It says the verification succeeded only for a file that this workflow built.
 
+You can also build the installer yourself and compare. The same source gives the same
+installer, byte for byte, and each release's workflow checks this by building it a second
+time on another machine. With Docker and the repository at the release's tag, run
+`windows-app/build/build.sh <version> https://sc-killboard.com`: the installer in
+`windows-app/dist/` has the release's checksum.
+
 The installer is not signed yet, so Windows may say "Windows protected your PC" when it
 starts. Choose "More info", then "Run anyway".

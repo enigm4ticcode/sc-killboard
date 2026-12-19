@@ -16,6 +16,13 @@ numbers keep to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Sigstore. It shows that the installer was built by this repository's workflow from the
   release's tag. [SECURITY.md](../SECURITY.md#check-the-installer) says how to check it.
 
+### Changed
+
+- The same source gives the same installer, byte for byte: the installer leaves out the
+  files' dates, and NSIS's version is fixed. Each build is built a second time on another
+  machine and compared. [SECURITY.md](../SECURITY.md#check-the-installer) says how to build
+  it yourself and compare.
+
 ## [0.3.0] - 2026-12-19
 
 A forced update: older versions stop sending kills until they are updated. Their kills wait

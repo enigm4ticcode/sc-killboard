@@ -112,6 +112,31 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # The installer is the same, byte for byte, every time it is built from the same source. This job builds it again on
+  # another machine, from nothing, and fails when one byte differs from the installer the job installer built.
+  same-bytes:
+    name: The same installer, built again
+    needs: [version, installer]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build it again
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: windows-app/build/build.sh "$VERSION" "$SITE"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: built
+          path: first
+      - name: Compare the two
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          file="SC-Killboard-Setup-$VERSION.exe"
+          sha256sum "first/$file" "windows-app/dist/$file" | tee -a "$GITHUB_STEP_SUMMARY"
+          cmp "first/$file" "windows-app/dist/$file"
+
   windows:
     name: On Windows (tests, install, start, uninstall)
     needs: installer
@@ -203,7 +228,7 @@ jobs:
   release:
     name: Release
     if: startsWith(github.ref, 'refs/tags/windows-v')
-    needs: [test, windows]
+    needs: [test, windows, same-bytes]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
