@@ -1,0 +1,78 @@
+# CodeQL: GitHub's code analysis. It reads the code for known kinds of security mistakes,
+# such as text from outside that reaches a page or a command unchecked, and puts what it
+# finds under Security, Code scanning. It looks at the pages and the app's window
+# (JavaScript and TypeScript), the Windows app (Go) and these workflows. CodeQL does not
+# read PHP; the site's PHP is covered by its tests and by composer audit in CI.
+#
+# It runs on every pull request to main, on every push to main and each Monday. It blocks
+# nothing: a finding is shown on the pull request and under Security.
+#
+# Every action is pinned to a full commit; the comment beside it is its version.
+
+name: CodeQL
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '41 4 * * 1'
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions: {}
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # To put the findings under Security, Code scanning.
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: actions
+            build-mode: none
+          - language: javascript-typescript
+            build-mode: none
+          - language: go
+            build-mode: manual
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: matrix.language == 'go'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: windows-app/go.mod
+          cache-dependency-path: windows-app/go.sum
+      - if: matrix.language == 'go'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: windows-app/frontend/package-lock.json
+      # The app's window is built into the program, so it is built first.
+      - if: matrix.language == 'go'
+        name: Build the app's window
+        run: npm ci --no-audit --no-fund && npm run build
+        working-directory: windows-app/frontend
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+      # The app is built for Windows, where it runs, so that CodeQL sees its Windows code.
+      - if: matrix.language == 'go'
+        name: Build the app
+        run: GOOS=windows go build ./...
+        working-directory: windows-app
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:${{ matrix.language }}

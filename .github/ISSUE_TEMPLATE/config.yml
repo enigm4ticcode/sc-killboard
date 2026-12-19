@@ -1,0 +1,7 @@
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/enigm4ticcode/sc-killboard/security/advisories/new
+    about: Privately, never in an issue. SECURITY.md says what counts and what happens next.
+  - name: A false kill, or take me off the board
+    url: https://sc-killboard.com/legal
+    about: Write to the site at the address on its legal page.
