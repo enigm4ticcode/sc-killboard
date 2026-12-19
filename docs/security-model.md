@@ -91,8 +91,10 @@ one is a security problem: [SECURITY.md](../SECURITY.md#what-counts) says how to
 - **Protection on a PC that is not yours alone.** The app runs as you and keeps its token where
   Windows keeps your credentials. Programs that run under your Windows account can do what you
   can do.
-- **A signed installer.** The installer carries no code signature yet, so Windows may warn you.
-  [SECURITY.md](../SECURITY.md#what-the-app-does-to-stay-safe) says how to check its SHA-256.
+- **No warning from Windows at first.** From the release after 0.3.0 on, the app and its
+  installer are signed, but Windows may still warn about a program it has seen on few PCs.
+  [SECURITY.md](../SECURITY.md#check-the-installer) says how to check the signature and the
+  SHA-256.
 - **A key on every connected PC.** A PC connected by a version of the app from before requests
   were signed has a token without a key, and the site lets its requests through unsigned.
   Disconnect it and connect it again to give it a key.
