@@ -15,6 +15,9 @@ numbers keep to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Each release carries a build provenance attestation, signed through GitHub Actions and
   Sigstore. It shows that the installer was built by this repository's workflow from the
   release's tag. [SECURITY.md](../SECURITY.md#check-the-installer) says how to check it.
+- The app and its installer carry a Windows code signature, made with Microsoft Artifact
+  Signing, so Windows names their publisher. Right-click the installer, then Properties,
+  Digital Signatures, to see it.
 
 ### Changed
 
