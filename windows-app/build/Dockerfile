@@ -22,7 +22,9 @@ RUN CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -tags production 
 RUN cp "$(go list -m -f '{{.Dir}}' github.com/wailsapp/wails/v3)/internal/commands/webview2/MicrosoftEdgeWebview2Setup.exe" /out/
 
 FROM --platform=$BUILDPLATFORM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS installer
-RUN apt-get update && apt-get install --yes --no-install-recommends nsis
+# NSIS's version is fixed, so that the same source gives the same installer. When Debian replaces it, the build stops
+# here: raise both numbers to the new version.
+RUN apt-get update && apt-get install --yes --no-install-recommends nsis=3.11-1 nsis-common=3.11-1
 WORKDIR /src
 COPY --from=app /out ./
 COPY --from=app /src/build/notice.txt /src/cmd/sc-killboard/icons/app.ico ./

@@ -3,6 +3,8 @@
 
 Unicode true
 SetCompressor /SOLID lzma
+# Leave out the files' dates, which change with every build, so that the same source gives the same installer.
+SetDateSave off
 ManifestDPIAware true
 RequestExecutionLevel user
 
