@@ -883,8 +883,8 @@ it('shows a new kill at once', function (): void {
 
 it('looks up profiles in the background, and only when that is due', function (): void {
     Http::fake();
-    Player::factory()->create(['name' => 'Test-Maru', 'profile_checked_at' => now()->subDays(6)]);
-    Player::factory()->create(['name' => 'Example_Orrin', 'profile_checked_at' => now()->subDays(8)]);
+    Player::factory()->create(['name' => 'Test-Maru', 'profile_checked_at' => now()->subDays(29)]);
+    Player::factory()->create(['name' => 'Example_Orrin', 'profile_checked_at' => now()->subDays(31)]);
 
     reportKills(User::factory()->create(), ORRIN, destroyed());
 

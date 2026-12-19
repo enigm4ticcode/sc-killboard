@@ -306,6 +306,7 @@ return [
     'flash.verify.not_found' => 'Bei RSI gibt es keinen Piloten mit diesem Namen. Prüf die Schreibweise und versuch es noch einmal.',
     'flash.verify.code_missing' => 'Wir haben deinen Code in diesem Profil nicht gefunden. Füge ihn bei „Short bio“ ein, speichere, warte eine Minute und lass dein Profil noch einmal prüfen.',
     'flash.verify.unreachable' => 'Die RSI-Website antwortet gerade nicht. Dein Code bleibt gleich, versuch es also einfach später noch einmal.',
+    'flash.verify.busy' => 'Wir prüfen gerade sehr viele Profile auf der RSI-Website. Dein Code bleibt gleich, versuch es also in einer Minute noch einmal.',
 
     'error.home' => 'Zu den neuesten Abschüssen',
     'error.again' => 'Noch einmal versuchen',
@@ -341,7 +342,7 @@ return [
     'legal.data_5' => 'Ein Konto, das falsche Abschüsse meldet, können wir sperren. Dann behalten wir seine Discord-Kontonummer, damit es gesperrt bleibt.',
     'legal.kills' => 'Was das Killboard zeigt',
     'legal.kills_1' => 'Die App meldet Schiffsabschüsse, die sie auf deinem PC sieht: die Namen und Nummern der Piloten im Spiel, die Schiffe, den Ort und die Zeit, und ob du kurz zuvor selbst am Steuer des zerstörten Schiffs gesessen hast. Deine Logdatei sendet sie nie.',
-    'legal.kills_2' => 'Bei Piloten auf dem Killboard zeigen wir außerdem das öffentliche Bild und die Hauptorganisation aus ihrem RSI-Profil.',
+    'legal.kills_2' => 'Bei Piloten auf dem Killboard zeigen wir außerdem das öffentliche Bild und die Hauptorganisation aus ihrem RSI-Profil. Wir speichern davon und vom Emblem der Organisation eine eigene kleine Kopie und zeigen diese Kopie. Ein Profil sehen wir uns erst wieder an, wenn ein neuer Abschuss gemeldet wird, der den Piloten nennt, und dann höchstens einmal im Monat, oder wenn jemand hier beweist, dass der Pilot ihm gehört. Bis dahin bleibt unsere Kopie, wie sie ist, auch wenn das Bild bei RSI geändert oder entfernt wurde. Wird ein Pilot vom Killboard entfernt, löschen wir seine Kopie. Ein Browser, der das Bild schon geladen hat, kann es weiterhin haben, und das Netzwerk, das unsere Bilder ausliefert, kann es noch einige Zeit für jemanden bereithalten, der die genaue Adresse kennt.',
     'legal.kills_3' => 'Wenn du als Pilot auf dem Killboard stehst und entfernt werden möchtest, schreib uns.',
     'legal.cookies' => 'Cookies',
     'legal.cookies_1' => 'Wir verwenden nur Cookies, die die Website braucht: eines, das dich angemeldet hält, eines, das Formulare schützt, und eines für deine Sprache, wenn du sie auswählst. Deshalb gibt es hier kein Cookie-Banner.',

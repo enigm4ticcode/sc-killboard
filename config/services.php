@@ -21,4 +21,11 @@ return [
         'secret' => env('BACKUP_SECRET_ACCESS_KEY'),
     ],
 
+    // The key that may write to the public bucket with pilots' pictures (config/killboard.php, "pictures").
+    'pictures' => [
+        'endpoint' => env('PICTURES_ENDPOINT'),
+        'key' => env('PICTURES_ACCESS_KEY_ID'),
+        'secret' => env('PICTURES_SECRET_ACCESS_KEY'),
+    ],
+
 ];

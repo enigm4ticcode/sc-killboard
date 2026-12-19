@@ -113,6 +113,32 @@ Whatever was taken back since that copy is there again: accounts banned or delet
 
 A bigger database: Fly's dashboard, Managed Postgres, `sc-killboard-db`, Settings, "Update Configuration". The address stays the same. From "Basic" on, Fly keeps backups for 10 days and can go back to any moment.
 
+### Pilot pictures
+
+The site keeps its own small copies of pilot pictures and organization emblems in a public bucket in Cloudflare R2, and pages show only those: a browser never asks RSI for a picture. A copy is made when a pilot's profile is looked up. That happens when a new report names the pilot, at most once in 30 days, and when somebody verifies the pilot; nothing looks at a profile by itself. A copy is made again only when the profile names another picture. The old file is deleted a quarter of an hour later, when no list on the site names it any more, and the file of a pilot who is removed from the board at once.
+
+A deleted file is gone from the bucket, but not from a browser that has loaded it, and Cloudflare's cache may go on handing it out to somebody who has its address. The files tell that cache to keep them for a day at most (`s-maxage`); to end it at once, purge the file's address in Cloudflare's dashboard.
+
+Everything the site asks of RSI in the background keeps one pace, 10 requests in a minute of the clock for all machines together (`KILLBOARD_RSI_REQUESTS_PER_MINUTE`). A person who verifies a pilot takes a turn too, without waiting for it, and people alone may ask as often again: RSI gets 20 requests in a minute at the very most, and where one minute ends and the next begins, for a few seconds, what two minutes allow. When RSI answers "too many requests" or "service unavailable", the site asks it nothing for as long as RSI says, and for 15 minutes at least; the look-ups wait in the queue.
+
+When RSI refuses (401 or 403) three different pictures in a row, the site asks for no picture for 15 minutes, then for an hour, then for a day at a time, until RSI sends one again, and the log says so each time. The same goes for profile pages, except that they are asked for again after an hour at the latest, because somebody may be waiting to verify a pilot. Only what was refused waits: refused pictures stop no look-up, and neither stops the status page or the ship list. One refused picture or profile alone starts no break.
+
+A copy goes when the profile names no picture any more, when RSI answers "not found" or "gone" for it, and when what RSI sends is a picture the site cannot use. A picture that RSI fails to send for any other reason keeps the copy it has, and its address is left alone for an hour, then a day, then a week, then a month at a time. A picture on a host that is not among `pictures.hosts` in `config/killboard.php` is not asked for and keeps its copy as well; the log names that host once a day, and once the host is added there the picture is fetched. `pictures:catch-up` runs every minute while something waits: it copies the pictures from before this was set up, three a minute.
+
+To set it up, once, in Cloudflare under R2 object storage:
+
+1. Create the bucket `sc-killboard-pictures` and, in its settings, connect the custom domain `img.sc-killboard.com`. With other names, set `PICTURES_BUCKET` and `PICTURES_URL` in `fly.toml`.
+2. Under "Manage API tokens", create an account token with "Object Read & Write" for this bucket only.
+3. Run `fly secrets import -a sc-killboard`, paste these lines with the values Cloudflare shows, and end with Ctrl+D:
+
+```
+PICTURES_ENDPOINT=https://<account id>.r2.cloudflarestorage.com
+PICTURES_ACCESS_KEY_ID=<access key id>
+PICTURES_SECRET_ACCESS_KEY=<secret access key>
+```
+
+Without these three the site runs, asks nobody for a picture and shows the first letter of a name. `PICTURES_ENDPOINT` is the address of the account and nothing else: with `https://` before it and without the bucket's name after it. Written another way, no picture is copied, and the log and `artisan pictures:catch-up` say so. The bucket needs no lifecycle rule and must have no bucket lock: the site deletes a copy itself when nobody on the board shows it any more.
+
 ### Without telemetry
 
 Kills always come from Game.log; the game's telemetry only adds the ship flown and a more exact place. Should CIG take it away from players, this makes every app leave it alone within the hour, without an update:

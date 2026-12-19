@@ -3,6 +3,7 @@
 use App\Http\Middleware\SetLocale;
 use App\Jobs\RefreshServerStatus;
 use App\Models\Kill;
+use App\Services\Rsi\Pace;
 use App\Services\ServerStatus;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\DB;
@@ -92,6 +93,20 @@ it('keeps the last known status for a while when the status page is down', funct
 
     $this->travel(20)->minutes();
     expect(app(ServerStatus::class)->current())->toBe('unknown');
+});
+
+it('leaves the status page alone during a break RSI asked for', function () {
+    Http::fake(['status.robertsspaceindustries.com/*' => Http::response(['systems' => [['name' => 'Persistent Universe', 'status' => 'operational']]])]);
+    app(Pace::class)->pause();
+
+    RefreshServerStatus::dispatchSync();
+
+    Http::assertNothingSent();
+
+    $this->travel(16)->minutes();
+    RefreshServerStatus::dispatchSync();
+
+    expect(app(ServerStatus::class)->current())->toBe('operational');
 });
 
 it('never asks the status page while a visitor waits', function () {

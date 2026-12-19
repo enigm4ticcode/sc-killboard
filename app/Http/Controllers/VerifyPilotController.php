@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Board;
 use App\Services\Kills\Pilots;
 use App\Services\Rsi\CitizenPage;
+use App\Services\Rsi\Pace;
 use App\Services\Rsi\RsiUnreachable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -41,11 +42,21 @@ class VerifyPilotController extends Controller
         ]);
     }
 
-    public function store(VerifyPilotRequest $request, CitizenPage $rsi, Pilots $pilots, Board $board): RedirectResponse
+    public function store(VerifyPilotRequest $request, CitizenPage $rsi, Pace $pace, Pilots $pilots, Board $board): RedirectResponse
     {
         $user = $request->user();
         $name = $request->validated('pilot');
         $back = to_route('verify', ['pilot' => $name]);
+
+        // Nobody asks RSI for a profile during a break. That is known, and no news for the log.
+        if ($pace->pausedFor(Pace::PROFILES) > 0) {
+            return $back->with('error', 'verify.unreachable');
+        }
+
+        // The look at the profile is one of the things asked of RSI in this minute, like those in the background.
+        if (! $pace->countPerson()) {
+            return $back->with('error', 'verify.busy');
+        }
 
         try {
             $profile = $rsi->find($name);

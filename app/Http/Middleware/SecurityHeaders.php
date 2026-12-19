@@ -17,9 +17,8 @@ class SecurityHeaders
     private const PERMISSIONS_POLICY = 'accelerometer=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), '
         .'magnetometer=(), microphone=(), midi=(), payment=(), usb=()';
 
-    /** Pictures that stay where they are: RSI avatars and organization logos, Discord avatars. */
-    private const IMAGE_HOSTS = 'https://robertsspaceindustries.com https://cdn.robertsspaceindustries.com '
-        .'https://media.robertsspaceindustries.com https://cdn.discordapp.com';
+    /** The one site whose pictures stay where they are: Discord, for the picture of whoever is signed in. */
+    private const DISCORD_PICTURES = 'https://cdn.discordapp.com';
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -59,7 +58,7 @@ class SecurityHeaders
             "style-src 'self'",
             // Vue's server-rendered markup sets style="" attributes; <style> elements stay forbidden.
             "style-src-attr 'unsafe-inline'",
-            "img-src 'self' data: ".self::IMAGE_HOSTS,
+            "img-src 'self' data: ".implode(' ', array_filter([self::ownPictures(), self::DISCORD_PICTURES])),
             "font-src 'self'",
             "connect-src 'self'",
             "manifest-src 'self'",
@@ -75,6 +74,22 @@ class SecurityHeaders
         }
 
         return implode('; ', $directives);
+    }
+
+    /**
+     * Where the site's own copies of pilots' pictures and organizations' emblems are served from: the scheme and
+     * host of that address. RSI is not on the list, so no visitor's browser ever asks it for anything.
+     */
+    private static function ownPictures(): ?string
+    {
+        $address = parse_url((string) config('killboard.pictures.url'));
+
+        if (! isset($address['scheme'], $address['host']) || ! in_array($address['scheme'], ['https', 'http'], true)
+            || preg_match('/^[a-z0-9.-]+$/i', $address['host']) !== 1) {
+            return null;
+        }
+
+        return "{$address['scheme']}://{$address['host']}".(isset($address['port']) ? ":{$address['port']}" : '');
     }
 
     private function forbidTransformations(Response $response): void

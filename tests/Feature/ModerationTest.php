@@ -2,6 +2,7 @@
 
 use App\Enums\KillStanding;
 use App\Enums\ReporterRole;
+use App\Jobs\DiscardPicture;
 use App\Models\Kill;
 use App\Models\KillReport;
 use App\Models\Player;
@@ -74,6 +75,20 @@ it('removes everything a forger reported and keeps what others saw', function (b
         ->and(KillReport::query()->count())->toBe(2)
         ->and(PlayerGameId::query()->orderBy('game_id')->pluck('game_id')->all())->not->toContain('888');
 })->with(['while the account exists' => [false], 'after it was deleted' => [true]]);
+
+it('deletes the site\'s own copy of the picture of a pilot that only a forger named', function (): void {
+    setUpPictureBucket();
+    $forged = tell($this->forger, ['Forger_One', '666'], '1', ['Nobody_Real', '888'], '777');
+    tell($this->vex, ['Sample_Vex', '101'], '2', ['Sample_Vex', '101'], '102');
+    Player::findByName('Nobody_Real')->update(['picture_hash' => SAMPLE_COPY]);
+    Player::findByName('Sample_Vex')->update(['picture_hash' => str_repeat('b', 32)]);
+
+    $this->artisan('reports:remove', ['kill' => $forged->id, '--force' => true])->assertSuccessful();
+
+    expect(Player::query()->where('name', 'Nobody_Real')->exists())->toBeFalse();
+    Queue::assertPushed(DiscardPicture::class, 1);
+    Queue::assertPushed(DiscardPicture::class, fn (DiscardPicture $job): bool => $job->kind === 'pilots' && $job->hash === SAMPLE_COPY);
+});
 
 it('no longer counts a kill when the reports of one of its two sides are removed', function (): void {
     tell($this->vex, ['Sample_Vex', '101'], '5', ['Sample_Vex', '101'], '666');

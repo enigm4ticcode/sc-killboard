@@ -3,6 +3,7 @@
 namespace App\Services\Ships;
 
 use App\Models\ShipImage;
+use App\Services\Rsi\Pace;
 use GdImage;
 use GuzzleHttp\Psr7\Uri;
 use GuzzleHttp\Psr7\UriResolver;
@@ -38,6 +39,8 @@ class ShipPictures
 
     private const int QUALITY = 82;
 
+    public function __construct(private readonly Pace $pace) {}
+
     /**
      * Fetches a picture and stores its copies.
      *
@@ -57,6 +60,11 @@ class ShipPictures
         for ($hop = 0; $hop <= self::MAX_REDIRECTS; $hop++) {
             if (! $this->isAllowed($url)) {
                 return null;
+            }
+
+            // Some ship pictures are on RSI's hosts. During a break RSI asked for, those wait like everything else.
+            if (preg_match('~^https://([a-z0-9-]+\.)*robertsspaceindustries\.com/~i', $url) === 1 && $this->pace->pausedFor() > 0) {
+                throw new ConnectionException('RSI asked for a break, and it is not over yet.');
             }
 
             $response = Http::withUserAgent(config('killboard.user_agent'))->connectTimeout(5)->timeout(20)

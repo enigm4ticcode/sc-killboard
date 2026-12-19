@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Services\Rsi\Pace;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 
@@ -18,6 +19,8 @@ class ServerStatus
     /** Longer than the five minutes between two checks, so one missed check does not blank the answer. */
     private const int KEEP_SECONDS = 1200;
 
+    public function __construct(private readonly Pace $pace) {}
+
     /**
      * Read through the pages' own cache, because the shared store may be the database.
      */
@@ -27,8 +30,16 @@ class ServerStatus
             ->remember('board.server-status', 60, fn (): string => (string) Cache::get(self::KEY, 'unknown'));
     }
 
+    /**
+     * The status page is RSI's too. During a break RSI asked for it is not asked either (App\Services\Rsi\Pace):
+     * the last answer stays for a while, and after that the board says "unknown" until the break is over.
+     */
     public function refresh(): void
     {
+        if ($this->pace->pausedFor() > 0) {
+            return;
+        }
+
         $systems = Http::withUserAgent(config('killboard.user_agent'))
             ->timeout(config('killboard.rsi.timeout'))
             ->get(config('killboard.rsi.status_url'))

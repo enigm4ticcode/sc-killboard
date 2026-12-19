@@ -14,8 +14,11 @@ use Illuminate\Support\Str;
  * A Star Citizen pilot. Names keep the spelling the game uses; name_key is the lower-case form that
  * makes them unique and that lookups go through. Somebody who asked to be removed stays as a pilot without
  * their name; "removed_key" recognizes the name when it is reported again (App\Services\Kills\Moderation).
+ *
+ * "avatar" is the address of the pilot's picture on RSI. Pages never show it: they show the site's own copy,
+ * "picture_hash", which was made from the address in "picture_source" (App\Services\Pictures\Pictures).
  */
-#[Fillable(['name', 'user_id', 'organization_id', 'avatar', 'verified_at', 'profile_checked_at'])]
+#[Fillable(['name', 'user_id', 'organization_id', 'avatar', 'picture_hash', 'picture_source', 'verified_at', 'profile_checked_at'])]
 class Player extends Model
 {
     /** @use HasFactory<PlayerFactory> */

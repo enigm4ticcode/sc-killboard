@@ -6,6 +6,7 @@ use App\Models\AppLink;
 use App\Models\Place;
 use App\Models\Ship;
 use App\Services\Backups\BackupStore;
+use App\Services\Pictures\Pictures;
 use App\Services\Places\PlaceRenamer;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
@@ -36,6 +37,11 @@ Schedule::job(new RenameKillPlaces)->everyFifteenMinutes()->onOneServer()
     ->when(fn (): bool => app(PlaceRenamer::class)->hasNewCorrections());
 
 Schedule::job(new RefreshServerStatus)->everyFiveMinutes()->onOneServer();
+
+// The site's own copies of pilots' pictures: those that wait for a turn, and all from before the site made copies. A
+// few every minute, never a burst (App\Services\Rsi\Pace), and no process is started while there is nothing to do.
+Schedule::command('pictures:catch-up')->everyMinute()->withoutOverlapping(10)->onOneServer()
+    ->when(fn (): bool => app(Pictures::class)->hasWork());
 
 Schedule::call(fn () => AppLink::query()->where('expires_at', '<', now())->delete())
     ->name('delete expired app links')->dailyAt('04:10')->onOneServer();

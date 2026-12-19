@@ -6,6 +6,8 @@ use App\Models\Kill;
 use App\Models\Organization;
 use App\Models\Player;
 use App\Models\Ship;
+use App\Services\Pictures\Pictures;
+use App\Services\Pictures\PictureStore;
 
 /**
  * Turns models into the plain arrays the pages receive (resources/js/types/models.ts; keep the two in
@@ -40,7 +42,7 @@ final class Present
             'name' => $organization->name,
             'sid' => $organization->spectrum_id,
             'url' => route('organizations.show', $organization->spectrum_id, absolute: false),
-            'icon' => $organization->icon,
+            'icon' => self::picture(Pictures::ORGANIZATIONS, $organization->picture_hash),
         ];
     }
 
@@ -52,7 +54,7 @@ final class Present
         return [
             'name' => $player->name,
             'url' => route('players.show', $player->name, absolute: false),
-            'avatar' => $player->avatar,
+            'avatar' => self::picture(Pictures::PILOTS, $player->picture_hash),
             'verified' => $player->verified_at !== null,
             'organization' => $player->organization === null ? null : self::organization($player->organization),
         ];
@@ -122,6 +124,15 @@ final class Present
             'version' => config('killboard.app.version'),
             'url' => config('killboard.app.download_url'),
         ];
+    }
+
+    /**
+     * The address of the site's own copy of a pilot's picture or an organization's emblem. A page shows no
+     * other: the address RSI names, which the row also holds, never reaches a visitor's browser.
+     */
+    private static function picture(string $kind, ?string $hash): ?string
+    {
+        return $hash === null ? null : rtrim((string) config('killboard.pictures.url'), '/').'/'.PictureStore::name($kind, $hash);
     }
 
     /**

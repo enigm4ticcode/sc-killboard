@@ -12,10 +12,17 @@ use Illuminate\Support\Str;
 /**
  * Reads a pilot's public profile page on robertsspaceindustries.com. The page also shows the pilot's main
  * organization, so one request is enough.
+ *
+ * When RSI answers "too many requests" or "service unavailable", nobody asks it anything for a while (Pace):
+ * not the look-ups in the background, and not a person who wants their pilot verified either. When it refuses
+ * several profile pages in a row, no profile page is asked for a while. Whoever calls this has taken a turn in
+ * the pace before: the look-ups wait for theirs, a person is only counted.
  */
 class CitizenPage
 {
     private const SITE = 'https://robertsspaceindustries.com';
+
+    public function __construct(private readonly Pace $pace) {}
 
     /**
      * @return CitizenProfile|null null when RSI has no pilot of this name
@@ -24,6 +31,10 @@ class CitizenPage
      */
     public function find(string $name): ?CitizenProfile
     {
+        if ($this->pace->pausedFor(Pace::PROFILES) > 0) {
+            throw new RsiUnreachable('RSI asked for a break or refuses profile pages, and that is not over yet.');
+        }
+
         try {
             $response = Http::withUserAgent(config('killboard.user_agent'))
                 ->timeout(config('killboard.rsi.timeout'))
@@ -34,14 +45,28 @@ class CitizenPage
         }
 
         if ($response->notFound()) {
+            $this->pace->answered(Pace::PROFILES);
+
             return null;
+        }
+
+        if ($response->tooManyRequests() || $response->status() === 503) {
+            $this->pace->pause($response->header('Retry-After'));
+        }
+
+        if ($response->unauthorized() || $response->forbidden()) {
+            $this->pace->refused(Pace::PROFILES, Str::lower($name), $response->status());
         }
 
         if (! $response->ok()) {
             throw new RsiUnreachable("RSI answered with status {$response->status()}.");
         }
 
-        return $this->read($response->body(), $name);
+        $profile = $this->read($response->body(), $name);
+        // Only now: a page that is not this pilot's profile, sent with the status of a good answer, is no answer.
+        $this->pace->answered(Pace::PROFILES);
+
+        return $profile;
     }
 
     private function read(string $html, string $name): CitizenProfile
@@ -61,18 +86,21 @@ class CitizenPage
 
         return new CitizenProfile(
             name: $handle,
-            avatar: $this->avatar($page->querySelector('.profile .thumb img')),
+            avatar: $this->picture($page->querySelector('.profile .thumb img')),
             bio: trim($bio),
             organization: $this->organization($page->querySelector('.main-org')),
         );
     }
 
-    private function avatar(?Element $image): ?string
+    /**
+     * The grey figure RSI shows for a pilot without a picture, and the emblem it lends to an organization without
+     * one, count as no picture.
+     */
+    private function picture(?Element $image): ?string
     {
         $url = $this->imageUrl($image);
 
-        // The grey figure RSI shows for pilots without a picture.
-        return $url !== null && str_contains($url, '/avatar_default') ? null : $url;
+        return $url !== null && RsiPictures::isStock($url) ? null : $url;
     }
 
     /**
@@ -101,7 +129,7 @@ class CitizenPage
         return [
             'sid' => Str::upper($matches[1]),
             'name' => Str::limit($name, 128, ''),
-            'logo' => $this->imageUrl($box->querySelector('.thumb img')),
+            'logo' => $this->picture($box->querySelector('.thumb img')),
         ];
     }
 

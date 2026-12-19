@@ -862,11 +862,37 @@
         grid-template-columns: 3.625rem minmax(0, 1fr);
         align-items: baseline;
     }
-    /* A flex box, so that the link in it is as wide as the name and no wider, and can be cut off with it. */
+    /*
+     * A flex box, so that the link in it is as wide as the name and no wider, and can be cut off with it. The
+     * pilot's picture, or their first letter, stands before the name in the same box.
+     */
     .kill-name {
         display: flex;
+        column-gap: 0.375rem;
         min-width: 0;
         max-width: 100%;
+    }
+    /* The line of the box is the line of the name: what stands beside the box stands on the letters, not on the picture. */
+    .kill-name > :not(.kill-face) {
+        align-self: baseline;
+        min-width: 0;
+    }
+    /*
+     * The picture is as high as the line of the name and takes less room than that, so no row is higher for it and
+     * the lines keep their distance. Its box has its size from the start: nothing moves when the picture arrives.
+     * A box with a cut corner lies over the link to the kill, and the picture is no link itself. So it lets a
+     * press through to that link, like the room around it: no place in a row does nothing.
+     */
+    .kill-face {
+        --cut: 0.25rem;
+        flex: none;
+        align-self: center;
+        width: 1.25rem;
+        height: 1.25rem;
+        margin-block: -0.125rem;
+        font-size: 0.75rem;
+        line-height: 1;
+        pointer-events: none;
     }
     .kill-more {
         display: contents;
@@ -918,12 +944,58 @@
         .kill-party {
             padding-bottom: max(0px, 24px - 1lh - 0.125rem);
         }
+        /*
+         * The pilot's picture stands after the label, in the label's line. Its room comes out of the row's gaps
+         * and not out of the name: the row stands 4 pixels nearer to each edge of the table, the ship picture is
+         * 4 pixels narrower, the gap after it 4 pixels smaller, the label's column 4 pixels narrower. That is 20
+         * pixels: a picture of 16 and a gap of 4. The name has exactly the room it has without a picture, so no
+         * row is higher for it.
+         */
+        .kill {
+            grid-template-columns: 5rem minmax(0, 1fr);
+            column-gap: 0.5rem;
+            padding-inline: 0.5rem;
+        }
+        .kills-day > th {
+            padding-inline: 0.5rem;
+        }
+        /*
+         * The time keeps the 84 pixels it has without pictures and reaches 4 pixels into the gap: in a column of
+         * 80, "Perte 15:48" or "Фраг 09:01" on a pilot's page would no longer fit on one line.
+         */
+        .kill > .kill-time {
+            width: 5.25rem;
+        }
+        .kill > .kill-victim,
+        .kill > .kill-killer {
+            position: relative;
+            grid-template-columns: 4.625rem minmax(0, 1fr);
+            /*
+             * The picture is placed in this box, and a box like that lies over the link to the kill. So it lets a
+             * tap through to that link, as before, and only the links in it take their own.
+             */
+            pointer-events: none;
+        }
+        .kill-party a {
+            pointer-events: auto;
+        }
+        /* Taken out of the name's box, where it stands in the wide table, and a little smaller. */
+        .kill-face {
+            --cut: 0.1875rem;
+            position: absolute;
+            inset-block-start: 0.125rem;
+            inset-inline-start: 3.375rem;
+            width: 1rem;
+            height: 1rem;
+            margin-block: 0;
+            font-size: 0.6875rem;
+        }
     }
     /*
-     * In a table narrower than most phones a name too wide to stand beside its label goes below it and has the
-     * whole width: beside the label it kept six to ten letters there, and two pilots in one row could read the
+     * In a table narrower than most phones a name too wide to stand beside label and picture goes below them and
+     * has the whole width: beside them it kept six to ten letters there, and two pilots in one row could read the
      * same. KillParty says in --name how wide the name is, in em. The middle term is a switch: far below zero
-     * while the name fits beside the label, far above every width when it does not.
+     * while the name fits beside label and picture, far above every width when it does not.
      */
     @container (max-width: 21.99rem) {
         .kill > .kill-victim,
@@ -932,10 +1004,10 @@
             flex-wrap: wrap;
         }
         .kill-role {
-            width: 3.625rem;
+            width: 4.625rem;
         }
         .kill-party {
-            width: clamp(100% - 3.625rem, (var(--name, 0) * 1em + 3.625rem - 100%) * 9999, 100%);
+            width: clamp(100% - 4.625rem, (var(--name, 0) * 1em + 4.625rem - 100%) * 9999, 100%);
         }
     }
     @container (min-width: 44rem) {
