@@ -22,8 +22,8 @@
     @endisset
 </head>
 <body>
-    {{-- Space and what moves in it (sky.css). It is outside the app, so it stays as it is while pages change. --}}
-    <div class="sky" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    {{-- Space and what moves in it (sky.css): six groups of up to 15 stars. It is outside the app, so it stays as it is while pages change. --}}
+    <div class="sky" aria-hidden="true">@for ($group = 0; $group < 6; $group++)<b>@for ($star = 0; $star < 15; $star++)<i></i>@endfor</b>@endfor</div>
     @inertia
 </body>
 </html>
