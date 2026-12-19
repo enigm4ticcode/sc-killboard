@@ -6,6 +6,7 @@
 [![Windows app](https://img.shields.io/github/v/release/enigm4ticcode/sc-killboard?filter=windows-v*&label=Windows%20app)](https://github.com/enigm4ticcode/sc-killboard/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/enigm4ticcode/sc-killboard/total?label=downloads)](https://github.com/enigm4ticcode/sc-killboard/releases)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/enigm4ticcode/sc-killboard/badge)](https://scorecard.dev/viewer/?uri=github.com/enigm4ticcode/sc-killboard)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18387/badge)](https://www.bestpractices.dev/projects/18387)
 [![Licence](https://img.shields.io/github/license/enigm4ticcode/sc-killboard)](LICENSE)
 [![Laravel 13](https://img.shields.io/badge/Laravel-13-informational)](composer.json)
 [![PHP 8.6](https://img.shields.io/badge/PHP-8.6-informational)](Dockerfile)
@@ -18,9 +19,11 @@ A killboard for Star Citizen: who destroyed whose ship, where, and in what. Play
 
 Kills arrive while you play. A small Windows app sits in the tray, reads the game's `Game.log` and its local telemetry as they are written, and reports each kill. Nothing is typed in and no log is ever uploaded: only the finished kill leaves the PC.
 
-Is it safe to use? [SECURITY.md](SECURITY.md#what-the-app-does-to-stay-safe) lists what the app reads, writes and sends, how to check the installer you downloaded, and how to report a security problem privately. To help, see [CONTRIBUTING.md](CONTRIBUTING.md).
+Is it safe to use? [SECURITY.md](SECURITY.md#what-the-app-does-to-stay-safe) lists what the app reads, writes and sends, how to check the installer you downloaded, and how to report a security problem privately, and [docs/security-model.md](docs/security-model.md) how the site and the app are kept safe. To help, see [CONTRIBUTING.md](CONTRIBUTING.md). [GOVERNANCE.md](GOVERNANCE.md) says who decides, the [Code of Conduct](CODE_OF_CONDUCT.md) holds for everybody here, and the [roadmap](ROADMAP.md) says what is planned for the next year.
 
 ## How it fits together
+
+[docs/architecture.md](docs/architecture.md) goes into more depth: how a kill travels from the game to a page, and where each part lives.
 
 | Part | Where | What it does |
 | --- | --- | --- |
@@ -96,7 +99,7 @@ A command on the live machine: `fly ssh console -C "artisan migrate:status"`.
 
 ### Domain
 
-The DNS of sc-killboard.com is at Cloudflare, with the cloud symbol grey ("DNS only"). `fly certs setup sc-killboard.com` and `fly certs setup www.sc-killboard.com` print the records; Fly issues and renews the certificates by itself. To switch Cloudflare's proxy on, first set SSL/TLS to "Full (strict)": with "Flexible" the site redirects in circles.
+The DNS of sc-killboard.com is at Cloudflare, with Cloudflare's proxy on (the orange cloud). `fly certs setup sc-killboard.com` and `fly certs setup www.sc-killboard.com` print the records; Fly issues and renews its certificates by itself. Cloudflare's SSL/TLS mode must be "Full (strict)": with "Flexible" the site redirects in circles.
 
 `KILLBOARD_OTHER_HOSTS` in `fly.toml` lists the other addresses, which lead to `APP_URL`.
 

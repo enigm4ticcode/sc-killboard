@@ -85,6 +85,8 @@ The Windows app's code is in [`windows-app/`](windows-app/). These are the rules
 - It installs for one person, without administrator rights.
 - It reads the game's `Game.log` and the game's own telemetry on this PC. It only reads the
   telemetry, and never uses the game's calls that press buttons in the cockpit.
+- To find the game, it reads the end of the RSI Launcher's log for the folders the game is
+  in, and looks at the list of running programs' names. It never opens the game's process.
 - It finds the telemetry passphrase in the game's own options, keeps it in memory only,
   sends it to the game on this PC and nowhere else, and never writes it into a log.
 - To switch the game's telemetry on, it writes that one setting into the game's `user.cfg`.
