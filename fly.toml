@@ -53,8 +53,8 @@ swap_size_mb = 512
 
   # The Windows app the site offers for download. A tag "windows-v1.2.3" publishes a new one on GitHub; then
   # both lines get the new version. KILLBOARD_APP_MINIMUM_VERSION refuses reports from older apps (default 0.1.0).
-  KILLBOARD_APP_VERSION = '0.1.0'
-  KILLBOARD_APP_DOWNLOAD_URL = 'https://github.com/enigm4ticcode/sc-killboard/releases/download/windows-v0.1.0/SC-Killboard-Setup-0.1.0.exe'
+  KILLBOARD_APP_VERSION = '0.2.0'
+  KILLBOARD_APP_DOWNLOAD_URL = 'https://github.com/enigm4ticcode/sc-killboard/releases/download/windows-v0.2.0/SC-Killboard-Setup-0.2.0.exe'
 
   # It would record requests and serve the recordings without a sign-in.
   INERTIA_DEVTOOLS_ENABLED = 'false'
