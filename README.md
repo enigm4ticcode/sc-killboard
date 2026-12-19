@@ -1,8 +1,12 @@
 # SC Killboard
 
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/enigm4ticcode/sc-killboard/badge)](https://scorecard.dev/viewer/?uri=github.com/enigm4ticcode/sc-killboard)
+
 A killboard for Star Citizen: who destroyed whose ship, where, and in what. Player versus player only.
 
 Kills arrive while you play. A small Windows app sits in the tray, reads the game's `Game.log` and its local telemetry as they are written, and reports each kill. Nothing is typed in and no log is ever uploaded: only the finished kill leaves the PC.
+
+Is it safe to use? [SECURITY.md](SECURITY.md#what-the-app-does-to-stay-safe) lists what the app reads, writes and sends, how to check the installer you downloaded, and how to report a security problem privately. To help, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## How it fits together
 
@@ -157,6 +161,6 @@ fly ssh console -C "artisan pilots:remove Some_Pilot"     # somebody who wants t
 
 ## License
 
-MIT
+MIT, in [LICENSE](LICENSE). It covers this project's own code and texts. Star Citizen's names, logos and pictures, and the "Made by the Community" logo in `public/images/made-by-the-community.webp`, belong to the Cloud Imperium group of companies. The site uses them as CIG's fankit agreement allows, and the MIT License does not cover them.
 
 This is an unofficial Star Citizen fan project, not affiliated with the Cloud Imperium group of companies.
