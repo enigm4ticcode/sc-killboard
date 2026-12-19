@@ -1,0 +1,60 @@
+# Changelog of the Windows app
+
+This file says what changed in each version of SC Killboard for Windows, newest first. Each
+version is a release on <https://github.com/enigm4ticcode/sc-killboard/releases>, with the
+tag `windows-v<version>`. The site has no versions of its own: each merge to `main` deploys
+it, and the pull request says what changed.
+
+It keeps to [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the version
+numbers keep to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- Each release carries a build provenance attestation, signed through GitHub Actions and
+  Sigstore. It shows that the installer was built by this repository's workflow from the
+  release's tag. [SECURITY.md](../SECURITY.md#check-the-installer) says how to check it.
+
+## [0.3.0] - 2026-12-19
+
+A forced update: older versions stop sending kills until they are updated. Their kills wait
+and are sent after the update.
+
+### Added
+
+- The app updates itself. It asks the site for the newest version when it starts and every
+  six hours, downloads the installer only from this repository's releases, checks its
+  SHA-256, and deletes a file that does not match without running it (#82).
+- The site can require an update. An app that is too old sends nothing and shows only the
+  update screen; its kills stay on the PC and are sent after the update (#82).
+
+## [0.2.0] - 2026-12-18
+
+### Changed
+
+- The app signs each request to the site with a key that it makes on this PC, and the site
+  accepts the app's token only on requests signed with that key (#69).
+- A ship blown up from its own controls is not reported as a kill, nor a wreck that the
+  game removes (#78).
+- After a quantum jump that arrives somewhere else, the app forgets the station it was at,
+  so a later kill is not placed there (#77).
+
+### Removed
+
+- The role `own_loss`. The app already dropped such reports before sending them (#65).
+
+## [0.1.0] - 2026-12-17
+
+### Added
+
+- The first release. The tray app reads the game's `Game.log` and its local telemetry as
+  they are written, and reports each kill. Nothing is typed in and no log is uploaded: only
+  the finished kill leaves the PC.
+- The app gives way to the game, so that it keeps its use of the processor and of memory low
+  while the game runs.
+
+[Unreleased]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.3.0...HEAD
+[0.3.0]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.2.0...windows-v0.3.0
+[0.2.0]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.1.0...windows-v0.2.0
+[0.1.0]: https://github.com/enigm4ticcode/sc-killboard/releases/tag/windows-v0.1.0
