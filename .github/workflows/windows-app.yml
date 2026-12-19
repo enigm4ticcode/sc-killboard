@@ -146,7 +146,8 @@ jobs:
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          # The app registration may only sign: it has no role on the subscription, so Azure lists none for it.
+          allow-no-subscriptions: true
       - name: Sign the app
         uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
         with:
@@ -231,7 +232,8 @@ jobs:
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          # The app registration may only sign: it has no role on the subscription, so Azure lists none for it.
+          allow-no-subscriptions: true
       - name: Sign the installer
         uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
         with:
@@ -275,6 +277,8 @@ jobs:
   # app, so there the app's files are compared.
   same-bytes:
     name: The same files, built again
+    # Outside a release the signing jobs are skipped, and GitHub would skip this job after them without this line.
+    if: ${{ !cancelled() && needs.app.result == 'success' && needs.installer.result == 'success' }}
     needs: [version, app, installer]
     runs-on: ubuntu-latest
     timeout-minutes: 20
