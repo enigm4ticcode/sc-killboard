@@ -5,14 +5,12 @@
 #
 #   docker build -t sc-killboard .
 
-ARG FRANKENPHP_VERSION=1.14
-ARG PHP_VERSION=8.6
-ARG NODE_VERSION=24
-
-FROM node:${NODE_VERSION}-trixie-slim AS node
+# The base images are pinned to their digest, so that a build gets exactly the image that was tested. Dependabot
+# (.github/dependabot.yml) proposes a new digest each week, and a new major version never by itself.
+FROM node:24-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6 AS node
 
 # ---- PHP with the extensions the application needs ----------------------------------------------------------------
-FROM dunglas/frankenphp:${FRANKENPHP_VERSION}-php${PHP_VERSION}-trixie AS base
+FROM dunglas/frankenphp:1.14-php8.6-trixie@sha256:5fd550203a558a149774bc2c7e11cb5335b8f0f0942d331d13cddcadb1c978ad AS base
 # mbstring by name: the base image for PHP 8.6 comes without it, and the stand-in among the packages lacks functions
 # that Laravel calls (Str::limit needs mb_strimwidth).
 RUN install-php-extensions pdo_pgsql pgsql gd intl mbstring pcntl zip
