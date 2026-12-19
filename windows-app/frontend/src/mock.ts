@@ -1,4 +1,4 @@
-import type { Bridge, Kill, State } from './bridge';
+import type { Bridge, Kill, State, Update } from './bridge';
 
 /**
  * The page without the app, for "npm run dev": http://localhost:5173/?state=recording shows one of the states
@@ -26,6 +26,17 @@ const kills = [
     kill({ shipClass: 'DRAK_Cutter', status: 'ignored', url: '', message: 'This happened too long ago.' }, 30000),
 ];
 
+const offered = (change: Partial<Update> = {}): Update => ({
+    version: '1.1.0',
+    forced: false,
+    automatic: true,
+    url: 'https://killboard.invalid/app',
+    state: 'ready',
+    progress: 0,
+    failure: '',
+    ...change,
+});
+
 const folder = 'C:\\Program Files\\Roberts Space Industries\\StarCitizen\\LIVE\\Game.log';
 
 const both = { logOnly: false, logOnlyForAll: false };
@@ -39,7 +50,7 @@ const ready: State = {
     telemetry: { state: 'off', switchedOn: true, canSwitchOn: false, ...both },
     kills,
     problem: null,
-    newVersion: null,
+    update: null,
     startWithWindows: true,
     notifications: true,
     setupDone: true,
@@ -74,14 +85,18 @@ const states: Record<string, State> = {
     'setup-find': { ...first, account: ready.account, gameLog: missing, problem: { code: 'game_not_found', url: '', optional: false } },
     'setup-telemetry': { ...first, account: ready.account, problem: { code: 'telemetry_off', url: '', optional: true } },
     'setup-ready': { ...first, account: ready.account, telemetry: ready.telemetry, problem: null },
-    'setup-update': { ...first, problem: { code: 'update_required', url: 'https://killboard.invalid/app', optional: false } },
+    'setup-update': { ...first, problem: { code: 'update_required', url: 'https://killboard.invalid/app', optional: false }, update: offered({ forced: true }) },
     recording: { ...ready, mood: 'recording', telemetry: { state: 'live', switchedOn: true, canSwitchOn: false, ...both } },
     waiting: ready,
     empty: { ...ready, kills: [], pilot: null },
-    update: { ...ready, newVersion: { version: '1.1.0' } },
+    update: { ...ready, update: offered() },
+    'update-downloading': { ...ready, update: offered({ state: 'downloading', progress: 42 }) },
+    'update-failed': { ...ready, update: offered({ state: 'failed', failure: 'offline' }) },
+    'update-by-hand': { ...ready, update: offered({ automatic: false }) },
     'long-names': { ...ready, pilot: { name: 'Placeholder_Pilot_With_A_Long_Name', verified: false }, account: { ...ready.account, name: 'An account name that nobody would choose' } },
     linking: { ...ready, mood: 'attention', account: linking },
-    update_required: problem('update_required'),
+    update_required: problem('update_required', { update: offered({ forced: true }) }),
+    'update_required-failed': problem('update_required', { update: offered({ forced: true, state: 'failed', failure: 'install' }) }),
     link_expired: problem('link_expired', { account: first.account }),
     reconnect: problem('reconnect', { account: first.account }),
     not_connected: problem('not_connected', { account: first.account }),
@@ -93,7 +108,7 @@ const states: Record<string, State> = {
     offline: note('offline', { mood: 'recording' }),
     restart_game: note('restart_game', { mood: 'recording' }),
     telemetry_locked: note('telemetry_locked', { mood: 'recording', telemetry: { state: 'locked', switchedOn: true, canSwitchOn: false, ...both } }),
-    'settings-off': { ...ready, telemetry: first.telemetry, gameLog: { ...ready.gameLog, automatic: false, path: 'D:\\Games\\StarCitizen\\PTU\\Game.log' }, newVersion: { version: '1.1.0' } },
+    'settings-off': { ...ready, telemetry: first.telemetry, gameLog: { ...ready.gameLog, automatic: false, path: 'D:\\Games\\StarCitizen\\PTU\\Game.log' }, update: offered() },
     'settings-log-only': { ...ready, telemetry: { ...first.telemetry, canSwitchOn: false, logOnly: true } },
     'settings-log-only-for-all': { ...ready, telemetry: { ...first.telemetry, canSwitchOn: false, logOnly: true, logOnlyForAll: true } },
     'setup-log-only': { ...first, account: ready.account, telemetry: { ...first.telemetry, canSwitchOn: false, logOnly: true, logOnlyForAll: true }, problem: null },
@@ -145,6 +160,17 @@ export const mock: Bridge = {
             case 'SetNotifications':
                 change({ notifications: Boolean(args[0]) });
                 break;
+            case 'Update': {
+                // The download goes up in steps, then the installer would close the app.
+                const step = (progress: number) => {
+                    change({ update: { ...current.update!, state: progress < 100 ? 'downloading' : 'installing', progress, failure: '' } });
+                    if (progress < 100) {
+                        setTimeout(() => step(progress + 20), 400);
+                    }
+                };
+                step(0);
+                break;
+            }
             default:
                 console.info(method, ...args);
         }

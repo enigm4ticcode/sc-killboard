@@ -265,6 +265,23 @@ func TestSession(t *testing.T) {
 	}
 }
 
+func TestNewestNeedsNoTokenAndDropsAddressesWithoutEncryption(t *testing.T) {
+	client, request, _ := answering(t, 200, nil, `{"version":"1.3.0","url":"http://example.com/setup.exe","sha256":"`+strings.Repeat("a", 64)+`","minimum_version":"1.2.0","page_url":"https://example.com/app"}`)
+
+	newest, err := client.Newest(context.Background())
+	if want := (Newest{Version: "1.3.0", SHA256: strings.Repeat("a", 64), MinimumVersion: "1.2.0", PageURL: "https://example.com/app"}); err != nil || newest != want {
+		t.Fatalf("got %+v, %v", newest, err)
+	}
+	if request.Method != http.MethodGet || request.URL.Path != "/api/app/v1/release" || request.Header.Get("Authorization") != "" {
+		t.Fatalf("got %s %s with %q", request.Method, request.URL, request.Header.Get("Authorization"))
+	}
+
+	client, _, _ = answering(t, 200, nil, `{"version":null,"url":null,"sha256":null,"minimum_version":"0.1.0","page_url":"https://example.com/app"}`)
+	if newest, err := client.Newest(context.Background()); err != nil || newest.Version != "" || newest.MinimumVersion != "0.1.0" {
+		t.Fatalf("before the first release: %+v, %v", newest, err)
+	}
+}
+
 func TestOnlyEncryptedOrLocalAddresses(t *testing.T) {
 	for address, want := range map[string]bool{
 		"https://example.com": true, "https://example.com/": true, "http://localhost:8000": true, "http://127.0.0.1:1": true, "http://[::1]:1": true,

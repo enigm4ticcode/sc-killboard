@@ -32,10 +32,11 @@ const action = computed<{ label: TextKey; method: Method; args: string[] } | nul
                 : { label: 'action.choose', method: 'ChooseGameLog', args: [] };
         case 'name_taken':
             return state.problem!.url ? { label: 'action.verify', method: 'OpenPage', args: ['problem'] } : null;
-        case 'update_required':
-            return state.problem!.url ? { label: 'action.update', method: 'OpenPage', args: ['problem'] } : null;
-        case 'log_not_understood':
-            return state.newVersion ? { label: 'action.update', method: 'OpenPage', args: ['update'] } : null;
+        case 'log_not_understood': // a newer version may understand it
+            if (!state.update) {
+                return null;
+            }
+            return state.update.automatic ? { label: 'update.button', method: 'Update', args: [] } : { label: 'action.update', method: 'OpenPage', args: ['update'] };
         default:
             return null;
     }

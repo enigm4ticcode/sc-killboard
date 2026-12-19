@@ -51,10 +51,16 @@ swap_size_mb = 512
   # The private bucket in Cloudflare R2 for copies of the database.
   BACKUP_BUCKET = 'sc-killboard-backups'
 
-  # The Windows app the site offers for download. A tag "windows-v1.2.3" publishes a new one on GitHub; then
-  # both lines get the new version. KILLBOARD_APP_MINIMUM_VERSION refuses reports from older apps (default 0.1.0).
+  # The Windows app. A tag "windows-v1.2.3" publishes a release on GitHub, and the site learns of it by itself within
+  # ten minutes (App\Services\AppReleases): the download page shows it and every installed app offers it. A release
+  # needs no change here; .github/workflows/windows-app.yml says how to tag an optional or a forced update.
+  # These two lines only stand in while the site has never reached GitHub; they need no update for a release.
   KILLBOARD_APP_VERSION = '0.2.0'
   KILLBOARD_APP_DOWNLOAD_URL = 'https://github.com/enigm4ticcode/sc-killboard/releases/download/windows-v0.2.0/SC-Killboard-Setup-0.2.0.exe'
+  # The switch for a forced update without a new tag: apps older than this stop sending kills (they keep them), show
+  # nothing but the update screen and send the kills once updated. Raise it to the version every app must have, at
+  # most the newest release (the site never asks for more). A release tagged "forced" raises it by itself.
+  KILLBOARD_APP_MINIMUM_VERSION = '0.1.0'
 
   # It would record requests and serve the recordings without a sign-in.
   INERTIA_DEVTOOLS_ENABLED = 'false'

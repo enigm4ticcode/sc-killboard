@@ -33,11 +33,17 @@
 //	SetStartWithWindows(bool) error      only remembers the choice; the shell registers the app with Windows
 //	FinishSetup() error                  the person has been through the first start
 //	TellAboutTray() bool                 true once: say that the app goes on without its window
+//	TellAboutUpdate(version, forced) bool  true once per version: say that it is ready, or needed
+//	Update() error                       download the newest version, check it and start its installer, which
+//	                                     closes the app and starts the new one. Status.Update follows it
 //	Retry()                              send waiting kills now, e.g. when the window opens
+//
+// Status.Update is a newer version. When it is Forced, this version may no longer report kills: the app sends
+// nothing and stops following the game, its kills wait on disk, and the window shows nothing but the update.
 //
 // Status.Problem is the one thing to show. Its codes, and what the person can do:
 //
-//	update_required     this version is too old for the site           button: URL, the new version
+//	update_required     this version is too old for the site           button: Update, or else URL (Status.Update)
 //	link_expired        nobody approved the code in 15 minutes         button: StartLink
 //	reconnect           the site forgot this PC ("Connect this PC again")  button: StartLink
 //	not_connected       first start                                    button: StartLink
@@ -75,6 +81,7 @@ import (
 	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/settings"
 	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/telemetry"
 	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/tracker"
+	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/update"
 )
 
 var (
@@ -114,6 +121,12 @@ type Options struct {
 	// Logger gets technical messages without names, ids, passphrases or tokens. Default: none.
 	Logger *slog.Logger
 
+	// Updates downloads new versions. Default: into "updates" in Folder.
+	Updates update.Downloader
+	// StartInstaller runs a downloaded installer. Default: update.Start where the system supports it; without it
+	// the person downloads updates from the website.
+	StartInstaller func(path string) (done <-chan error, err error)
+
 	// For development without the game.
 	TelemetryAddress string
 	GameRunning      func() bool
@@ -136,6 +149,7 @@ type Engine struct {
 	changed        chan struct{} // there may be a new status
 	look           chan struct{} // look for the game now
 	refreshSession chan struct{}
+	checkUpdate    chan struct{}
 
 	mu       sync.Mutex
 	settings settings.Settings
@@ -159,10 +173,15 @@ type Engine struct {
 	telemetryChanged time.Time // when user.cfg was last written
 
 	kills          []Kill
-	updateRequired *api.UpdateRequiredError
+	updateRequired *api.UpdateRequiredError // the site refused this version
 	nameTaken      *api.NameTakenError
 	nameTakenPilot string
 	offline        bool
+
+	newest         *api.Newest // what the site said last about the versions
+	updateStep     string      // "" until Update, then UpdateDownloading, UpdateInstalling or UpdateFailed
+	updateProgress int
+	updateFailure  string
 }
 
 // New prepares an engine. Nothing happens before Start.
@@ -192,6 +211,12 @@ func New(options Options) (*Engine, error) {
 	if options.OnKill == nil {
 		options.OnKill = func(Kill) {}
 	}
+	if options.Updates.Folder == "" {
+		options.Updates.Folder = filepath.Join(options.Folder, "updates")
+	}
+	if options.StartInstaller == nil && update.Supported {
+		options.StartInstaller = update.Start
+	}
 
 	client, err := api.New(options.BaseURL, options.Version)
 	if err != nil {
@@ -211,6 +236,7 @@ func New(options Options) (*Engine, error) {
 		changed:        make(chan struct{}, 1),
 		look:           make(chan struct{}, 1),
 		refreshSession: make(chan struct{}, 1),
+		checkUpdate:    make(chan struct{}, 1),
 		logState:       LogSearching,
 		telemetryState: telemetry.Off,
 		tracker:        &tracker.Tracker{},
@@ -239,6 +265,7 @@ func (e *Engine) Start() {
 	e.work.Go(func() { e.publish(e.ctx.Done()) })
 	e.work.Go(e.followGame)
 	e.work.Go(e.keepSession)
+	e.work.Go(e.keepUpdated)
 	e.work.Go(func() { e.sender.Run(e.ctx) })
 }
 
@@ -271,6 +298,12 @@ func (e *Engine) followGame() {
 	}()
 
 	for {
+		// A version that may not report kills follows the game no further. Its successor reads the log from the
+		// beginning and finds this game's kills again; should the site take this version again, the log is read on
+		// from where it stopped. Whether the game runs is still known: the window waits for its end before it shows
+		// the update.
+		paused := e.isForced()
+
 		if time.Since(lastLook) >= lookEvery {
 			lastLook = time.Now()
 			if time.Since(lastSearch) >= searchEvery {
@@ -289,7 +322,7 @@ func (e *Engine) followGame() {
 			e.gameRunning = running
 			logOnly := e.logOnly()
 			e.mu.Unlock()
-			switch wanted := running && !logOnly; {
+			switch wanted := running && !logOnly && !paused; {
 			case wanted && stopTelemetry == nil:
 				stopTelemetry = e.startTelemetry()
 			case !wanted && stopTelemetry != nil:
@@ -304,7 +337,7 @@ func (e *Engine) followGame() {
 			e.change()
 		}
 
-		if tailer.Path() != "" {
+		if tailer.Path() != "" && !paused {
 			failures = e.readLog(tailer, failures)
 		}
 

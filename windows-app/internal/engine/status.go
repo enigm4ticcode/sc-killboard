@@ -2,8 +2,6 @@ package engine
 
 import (
 	"reflect"
-	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -13,18 +11,18 @@ import (
 
 // Status is everything the window and the tray icon show.
 type Status struct {
-	Account          Account     `json:"account"`
-	Pilot            *Pilot      `json:"pilot"` // null until the log says who is playing
-	GameRunning      bool        `json:"gameRunning"`
-	GameLog          GameLog     `json:"gameLog"`
-	Telemetry        Telemetry   `json:"telemetry"`
-	Waiting          int         `json:"waiting"` // kills the site does not have yet
-	Kills            []Kill      `json:"kills"`   // newest first, at most 20
-	Problem          *Problem    `json:"problem"` // the one thing to show, or null
-	NewVersion       *NewVersion `json:"newVersion"`
-	StartWithWindows bool        `json:"startWithWindows"`
-	Notifications    bool        `json:"notifications"`
-	SetupDone        bool        `json:"setupDone"` // the person has been through the first start
+	Account          Account   `json:"account"`
+	Pilot            *Pilot    `json:"pilot"` // null until the log says who is playing
+	GameRunning      bool      `json:"gameRunning"`
+	GameLog          GameLog   `json:"gameLog"`
+	Telemetry        Telemetry `json:"telemetry"`
+	Waiting          int       `json:"waiting"` // kills the site does not have yet
+	Kills            []Kill    `json:"kills"`   // newest first, at most 20
+	Problem          *Problem  `json:"problem"` // the one thing to show, or null
+	Update           *Update   `json:"update"`  // a newer version, or null
+	StartWithWindows bool      `json:"startWithWindows"`
+	Notifications    bool      `json:"notifications"`
+	SetupDone        bool      `json:"setupDone"` // the person has been through the first start
 }
 
 // AccountState is how this PC stands with the site.
@@ -130,10 +128,17 @@ const (
 	ProblemTelemetryLocked  = "telemetry_locked"
 )
 
-// NewVersion is a newer app, if the site knows one.
-type NewVersion struct {
-	Version string `json:"version"`
-	URL     string `json:"url"`
+// Update is a newer version of the app, or the update the site asks for.
+type Update struct {
+	Version string `json:"version"` // "" when the site asks for an update and names no version
+	// Forced means that this version may no longer report kills. Nothing but the update is shown then.
+	Forced bool `json:"forced"`
+	// Automatic means that Update installs it. Otherwise URL is the page to download it from by hand.
+	Automatic bool   `json:"automatic"`
+	URL       string `json:"url"`
+	State     string `json:"state"`    // UpdateReady, UpdateDownloading, UpdateInstalling or UpdateFailed
+	Progress  int    `json:"progress"` // percent of the download
+	Failure   string `json:"failure"`  // after UpdateFailed: UpdateFailedOffline, UpdateFailedDamaged or UpdateFailedInstall
 }
 
 // Status returns the current state.
@@ -191,9 +196,7 @@ func (e *Engine) Status() Status {
 		}
 	}
 
-	if latest := e.session.Latest; latest != nil && newer(latest.Version, e.options.Version) {
-		status.NewVersion = &NewVersion{Version: latest.Version, URL: latest.URL}
-	}
+	status.Update = e.updateStatus()
 
 	// The game has been up for a while with telemetry on, and still nothing answers: this build has none.
 	restartNeeded := !e.gameStarted.IsZero() && e.telemetryChanged.After(e.gameStarted)
@@ -207,27 +210,13 @@ func (e *Engine) Status() Status {
 	return status
 }
 
-// newer compares versions such as "1.10.0" and "1.9.2".
-func newer(version, than string) bool {
-	numbers := func(version string) (result [3]int) {
-		for i, part := range strings.SplitN(strings.TrimPrefix(version, "v"), ".", 3) {
-			result[i], _ = strconv.Atoi(part)
-		}
-
-		return result
-	}
-	a, b := numbers(version), numbers(than)
-
-	return slices.Compare(a[:], b[:]) > 0
-}
-
 // problem picks the one thing to show. e.mu is held.
 func (e *Engine) problem(status Status, restartNeeded bool) *Problem {
 	switch {
-	case e.updateRequired != nil:
-		problem := &Problem{Code: ProblemUpdateRequired, Message: e.updateRequired.Message}
-		if latest := e.updateRequired.Latest; latest != nil {
-			problem.URL = latest.URL
+	case e.forced():
+		problem := &Problem{Code: ProblemUpdateRequired, URL: e.updatePage()}
+		if e.updateRequired != nil {
+			problem.Message = e.updateRequired.Message
 		}
 		return problem
 	case status.Account.State == Linking:

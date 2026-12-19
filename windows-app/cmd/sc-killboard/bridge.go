@@ -46,6 +46,10 @@ func (b *Bridge) Connect(ctx context.Context) error {
 	return b.shell.openPage(link.ConnectURL)
 }
 
+// Update installs the newest version: the app downloads it, checks it and starts its installer, which closes the
+// app and opens the new version. The state follows every step.
+func (b *Bridge) Update() error { return b.shell.engine.Update() }
+
 // Disconnect forgets the account on this PC.
 func (b *Bridge) Disconnect(ctx context.Context) error { return b.shell.engine.Disconnect(ctx) }
 
@@ -110,8 +114,8 @@ func (b *Bridge) OpenPage(which string) error {
 		return b.shell.openPage(status.Account.KillsURL)
 	case which == "problem" && status.Problem != nil:
 		return b.shell.openPage(status.Problem.URL)
-	case which == "update" && status.NewVersion != nil:
-		return b.shell.openPage(status.NewVersion.URL)
+	case which == "update" && status.Update != nil:
+		return b.shell.openPage(status.Update.URL)
 	default:
 		return errNoPage
 	}

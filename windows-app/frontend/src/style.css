@@ -73,6 +73,13 @@ ul {
     font-weight: 600;
 }
 
+/* Within a note, a failure is a line of it. */
+.note .failure {
+    padding: 0;
+    border: 0;
+    background: none;
+}
+
 :focus-visible {
     outline: 2px solid var(--ice);
     outline-offset: 3px;

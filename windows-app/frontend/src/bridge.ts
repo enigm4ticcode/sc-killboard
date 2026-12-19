@@ -10,7 +10,7 @@ export interface State {
     telemetry: { state: 'off' | 'waiting' | 'live' | 'locked' | 'not_offered'; switchedOn: boolean; canSwitchOn: boolean; logOnly: boolean; logOnlyForAll: boolean };
     kills: Kill[];
     problem: Problem | null;
-    newVersion: { version: string } | null;
+    update: Update | null;
     startWithWindows: boolean;
     notifications: boolean;
     setupDone: boolean;
@@ -26,6 +26,18 @@ export interface Kill {
     status: 'waiting' | 'recorded' | 'confirmed' | 'duplicate' | 'ignored';
     url: string;
     message: string;
+}
+
+/** engine.Update: a newer version. A forced one is all the window shows. */
+export interface Update {
+    version: string;
+    forced: boolean;
+    /** Update installs it; otherwise OpenPage('update') opens the website, where it can be downloaded. */
+    automatic: boolean;
+    url: string;
+    state: 'ready' | 'downloading' | 'installing' | 'failed';
+    progress: number;
+    failure: '' | 'offline' | 'damaged' | 'install';
 }
 
 export interface Problem {
@@ -46,7 +58,8 @@ export type Method =
     | 'SetNotifications'
     | 'SetLogOnly'
     | 'OpenPage'
-    | 'OpenKill';
+    | 'OpenKill'
+    | 'Update';
 
 export interface Bridge {
     /** Calls back with the current state and after every change. */

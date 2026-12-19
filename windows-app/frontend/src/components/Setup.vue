@@ -3,7 +3,6 @@ import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch 
 import { useAction, useApp } from '../app';
 import { t } from '../text';
 import ConnectCode from './ConnectCode.vue';
-import ProblemPanel from './ProblemPanel.vue';
 
 /** The first start: one step after the other, and each step ends by itself when its work is done. */
 const { state } = useApp();
@@ -68,8 +67,7 @@ function result(step: Step): string {
 </script>
 
 <template>
-    <div v-if="state.problem?.code === 'update_required'" class="block"><ProblemPanel /></div>
-    <div v-else class="setup">
+    <div class="setup">
         <h1>{{ t('setup.title') }}</h1>
         <ol ref="list">
             <li v-for="(step, index) in steps" :key="step" :class="{ done: done(step), now: step === current }" :aria-current="step === current ? 'step' : undefined">

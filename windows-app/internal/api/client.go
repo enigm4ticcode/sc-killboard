@@ -200,6 +200,18 @@ func (c *Client) Session(ctx context.Context, token string) (Session, error) {
 	return session, nil
 }
 
+// Newest asks which version of the app is the newest, and which is the oldest the site still takes kills from.
+// It needs no token: an app that is not connected keeps itself up to date too.
+func (c *Client) Newest(ctx context.Context) (Newest, error) {
+	var newest Newest
+	if _, err := c.call(ctx, http.MethodGet, "/release", "", nil, &newest); err != nil {
+		return Newest{}, err
+	}
+	newest.URL, newest.PageURL = webAddress(newest.URL), webAddress(newest.PageURL)
+
+	return newest, nil
+}
+
 // Revoke makes the token worthless.
 func (c *Client) Revoke(ctx context.Context, token string) error {
 	_, err := c.call(ctx, http.MethodDelete, "/session", token, nil, nil)

@@ -6,6 +6,7 @@ import ConnectCode from './ConnectCode.vue';
 import KillRow from './KillRow.vue';
 import Mark from './Mark.vue';
 import ProblemPanel from './ProblemPanel.vue';
+import UpdateNote from './UpdateNote.vue';
 
 const { state } = useApp();
 const { run } = useAction();
@@ -31,10 +32,7 @@ const note = computed(() => {
             </div>
         </div>
         <p v-if="note" class="note">{{ note }}</p>
-        <p v-if="state.newVersion && state.problem?.code !== 'update_required'" class="note">
-            {{ t('update.text', { version: state.newVersion.version }) }}
-            <button type="button" class="link" @click="run('OpenPage', 'update')">{{ t('update.button') }}</button>
-        </p>
+        <UpdateNote />
     </section>
 
     <section v-if="state.pilot || state.account.name" class="block who">

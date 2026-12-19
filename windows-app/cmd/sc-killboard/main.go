@@ -20,6 +20,7 @@ import (
 
 	"github.com/enigm4ticcode/sc-killboard/windows-app/frontend"
 	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/engine"
+	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/update"
 )
 
 // version is set with -ldflags "-X main.version=1.0.0".
@@ -92,6 +93,11 @@ func main() {
 		Logger:   logger,
 		OnStatus: func(engine.Status) { s.change() },
 		OnKill:   s.announce,
+		// On this PC only: an installer has no place in a profile that travels between PCs.
+		Updates: update.Downloader{Folder: filepath.Join(cacheFolder(), "updates")},
+	}
+	if update.Supported {
+		options.StartInstaller = installUpdate
 	}
 	develop(&options)
 
@@ -117,7 +123,7 @@ func main() {
 	s.engine.Stop()
 }
 
-// cacheFolder is for files the app can do without: its log and the browser's cache.
+// cacheFolder is for files the app can do without: its log, the browser's cache and downloaded updates.
 func cacheFolder() string {
 	base, err := os.UserCacheDir()
 	if err != nil {
