@@ -55,8 +55,8 @@ swap_size_mb = 512
   # ten minutes (App\Services\AppReleases): the download page shows it and every installed app offers it. A release
   # needs no change here; .github/workflows/windows-app.yml says how to tag an optional or a forced update.
   # These two lines only stand in while the site has never reached GitHub; they need no update for a release.
-  KILLBOARD_APP_VERSION = '0.2.0'
-  KILLBOARD_APP_DOWNLOAD_URL = 'https://github.com/enigm4ticcode/sc-killboard/releases/download/windows-v0.2.0/SC-Killboard-Setup-0.2.0.exe'
+  KILLBOARD_APP_VERSION = '0.3.0'
+  KILLBOARD_APP_DOWNLOAD_URL = 'https://github.com/enigm4ticcode/sc-killboard/releases/download/windows-v0.3.0/SC-Killboard-Setup-0.3.0.exe'
   # The switch for a forced update without a new tag: apps older than this stop sending kills (they keep them), show
   # nothing but the update screen and send the kills once updated. Raise it to the version every app must have, at
   # most the newest release (the site never asks for more). A release tagged "forced" raises it by itself.
