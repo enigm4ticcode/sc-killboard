@@ -1,6 +1,18 @@
 # SC Killboard
 
+[![CI](https://github.com/enigm4ticcode/sc-killboard/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/enigm4ticcode/sc-killboard/actions/workflows/ci.yml?query=branch%3Amain)
+[![CodeQL](https://github.com/enigm4ticcode/sc-killboard/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/enigm4ticcode/sc-killboard/actions/workflows/codeql.yml?query=branch%3Amain)
+[![Website](https://img.shields.io/website?url=https%3A%2F%2Fsc-killboard.com&label=sc-killboard.com&up_message=online&down_message=offline)](https://sc-killboard.com)
+[![Windows app](https://img.shields.io/github/v/release/enigm4ticcode/sc-killboard?filter=windows-v*&label=Windows%20app)](https://github.com/enigm4ticcode/sc-killboard/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/enigm4ticcode/sc-killboard/total?label=downloads)](https://github.com/enigm4ticcode/sc-killboard/releases)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/enigm4ticcode/sc-killboard/badge)](https://scorecard.dev/viewer/?uri=github.com/enigm4ticcode/sc-killboard)
+[![Licence](https://img.shields.io/github/license/enigm4ticcode/sc-killboard)](LICENSE)
+[![Laravel 13](https://img.shields.io/badge/Laravel-13-informational)](composer.json)
+[![PHP 8.6](https://img.shields.io/badge/PHP-8.6-informational)](Dockerfile)
+[![Go 1.27](https://img.shields.io/badge/Go-1.27-informational)](windows-app/go.mod)
+[![Stars](https://img.shields.io/github/stars/enigm4ticcode/sc-killboard)](https://github.com/enigm4ticcode/sc-killboard/stargazers)
+[![Open issues](https://img.shields.io/github/issues/enigm4ticcode/sc-killboard)](https://github.com/enigm4ticcode/sc-killboard/issues)
+[![Last commit](https://img.shields.io/github/last-commit/enigm4ticcode/sc-killboard/main)](https://github.com/enigm4ticcode/sc-killboard/commits/main)
 
 A killboard for Star Citizen: who destroyed whose ship, where, and in what. Player versus player only.
 
