@@ -42,13 +42,14 @@ function breadcrumbsOf(TestResponse $response): array
     }, $data['itemListElement'], array_keys($data['itemListElement']));
 }
 
-it('tells search engines the name of the site on the front page', function () {
+it('tells search engines the name and the author of the site on the front page', function () {
     expect(structuredDataOf($this->get('/')))->toBe([
         '@context' => 'https://schema.org',
         '@type' => 'WebSite',
         'name' => 'SC Killboard',
         'alternateName' => 'Star Citizen Killboard',
         'url' => 'https://killboard.example/',
+        'author' => ['@type' => 'Person', 'name' => 'ENIGM4', 'url' => 'https://robertsspaceindustries.com/citizens/ENIGM4'],
         'inLanguage' => 'en',
     ])->and(structuredDataOf($this->withUnencryptedCookie('locale', 'zh-TW')->get('/'))['inLanguage'])->toBe('zh-TW');
 });

@@ -127,6 +127,9 @@ return [
 
     'contact' => env('KILLBOARD_CONTACT', 'zaedra.eve [at] gmail.com'),
     'github_url' => 'https://github.com/enigm4ticcode/sc-killboard',
+    // Who makes the site, by the name in the game and the public RSI profile: credited in the footer, on the legal page
+    // and to search engines (App\Support\StructuredData). Only a handle, never a real name.
+    'author' => ['name' => 'ENIGM4', 'url' => 'https://robertsspaceindustries.com/citizens/ENIGM4'],
 
     'locales' => [
         'en' => 'English',
