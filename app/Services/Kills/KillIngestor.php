@@ -2,6 +2,7 @@
 
 namespace App\Services\Kills;
 
+use App\Enums\KillStanding;
 use App\Enums\ReporterRole;
 use App\Jobs\RefreshPlayerProfile;
 use App\Models\Kill;
@@ -26,7 +27,15 @@ use Throwable;
  * The app filters too, but nothing it says is taken on trust: every rule of the board is applied here.
  * Only a ship that another player destroyed is on the board. The game credits the killer, so that is a kill whatever
  * the reason says: when a pilot self-destructs after being shot, the game names whoever shot. A ship the game credits
- * to its own owner (a self-destruct nobody caused, a crash) is nobody's kill and nobody's loss.
+ * to its own owner (a self-destruct nobody caused, a crash) is nobody's kill and nobody's loss. Neither is a ship the
+ * game removes itself, such as the wreck of a salvage contract, which it credits to whoever held the contract.
+ *
+ * Nor is a ship that blew up just after the pilot the game credits let go of its controls: they boarded it and blew it
+ * up, or crashed it. Only that pilot's own app can know, and it says so with "at_controls". The apps of the owner and
+ * of bystanders report the same explosion as a kill, so it is stored all the same, with a standing that keeps it off
+ * the board (KillStanding::AtControls), and every app that reports it hears that it is not on the board. What an app
+ * says about the controls is stored with its report like everything else, and KillMerger decides from the stored
+ * reports whether it is believed: a request made by hand can say it about any ship.
  *
  * The apps of several pilots see the same explosion. Their reports describe one kill when the server, the
  * vehicle and (within some minutes) the time are the same. KillMerger decides what the kill looks like then, and
@@ -43,6 +52,14 @@ class KillIngestor
 
     /** The way to the site takes a moment too. */
     private const UNNOTICED_SECONDS = 60;
+
+    /** The reason the game gives when it removes a ship itself. */
+    private const REMOVED_BY_THE_GAME = 'GameRules';
+
+    /** The end of the class names of the wrecks the game puts out for salvage contracts, and removes afterwards. */
+    private const SALVAGE_WRECK = '_Unmanned_Salvage';
+
+    private const AT_CONTROLS_MESSAGE = 'The pilot credited with this ship had just been at its controls, so it is not on the board.';
 
     private const DATE_FORMAT = 'Y-m-d\TH:i:s.v\Z';
 
@@ -85,7 +102,9 @@ class KillIngestor
         $reported = KillReport::query()
             ->where('user_id', $user->id)
             ->whereIn('key', array_column($report['kills'], 'key'))
-            ->pluck('kill_id', 'key');
+            ->with('kill:id,standing,environment,vehicle_id')
+            ->get()
+            ->keyBy('key');
 
         $results = [];
         $stored = 0;
@@ -94,8 +113,10 @@ class KillIngestor
 
         try {
             foreach (self::onTime($report['kills'], $report['sent_at'] ?? null) as $item) {
-                if ($reported->has($item['key'])) {
-                    $results[] = $this->result($item, 'duplicate', $reported->get($item['key']));
+                $earlier = $reported->get($item['key']);
+
+                if ($earlier !== null && ! self::addsTheControls($earlier->kill, $environment, $item)) {
+                    $results[] = $this->answer($item, 'duplicate', $earlier->kill);
 
                     continue;
                 }
@@ -108,18 +129,18 @@ class KillIngestor
                     continue;
                 }
 
-                [$kill, $status, $changedWithIt] = $this->record($reporter, $item);
+                [$kill, $status, $shownDifferently] = $this->record($reporter, $item, $earlier?->kill_id);
 
                 $stored += $status === 'duplicate' ? 0 : 1;
                 array_push($playerIds, $kill->killer_id, $kill->victim_id);
-                array_push($kills, $kill, ...$changedWithIt);
-                $results[] = $this->result($item, $status, $kill->id);
+                $results[] = $this->answer($item, $status, $kill);
+                array_push($kills, ...$shownDifferently);
             }
         } finally {
             // Kills recorded before a failure are saved, so the pages have to learn about them even then. Trouble
             // here is logged but not the app's business: its kills are safe.
             rescue(function () use ($user, $pilotsWithChangedLosses, $stored, $playerIds, $kills): void {
-                if ($pilotsWithChangedLosses !== [] || $stored > 0) {
+                if ($pilotsWithChangedLosses !== [] || $kills !== []) {
                     // Those pilots too: a number that became known puts the reporting pilot's name on ships they lost
                     // earlier, and takes those ships off the page of whoever they were listed under.
                     $this->board->refresh($kills, $pilotsWithChangedLosses);
@@ -144,6 +165,8 @@ class KillIngestor
         $destroyedAt = self::destroyedAt($item);
 
         return match (true) {
+            $item['reason'] === self::REMOVED_BY_THE_GAME,
+            str_ends_with($item['vehicle_class'], self::SALVAGE_WRECK) => 'The game removed this ship itself, so nobody destroyed it.',
             $item['owner_id'] === '0' => 'This ship belonged to nobody.',
             $killer['game_id'] === '0',
             $killer['game_id'] !== $reporter->gameId && NpcNames::matches($killer['name']) => 'The killer was not a player.',
@@ -159,12 +182,11 @@ class KillIngestor
      * and create two, so when the lock is not to be had the app is told to try again a little later.
      *
      * @param  array<string, mixed>  $item
-     * @return array{Kill, string, list<Kill>} the kill, "recorded", "confirmed" or "duplicate", and what changed with
-     *                                         it: the kill as it was before this report, because another report can
-     *                                         move it to another pilot or place, and other kills of its killer that
-     *                                         count or no longer count because of it (Standings)
+     * @param  int|null  $reportedAs  the kill this account has reported under the same key before
+     * @return array{Kill, string, list<Kill>} the kill, "recorded", "confirmed" or "duplicate", and the kills whose
+     *                                         pages changed with this report (shownDifferently)
      */
-    private function record(Reporter $reporter, array $item): array
+    private function record(Reporter $reporter, array $item, ?int $reportedAs): array
     {
         try {
             $lock = Cache::lock("kill:{$reporter->environment}:{$item['vehicle_id']}", self::LOCK_SECONDS);
@@ -176,7 +198,7 @@ class KillIngestor
         }
 
         try {
-            return $this->recordAlone($reporter, $item);
+            return $this->recordAlone($reporter, $item, $reportedAs);
         } finally {
             $lock->release();
         }
@@ -186,11 +208,14 @@ class KillIngestor
      * @param  array<string, mixed>  $item
      * @return array{Kill, string, list<Kill>}
      */
-    private function recordAlone(Reporter $reporter, array $item): array
+    private function recordAlone(Reporter $reporter, array $item, ?int $reportedAs): array
     {
         // Pilots, ships and place names are stored before the transaction: two transactions that create the same ones
         // in a different order would wait for each other forever.
         $role = $reporter->roleIn($item['owner_id'], $item['killer']['game_id']);
+        // Taken from the pilot the report credits, and from nobody else: no other PC has the line it comes from.
+        // Whether that pilot is the one the kill is credited to is for KillMerger to say.
+        $wasAtControls = $role === ReporterRole::Killer && self::saysAtControls($item);
         $killer = $this->killer($reporter, $role, $item);
         $ship = $this->ships->forClassName($item['vehicle_class']);
 
@@ -200,18 +225,29 @@ class KillIngestor
 
         $this->places->learn($reporter->user, $item['place'] ?? null);
 
-        return DB::transaction(function () use ($reporter, $role, $item, $killer, $ship): array {
-            $kill = $this->find($reporter->environment, $item);
+        return DB::transaction(function () use ($reporter, $role, $wasAtControls, $item, $killer, $ship, $reportedAs): array {
+            // A key this account has sent before leads to the kill of that report. Looked for by its time, the kill
+            // is missed when the clock of the PC was put right in between, and the explosion would be stored twice.
+            $kill = $reportedAs === null ? $this->find($reporter->environment, $item) : Kill::query()->find($reportedAs);
+            $theirs = $kill?->reports()->where('user_id', $reporter->user->id)->first();
+            $before = $kill === null ? null : clone $kill;
             $status = 'confirmed';
 
             if ($kill === null) {
                 $kill = $this->create($reporter, $item, $killer, $ship);
                 $status = 'recorded';
-            } elseif ($kill->reports()->where('user_id', $reporter->user->id)->exists()) {
-                return [$kill, 'duplicate', []];
-            }
+            } elseif ($theirs !== null) {
+                // An account has one report about a kill, so this one is not stored. What it says about the controls
+                // is added to the one that is, when that one too came from the pilot it credits: the order in which
+                // reports arrive must not matter, and a kill is made from its stored reports alone.
+                if (! $wasAtControls || $theirs->role !== ReporterRole::Killer || ($theirs->payload['at_controls'] ?? false) === true) {
+                    return [$kill, 'duplicate', []];
+                }
 
-            $before = clone $kill;
+                $theirs->update(['payload' => [...$theirs->payload, 'at_controls' => true]]);
+
+                return [$kill, 'duplicate', self::shownDifferently($kill, $before, $this->merger->merge($kill))];
+            }
 
             $kill->reports()->create([
                 'user_id' => $reporter->user->id,
@@ -222,13 +258,39 @@ class KillIngestor
                 'is_trusted' => $role !== ReporterRole::Witness && $reporter->wasKnownBefore($kill->created_at->toImmutable()),
                 'payload' => [
                     ...Arr::only($item, ['destroyed_at', 'vehicle_class', 'reason', 'pilot_ship_class', 'place']),
+                    ...($wasAtControls ? ['at_controls' => true] : []),
                     'app_version' => $reporter->appVersion,
                     'game_version' => $reporter->gameVersion,
                 ],
             ]);
 
-            return [$kill, $status, [$before, ...$this->merger->merge($kill)]];
+            return [$kill, $status, self::shownDifferently($kill, $before, $this->merger->merge($kill))];
         }, 3);
+    }
+
+    /**
+     * The kills whose pages changed with a report: the kill as it is and as it was before, because a report can move
+     * it to another pilot or place, take it off the board or bring it back, and the other kills of its killer that
+     * count or no longer count because of it.
+     *
+     * A kill that is off the board, and was not on it before either, is on no page and never was. The board is not
+     * told of it: one account alone can report any number of ships it made up as blown up from their own controls,
+     * and each of them would make the next visitors wait for pages on which nothing changed.
+     *
+     * @param  Kill|null  $before  the kill as it was, or null when this report is the first about it
+     * @param  list<Kill>  $changedWithIt  what the merge of its reports changed besides (Standings)
+     * @return list<Kill>
+     */
+    private static function shownDifferently(Kill $kill, ?Kill $before, array $changedWithIt): array
+    {
+        $isOnTheBoard = $kill->standing !== KillStanding::AtControls;
+        $wasOnTheBoard = $before !== null && $before->standing !== KillStanding::AtControls;
+
+        if (! $isOnTheBoard && ! $wasOnTheBoard) {
+            return $changedWithIt;
+        }
+
+        return $before === null ? [$kill, ...$changedWithIt] : [$kill, $before, ...$changedWithIt];
     }
 
     /**
@@ -333,6 +395,42 @@ class KillIngestor
     private static function time(string $text): CarbonImmutable
     {
         return CarbonImmutable::createFromFormat(self::DATE_FORMAT, $text, 'UTC');
+    }
+
+    /**
+     * @param  array<string, mixed>  $item
+     */
+    private static function saysAtControls(array $item): bool
+    {
+        return (bool) ($item['at_controls'] ?? false);
+    }
+
+    /**
+     * Whether a report under a key the account has sent before is looked at again. Such a report is answered from
+     * what is stored, with one exception: it says "at_controls" now. An app that has learned of that sends once more
+     * what an older version of it reported as a kill.
+     *
+     * @param  Kill  $reported  the kill the earlier report belongs to
+     * @param  array<string, mixed>  $item
+     */
+    private static function addsTheControls(Kill $reported, string $environment, array $item): bool
+    {
+        // The same ship on the same server, because that is what the lock of record() is held for.
+        return self::saysAtControls($item) && $reported->environment === $environment && $reported->vehicle_id === $item['vehicle_id'];
+    }
+
+    /**
+     * What an app hears about a kill that is stored. One that is kept off the board has no page, so the app gets no
+     * address for it, and an answer it shows as "not counted" and never asks about again.
+     *
+     * @param  array<string, mixed>  $item
+     * @return array{key: string, status: string, kill_url: string|null, message: string|null}
+     */
+    private function answer(array $item, string $status, Kill $kill): array
+    {
+        return $kill->standing === KillStanding::AtControls
+            ? $this->result($item, 'ignored', message: self::AT_CONTROLS_MESSAGE)
+            : $this->result($item, $status, $kill->id);
     }
 
     /**

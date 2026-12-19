@@ -138,7 +138,13 @@ type NewVersion struct {
 
 // Status returns the current state.
 func (e *Engine) Status() Status {
-	waiting := len(e.queue.Waiting())
+	// What is sent only to be kept off the board is no kill, and nobody waits for it.
+	waiting := 0
+	for _, report := range e.queue.Waiting() {
+		if !report.Kill.AtControls {
+			waiting++
+		}
+	}
 
 	e.mu.Lock()
 	defer e.mu.Unlock()

@@ -3,7 +3,8 @@
 namespace App\Enums;
 
 /**
- * Whether a kill counts in the rankings and totals. Every kill is listed, whatever its standing.
+ * Whether a kill counts in the rankings and totals. Every kill is listed, whatever its standing, with one exception:
+ * AtControls, which is on the board nowhere.
  */
 enum KillStanding: string
 {
@@ -18,4 +19,13 @@ enum KillStanding: string
 
     /** Confirmed, but the killer destroyed ships of this victim too often within a day. */
     case SameVictim = 'same_victim';
+
+    /**
+     * No kill: the app of the pilot the game credits says that this pilot had let go of the ship's controls only a
+     * moment before, so they blew it up or crashed it themselves, like a ship credited to its own owner. It is kept
+     * all the same, and not listed, counted or shown anywhere, because the apps of the owner and of bystanders report
+     * the same explosion and know nothing of this. It has this standing for as long as the stored reports say so
+     * (App\Services\Kills\KillMerger): when the report that said it is outweighed or removed, it is a kill again.
+     */
+    case AtControls = 'at_controls';
 }

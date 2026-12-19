@@ -44,7 +44,9 @@ class Moderation
     /**
      * Takes back everything the account behind this report has reported. Kills nobody else reported disappear; the
      * others become what the remaining reports say, and count only while the killer's app and the victim's app both
-     * still say so.
+     * still say so. A ship that is off the board because the pilot credited with it had been at its controls
+     * (KillStanding::AtControls) stays off it while a remaining report says so, and is a kill again when the report
+     * that said it is among the removed ones.
      *
      * @return int how many kills disappeared
      */

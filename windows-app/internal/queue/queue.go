@@ -50,23 +50,30 @@ func Open(path string) (*Queue, error) {
 }
 
 // Add puts kills at the end, except the ones already waiting. They stay in memory even if the disk is full.
+//
+// One exception: a report that says the pilot had been at the ship's controls takes the place of the same explosion
+// waiting as a kill. An older version of the app can have left it there, and the site must not hear of it as a kill.
 func (q *Queue) Add(reports ...api.Report) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 
-	waiting := make(map[string]bool, len(q.reports))
-	for _, report := range q.reports {
-		waiting[report.Kill.Key] = true
+	waiting := make(map[string]int, len(q.reports))
+	for i, report := range q.reports {
+		waiting[report.Kill.Key] = i
 	}
 
-	added := false
+	changed := false
 	for _, report := range reports {
-		if !waiting[report.Kill.Key] {
-			waiting[report.Kill.Key], added = true, true
+		at, known := waiting[report.Kill.Key]
+		switch {
+		case !known:
+			waiting[report.Kill.Key], changed = len(q.reports), true
 			q.reports = append(q.reports, report)
+		case report.Kill.AtControls && !q.reports[at].Kill.AtControls:
+			q.reports[at], changed = report, true
 		}
 	}
-	if !added && !q.unsaved {
+	if !changed && !q.unsaved {
 		return nil
 	}
 
@@ -74,7 +81,13 @@ func (q *Queue) Add(reports ...api.Report) error {
 }
 
 // Remove forgets kills the site is done with.
-func (q *Queue) Remove(keys ...string) error {
+func (q *Queue) Remove(keys ...string) error { return q.remove(keys, nil) }
+
+// settled forgets the kills of a request that the site is done with. One stays, and is due at once: a kill that
+// turned out to be the pilot's own doing while the request was on its way (Add). The site has it as a kill.
+func (q *Queue) settled(sent []api.Report, keys []string) error { return q.remove(keys, sent) }
+
+func (q *Queue) remove(keys []string, sent []api.Report) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 
@@ -83,10 +96,14 @@ func (q *Queue) Remove(keys ...string) error {
 		done[key] = true
 		delete(q.postponed, key)
 	}
+	sentAsKill := make(map[string]bool, len(sent))
+	for _, report := range sent {
+		sentAsKill[report.Kill.Key] = !report.Kill.AtControls
+	}
 
 	var left []api.Report
 	for _, report := range q.reports {
-		if !done[report.Kill.Key] {
+		if !done[report.Kill.Key] || report.Kill.AtControls && sentAsKill[report.Kill.Key] {
 			left = append(left, report)
 		}
 	}

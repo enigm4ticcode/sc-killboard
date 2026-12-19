@@ -87,6 +87,7 @@ class KillReportRequest extends FormRequest
             'kills.*.killer.game_id' => ['required', 'string', self::GAME_ID],
             'kills.*.reason' => ['required', 'string', 'regex:/^[A-Za-z0-9_-]{1,32}$/'],
             'kills.*.pilot_ship_class' => ['nullable', 'string', self::CLASS_NAME],
+            'kills.*.at_controls' => ['nullable', 'boolean'],
 
             'kills.*.place' => ['nullable', 'array'],
             'kills.*.place.source' => ['required_with:kills.*.place', 'string', 'in:log,telemetry'],

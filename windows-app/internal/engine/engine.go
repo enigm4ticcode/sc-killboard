@@ -496,9 +496,17 @@ func (e *Engine) startTelemetry() context.CancelFunc {
 	}
 }
 
-// listKill puts a kill on the list of last kills, newest first. e.mu is held, or e is not shared yet.
+// listKill puts a kill on the list of last kills, newest first. A ship the pilot blew up from its own controls is
+// sent like a kill, so that the site can keep it off the board, but it is none: it is never listed, and so the
+// site's answer about it changes nothing and announces nothing. One that is listed is taken off: it waited on disk as
+// a kill since an older version of the app found it. e.mu is held, or e is not shared yet.
 func (e *Engine) listKill(report api.Report) {
-	if slices.ContainsFunc(e.kills, func(k Kill) bool { return k.Key == report.Kill.Key }) {
+	sameKill := func(k Kill) bool { return k.Key == report.Kill.Key }
+	if report.Kill.AtControls {
+		e.kills = slices.DeleteFunc(e.kills, sameKill)
+		return
+	}
+	if slices.ContainsFunc(e.kills, sameKill) {
 		return
 	}
 

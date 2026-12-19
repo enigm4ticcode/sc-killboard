@@ -189,7 +189,7 @@ func (s *Sender) settle(batch []api.Report, results []api.Result) {
 
 	s.Queue.postpone(batch, time.Now().Add(lastRetry))
 	// If the disk refuses, the kills are sent again after a restart and the site calls them duplicates.
-	_ = s.Queue.Remove(keys...)
+	_ = s.Queue.settled(batch, keys)
 	s.OnAnswer(batch, final, nil)
 }
 

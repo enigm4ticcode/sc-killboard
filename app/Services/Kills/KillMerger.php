@@ -24,6 +24,11 @@ use Illuminate\Support\Collection as BaseCollection;
  *   own app. Nobody has to do anything for that. One account alone can say anything, and a bystander can be anybody's
  *   second account; the two sides of a kill are far harder to come by. Standings decides whether a confirmed kill
  *   counts.
+ * - The kill is no kill, and off the board, when the own app of the pilot it is credited to says that this pilot had
+ *   let go of the ship's controls only a moment before (KillStanding::AtControls). A report that says so takes a kill
+ *   off the board, so it is not asked whose kill it is while other accounts have reported the explosion too: anybody
+ *   could name themselves the killer of a ship they saw blow up, and make another pilot's kill disappear. It is
+ *   believed when the others credit the pilot who sent it, or when nobody else has reported.
  */
 class KillMerger
 {
@@ -66,7 +71,7 @@ class KillMerger
             ...$this->place($reports),
         ])->save();
 
-        return $this->standings->settle($kill, self::isConfirmed($reports), $before);
+        return $this->standings->settle($kill, self::isConfirmed($reports), $before, self::killerWasAtControls($reports));
     }
 
     /**
@@ -83,24 +88,59 @@ class KillMerger
     }
 
     /**
+     * Whether the pilot these reports credit says, through their own app, that they had just let go of the ship's
+     * controls. Nobody else's app can say that: the game writes it on the PC of the pilot at the controls only.
+     *
+     * Two accounts report as the same pilot only when the pilot changed hands: anybody can use the name and number of a
+     * pilot who does not use the app, until that pilot shows who they are. When such accounts do not both say it, the
+     * kill stays: a real kill that disappears is the worse mistake.
+     *
+     * @param  Collection<int, KillReport>  $reports  reports that say the same
+     */
+    private static function killerWasAtControls(Collection $reports): bool
+    {
+        $ofThePilot = $reports->where('role', ReporterRole::Killer);
+
+        return $ofThePilot->isNotEmpty() && $ofThePilot->every(self::saysAtControls(...));
+    }
+
+    /**
+     * Whether a report says that its pilot had just let go of the ship's controls. KillIngestor stores that only on a
+     * report whose pilot is the one it credits.
+     */
+    private static function saysAtControls(KillReport $report): bool
+    {
+        return ($report->payload['at_controls'] ?? false) === true;
+    }
+
+    /**
      * The reports that say what the kill goes by, the one it is made from first.
+     *
+     * What the kill goes by is decided by the reports that do not say "at the controls", as long as there are any:
+     * such a report takes the kill off the board, so it must not be the one that makes its sender the killer.
      *
      * @param  Collection<int, KillReport>  $reports
      * @return Collection<int, KillReport>
      */
     private function agreeing(Kill $kill, Collection $reports): Collection
     {
+        $story = fn (KillReport $report): string => $report->killer_id.' destroyed the ship of '.($report->victim_game_id ?? $kill->victim_game_id);
         $trusted = fn (Collection $told): int => self::accounts($told->where('is_trusted', true))->count();
 
         // Sorting keeps the order of the reports among stories that are as good as each other.
-        return $reports
-            ->sortBy([['is_trusted', 'desc'], ['id', 'asc']])
-            ->groupBy(fn (KillReport $report): string => $report->killer_id.' destroyed the ship of '.($report->victim_game_id ?? $kill->victim_game_id))
+        $reports = $reports->sortBy([['is_trusted', 'desc'], ['id', 'asc']]);
+        $deciding = $reports->reject(self::saysAtControls(...));
+
+        $told = ($deciding->isEmpty() ? $reports : $deciding)
+            ->groupBy($story)
             ->sortBy([
                 fn (Collection $one, Collection $other): int => $trusted($other) <=> $trusted($one),
                 fn (Collection $one, Collection $other): int => self::accounts($other)->count() <=> self::accounts($one)->count(),
             ])
-            ->first() ?? new Collection;
+            ->keys()
+            ->first();
+
+        return $reports->filter(fn (KillReport $report): bool => $story($report) === $told)->values();
     }
 
     /**

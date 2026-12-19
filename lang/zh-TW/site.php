@@ -146,8 +146,8 @@ return [
     'kill.also' => '{pilot} 在同一時段的其他擊殺',
 
     'reason.Combat' => '被擊落',
-    'reason.SelfDestruct' => '遭到攻擊時自毀',
-    'reason.Collision' => '交戰中撞毀',
+    'reason.SelfDestruct' => '自毀',
+    'reason.Collision' => '撞毀',
     'reason.Ejection' => '飛行員彈射逃生',
 
     'place.near_in' => '{system} 星系 {place} 附近',
@@ -228,7 +228,7 @@ return [
     'app.see_kill' => '查看你的擊殺',
     'app.how_title' => '這個應用程式會做什麼',
     'app.how_reads' => 'Star Citizen 執行時，它會讀取你電腦上的兩樣東西：遊戲自己的記錄檔（Game.log），以及遊戲的遙測資料，也就是遊戲提供給其他程式的即時資料串流。它不會動到遊戲本身。',
-    'app.how_sends' => '它只會傳送已經完成的擊殺：飛行員、船艦、地點和時間。你的記錄檔絕不會離開你的電腦。',
+    'app.how_sends' => '它只會傳送已經完成的擊殺：飛行員、船艦、地點和時間，以及你自己是否剛剛還在駕駛那艘船艦。你的記錄檔絕不會離開你的電腦。',
     'app.how_counts' => '只要遊戲把擊毀其他玩家船艦的戰果記在你名下，就會記錄一次擊殺，對方為了脫身而自毀也算。擊毀 NPC 船艦以及在 Arena Commander 中的擊殺都不記錄。無人攻擊時，駕駛員自己撞毀或引爆的船艦也不記錄。',
     'app.how_confirmed' => '擊殺確認後才會列入排行榜：你的應用程式把它回報為擊殺，對方飛行員的應用程式把它回報為損失。這會自動完成。如果對方沒有使用應用程式，這次擊殺會顯示為未確認。',
     'app.how_limits' => '只記錄船艦擊殺。至於徒步戰鬥的勝負，Star Citizen 已不再提供這類資訊。',
@@ -316,7 +316,7 @@ return [
     'footer.pictures' => '船艦圖片和資料：Star Citizen Wiki（starcitizen.tools、star-citizen.wiki）和 Roberts Space Industries。',
 
     'legal.title' => '法律與隱私權',
-    'legal.updated' => '最後更新：2026 年 12 月 17 日',
+    'legal.updated' => '最後更新：2026 年 12 月 18 日',
     'legal.promise_1' => '沒有廣告，不做追蹤，不販售資料',
     'legal.promise_2' => '你的記錄檔絕不會離開你的電腦',
     'legal.promise_3' => '你可以隨時自行刪除帳號',
@@ -331,7 +331,7 @@ return [
     'legal.data_4' => '我們不販售資料，不顯示廣告，也不使用追蹤技術。',
     'legal.data_5' => '我們可以封鎖回報不實擊殺的帳號。這時我們會保留其 Discord 帳號編號，讓封鎖持續有效。',
     'legal.kills' => '本站顯示的內容',
-    'legal.kills_1' => '應用程式會回報它在你電腦上偵測到的船艦擊殺：飛行員在遊戲中的名字和編號、船艦、地點和時間。它絕不會傳送你的記錄檔。',
+    'legal.kills_1' => '應用程式會回報它在你電腦上偵測到的船艦擊殺：飛行員在遊戲中的名字和編號、船艦、地點和時間，以及你自己不久前是否駕駛過被毀的那艘船艦。它絕不會傳送你的記錄檔。',
     'legal.kills_2' => '對於出現在本站的飛行員，我們也會顯示其 RSI 個人檔案中的公開頭像和主要組織。',
     'legal.kills_3' => '如果本站上有你的飛行員，而你希望將其移除，請寫信給我們。',
     'legal.cookies' => 'Cookie',

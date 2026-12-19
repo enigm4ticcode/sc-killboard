@@ -98,6 +98,19 @@ it('leaves out a star system and a place that are known from a test server only'
     expect(pathsIn($this->get('/sitemap-places-1.xml')))->toBe(['/systems/Pyro', '/systems/Pyro/Ruin%20Station']);
 });
 
+it('leaves out a star system and a place that are known only from ships their credited pilot blew up from their own controls', function () {
+    Kill::factory()->create(['system' => 'Pyro', 'place' => 'Ruin Station']);
+    Kill::factory()->atControls()->create(['system' => 'Pyro', 'place' => 'Ruin Station']);
+    Kill::factory()->atControls()->create(['system' => 'Pyro', 'place' => 'Bloom']);
+    Kill::factory()->atControls()->create(['system' => 'Castra', 'place' => null]);
+
+    expect(pathsIn($this->get('/sitemap-places-1.xml')))->toBe(['/systems/Pyro', '/systems/Pyro/Ruin%20Station']);
+
+    // Such a ship is on the board nowhere, so these two have no page a search engine could be sent to.
+    $this->get('/systems/Pyro/Bloom')->assertNotFound();
+    $this->get('/systems/Castra')->assertNotFound();
+});
+
 it('lists every organization', function () {
     Organization::factory()->create(['spectrum_id' => 'TESTORG']);
     Organization::factory()->create(['spectrum_id' => 'SAMPLE-2']);

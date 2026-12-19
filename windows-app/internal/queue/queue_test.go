@@ -53,6 +53,24 @@ func TestQueueSurvivesARestart(t *testing.T) {
 	}
 }
 
+func TestAReportThatTellsOfTheControlsTakesThePlaceOfTheSameExplosionWaitingAsAKill(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "queue.json")
+	q := open(t, path)
+	boarded := kill("a", 2)
+	boarded.Kill.AtControls = true
+	// An older version of the app left the second one waiting as a kill. Nothing takes the mark away again.
+	if err := errors.Join(q.Add(kill("a", 1), kill("a", 2), kill("a", 3)), q.Add(boarded), q.Add(kill("a", 2))); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, queue := range []*Queue{q, open(t, path)} {
+		waiting := queue.Waiting()
+		if got := keys(waiting); !reflect.DeepEqual(got, []string{"a-1", "a-2", "a-3"}) || waiting[0].Kill.AtControls || !waiting[1].Kill.AtControls {
+			t.Fatalf("got %+v", waiting)
+		}
+	}
+}
+
 func TestABrokenQueueIsSetAside(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "queue.json")
 	if err := os.WriteFile(path, []byte(`[{"kill":`), 0o600); err != nil {
@@ -183,6 +201,31 @@ func TestEveryFinalAnswerEndsTheWait(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestAKillThatTurnsOutToBeThePilotsOwnDoingWhileItIsSentIsSentAgain(t *testing.T) {
+	boarded := kill("a", 1)
+	boarded.Kill.AtControls = true
+	var queue *Queue
+	var marks []bool
+	// While each request is on its way, the log tells of the controls.
+	answer := func(reports []api.Report) ([]api.Result, error) {
+		marks = append(marks, reports[0].Kill.AtControls)
+		if err := queue.Add(boarded); err != nil {
+			return nil, err
+		}
+
+		return status("recorded")(reports)
+	}
+	deliver(t, []func([]api.Report) ([]api.Result, error){answer, answer}, func(s *Sender, requests func() []string) {
+		queue = s.Queue
+		add(t, s, kill("a", 1))
+		// The site has it as a kill after the first request, so it hears the rest at once, and then it is done.
+		expect(t, requests(), "a-1", "a-1")
+		if left := s.Queue.Waiting(); !reflect.DeepEqual(marks, []bool{false, true}) || len(left) != 0 {
+			t.Fatalf("sent with the mark: %v, still waiting: %+v", marks, left)
+		}
+	})
 }
 
 func TestAKillTheSiteForgotIsSentAgainLater(t *testing.T) {

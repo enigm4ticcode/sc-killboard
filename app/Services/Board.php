@@ -25,7 +25,8 @@ use Illuminate\Support\Facades\DB;
  * Everything the public pages read. Answers are plain arrays in the shapes of App\Support\Present.
  *
  * Feeds hold every kill, test servers included (they carry a label). Rankings and totals count the real servers
- * only.
+ * only. A ship its credited pilot blew up from its own controls is no kill (KillStanding::AtControls): nothing here
+ * lists, counts or finds it, which is why every question starts from the kills that are onTheBoard().
  */
 class Board
 {
@@ -37,7 +38,15 @@ class Board
     /** The ship a kill counts for in a list: class names that go by one name are one ship. Goes with listed(). */
     private const string LISTED_SHIP = 'coalesce(listed.listed_as_id, listed.id)';
 
+    /** The periods the rankings are made for. Each is kept on its own. */
+    public const array RANKED_PERIODS = ['week', 'month', 'all'];
+
     private const string FRONT_KEY = 'board.front';
+
+    /** The front page's own lists of what the apps reported: the busiest places of the day and the week's numbers. */
+    private const string DANGEROUS_PLACES_KEY = 'board.dangerous-places';
+
+    private const string ACTIVITY_KEY = 'board.activity';
 
     /** The lists a pilot's page can show. Each has a first page of its own. */
     private const array SIDES = ['all', 'kills', 'losses'];
@@ -77,7 +86,7 @@ class Board
      */
     public function feed(string $url, ?string $cursor = null): array
     {
-        $page = $this->position($cursor) === null ? $this->front()['page'] : $this->page(Kill::query(), $cursor);
+        $page = $this->position($cursor) === null ? $this->front()['page'] : $this->page(Kill::query()->onTheBoard(), $cursor);
 
         return $this->linked($page, $url);
     }
@@ -91,7 +100,7 @@ class Board
             return $this->feed($url, $cursor);
         }
 
-        $kills = Kill::query()
+        $kills = Kill::query()->onTheBoard()
             ->when($system !== null, fn (Builder $query) => $query->where('system', $system))
             // Read first: with the question inside, a name no ship has would make the database go through every kill.
             ->when($ship !== null, fn (Builder $query) => $query->whereIn(
@@ -158,7 +167,7 @@ class Board
     public function systems(): array
     {
         return $this->keepFresh('board.systems', function (): array {
-            $reported = Kill::query()->whereNotNull('system')
+            $reported = Kill::query()->onTheBoard()->whereNotNull('system')
                 ->groupBy('system')->orderByRaw('count(*) desc')->limit(self::SYSTEMS)->pluck('system');
             $known = $this->places->known($reported->map(PlaceText::word(...))->all())['systems'];
 
@@ -176,7 +185,7 @@ class Board
      */
     public function rankings(string $period): array
     {
-        return $this->keepFresh("board.rankings.{$period}", function () use ($period): array {
+        return $this->keepFresh(self::rankingsKey($period), function () use ($period): array {
             $kills = fn (): Builder => $this->countedKills($period);
 
             return [
@@ -199,7 +208,7 @@ class Board
      */
     public function dangerousPlaces(): array
     {
-        return $this->keepFresh('board.dangerous-places', fn (): array => $this->rankedPlaces(
+        return $this->keepFresh(self::DANGEROUS_PLACES_KEY, fn (): array => $this->rankedPlaces(
             fn (): Builder => $this->reportedKills('day'), self::DANGEROUS_PLACES,
         ));
     }
@@ -212,7 +221,7 @@ class Board
      */
     public function activity(): array
     {
-        return $this->keepFresh('board.activity', function (): array {
+        return $this->keepFresh(self::ACTIVITY_KEY, function (): array {
             $kills = fn (): Builder => $this->reportedKills('week');
             $pilots = $kills()->whereNotNull('killer_id')->select('killer_id')->toBase()
                 ->union($kills()->whereNotNull('victim_id')->select('victim_id')->toBase());
@@ -238,7 +247,7 @@ class Board
             return [];
         }
 
-        return $this->present(Kill::query()
+        return $this->present(Kill::query()->onTheBoard()
             ->where('killer_id', $kill->killer_id)
             ->whereKeyNot($kill->id)
             ->whereBetween('destroyed_at', [
@@ -251,7 +260,7 @@ class Board
 
     public function find(int $id): ?Kill
     {
-        return Kill::query()->with(self::KILL_RELATIONS)->find($id);
+        return Kill::query()->onTheBoard()->with(self::KILL_RELATIONS)->find($id);
     }
 
     /**
@@ -278,9 +287,9 @@ class Board
     public function pilotFeed(Player $player, string $show, string $url, ?string $cursor): array
     {
         $kills = match ($show) {
-            'kills' => Kill::query()->where('killer_id', $player->id),
-            'losses' => Kill::query()->where('victim_id', $player->id),
-            'all' => Kill::query()->where(fn (Builder $query) => $query->where('killer_id', $player->id)->orWhere('victim_id', $player->id)),
+            'kills' => Kill::query()->onTheBoard()->where('killer_id', $player->id),
+            'losses' => Kill::query()->onTheBoard()->where('victim_id', $player->id),
+            'all' => Kill::query()->onTheBoard()->where(fn (Builder $query) => $query->where('killer_id', $player->id)->orWhere('victim_id', $player->id)),
         };
 
         return $this->linked($this->pageOf(self::pilotKey($player->id).".feed.{$show}", $kills, $cursor), $url, self::shown($show));
@@ -363,8 +372,8 @@ class Board
     public function organizationFeed(Organization $organization, string $show, string $url, ?string $cursor): array
     {
         $members = $this->membersOf($organization);
-        $scored = Kill::query()->whereIn('killer_id', $members);
-        $lost = Kill::query()->whereIn('victim_id', $members);
+        $scored = Kill::query()->onTheBoard()->whereIn('killer_id', $members);
+        $lost = Kill::query()->onTheBoard()->whereIn('victim_id', $members);
         $kills = match ($show) {
             'kills' => $scored,
             'losses' => $lost,
@@ -400,7 +409,7 @@ class Board
     public function shipFeed(Ship $ship, string $show, string $url, ?string $cursor): array
     {
         $classIds = $this->classIds($ship);
-        $kills = Kill::query()->where(fn (Builder $query) => match ($show) {
+        $kills = Kill::query()->onTheBoard()->where(fn (Builder $query) => match ($show) {
             'kills' => $query->whereIn('killer_ship_id', $classIds),
             'losses' => $query->whereIn('ship_id', $classIds),
             'all' => $query->whereIn('killer_ship_id', $classIds)->orWhereIn('ship_id', $classIds),
@@ -485,12 +494,24 @@ class Board
      * which kills it is about, on the pages of their killers and victims and in the lists of their star systems and
      * places. Rankings are left alone: they are expensive and refresh themselves within a minute.
      *
+     * One kind of kill does not wait that minute: one that is told both as a kill and as off the board
+     * (KillStanding::AtControls). It has just left the board or come back, so its own page and perhaps the page of its
+     * place are gone or new, and what links to them or counts the kills there must not go on as before. Built again
+     * for it are the front page's list of places and numbers of the week, and what is known about its star system and
+     * its place, where it was and where it is: how much happened there and, for a star system, its places. When the
+     * kill was in the rankings, because it counted on a real server, they are built again too: the biggest ships
+     * destroyed link to its page. A kill leaves the board far less often than one arrives, for which all this would
+     * cost too much, and one that counted has the reports of two accounts, so nobody can make it happen alone.
+     *
+     * Still following within the minute: the places on the leaderboards when the kill had not counted, the numbers of
+     * organizations and of ship types, the search, and the star systems to choose from on the kills page.
+     *
      * Forgetting reaches only the machine that does it. With several machines each keeps these pages on its own disk,
      * and the others never hear of the kill. So nothing may count on being forgotten: every entry also ends by itself,
      * a list after a few seconds and a pilot's numbers like the rankings.
      *
-     * @param  iterable<Kill>  $kills  the kills this is about; one that moved to another pilot or place also as it was before, and
-     *                                 the kills that count or no longer count because of it
+     * @param  iterable<Kill>  $kills  the kills this is about; one that moved to another pilot or place, left the board or came back
+     *                                 also as it was before, and the kills that count or no longer count because of it
      * @param  iterable<int|null>  $pilots  ids of pilots whose pages changed without a kill, or that were noted while many kills changed
      * @param  iterable<array{string|null, string|null}>  $places  star system and place, noted in the same way
      */
@@ -498,8 +519,20 @@ class Board
     {
         $keys = [self::FRONT_KEY];
 
-        foreach ($kills as $kill) {
-            array_push($keys, ...self::pilotKeys($kill->killer_id), ...self::pilotKeys($kill->victim_id), ...self::placeKeys($kill->system, $kill->place));
+        foreach (collect($kills)->groupBy(fn (Kill $kill): int => $kill->id) as $asItIsAndWas) {
+            $leftOrCameBack = $asItIsAndWas->contains(fn (Kill $kill): bool => $kill->standing === KillStanding::AtControls);
+
+            foreach ($asItIsAndWas as $kill) {
+                array_push($keys, ...self::pilotKeys($kill->killer_id), ...self::pilotKeys($kill->victim_id), ...self::placeKeys($kill->system, $kill->place));
+
+                if ($leftOrCameBack) {
+                    array_push($keys, self::DANGEROUS_PLACES_KEY, self::ACTIVITY_KEY, ...self::placeFactKeys($kill->system, $kill->place));
+                }
+            }
+
+            if ($leftOrCameBack && $asItIsAndWas->contains(self::isRanked(...))) {
+                array_push($keys, ...array_map(self::rankingsKey(...), self::RANKED_PERIODS));
+            }
         }
 
         foreach ($pilots as $playerId) {
@@ -524,9 +557,9 @@ class Board
     {
         return $this->keepBriefly(self::FRONT_KEY, function (): array {
             // Read before the page: a kill that arrives in between shows up one poll later, never not at all.
-            $latestId = (int) Kill::query()->max('id');
+            $latestId = (int) Kill::query()->onTheBoard()->max('id');
 
-            return ['page' => $this->page(Kill::query(), null), 'latestId' => $latestId];
+            return ['page' => $this->page(Kill::query()->onTheBoard(), null), 'latestId' => $latestId];
         });
     }
 
@@ -665,7 +698,7 @@ class Board
      */
     private function killsAt(string $system, ?string $place, ?Builder $kills = null): Builder
     {
-        return ($kills ?? Kill::query())->where('system', $system)
+        return ($kills ?? Kill::query()->onTheBoard())->where('system', $system)
             ->when($place !== null, fn (Builder $query) => $query->where('place', $place));
     }
 
@@ -681,14 +714,15 @@ class Board
     }
 
     /**
-     * Everything the apps reported from a real server within the period, counted or not: what the numbers of the
-     * past week and the numbers of places are made of.
+     * Every kill the apps reported from a real server within the period, counted or not: what the numbers of the
+     * past week and the numbers of places are made of. A ship blown up from its own controls is no kill, and not
+     * among them.
      *
      * @return Builder<Kill>
      */
     private function reportedKills(string $period): Builder
     {
-        return $this->within(Kill::query()->live(), $period);
+        return $this->within(Kill::query()->onTheBoard()->live(), $period);
     }
 
     /**
@@ -887,6 +921,19 @@ class Board
         return Cache::store(config('killboard.cache_store'));
     }
 
+    /**
+     * Whether the rankings count this kill: what Kill::counted() asks the database, for a kill at hand.
+     */
+    private static function isRanked(Kill $kill): bool
+    {
+        return $kill->standing === KillStanding::Counted && in_array($kill->environment, Kill::REAL_SERVERS, true);
+    }
+
+    private static function rankingsKey(string $period): string
+    {
+        return "board.rankings.{$period}";
+    }
+
     private static function pilotKey(int $playerId): string
     {
         return "board.pilot.{$playerId}";
@@ -921,10 +968,20 @@ class Board
      */
     private static function placeKeys(?string $system, ?string $place): array
     {
+        return array_map(fn (string $key): string => "{$key}.feed", self::placeFactKeys($system, $place));
+    }
+
+    /**
+     * What is known about the star system and the place of a kill (placeFacts).
+     *
+     * @return list<string>
+     */
+    private static function placeFactKeys(?string $system, ?string $place): array
+    {
         return match (true) {
             $system === null => [],
-            $place === null => [self::placeKey($system, null).'.feed'],
-            default => [self::placeKey($system, null).'.feed', self::placeKey($system, $place).'.feed'],
+            $place === null => [self::placeKey($system, null)],
+            default => [self::placeKey($system, null), self::placeKey($system, $place)],
         };
     }
 
