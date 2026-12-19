@@ -26,6 +26,9 @@ Docker, and how to run its tests. The Windows app is in [`windows-app/`](windows
 - **The site's checks pass**: `./vendor/bin/sail test`, `./vendor/bin/sail pint --test` and
   `./vendor/bin/sail npm run typecheck`. A change of a query or a migration is also tested
   on Postgres, as the README shows.
+- **Enough of the code tested.** CI measures how much of the code the tests run. It fails
+  below 95% of the site's PHP statements in `app/`, or below 80% of the app's Go statements,
+  leaving out generated code and the fake game that only the tests use.
 - **The app's checks pass**, in `windows-app/`: `gofmt -l .` prints nothing, and `go vet`
   and `go test -race` pass. `.github/workflows/windows-app.yml` runs them, and
   `govulncheck` too.

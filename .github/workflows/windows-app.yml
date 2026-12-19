@@ -77,11 +77,17 @@ jobs:
         run: test -z "$(gofmt -l .)" || { gofmt -d .; exit 1; }
       # Everything but the window itself (cmd/sc-killboard): on Linux that needs a desktop's libraries to compile.
       # The Mac job below checks it with the same commands, and the Windows job runs its tests.
+      # The coverage counts the app's own code: not the generated code of the telemetry's messages, and not the fake
+      # game that only the tests use. Below 80% of the statements the job fails.
       - name: Vet and test what needs no window
         run: |
           packages=$(go list ./... | grep -v '/cmd/sc-killboard$')
           go vet $packages
-          go test -race $packages
+          go test -race -coverprofile=coverage.out $packages
+          grep -v -E '/(internal/fakegame|cmd/fakegame|internal/telemetry/wire)/' coverage.out > coverage-own.out
+          total=$(go tool cover -func=coverage-own.out | awk '/^total:/ {sub("%", "", $3); print $3}')
+          echo "The tests run $total% of the app's statements." | tee -a "$GITHUB_STEP_SUMMARY"
+          awk -v total="$total" 'BEGIN { exit !(total >= 80) }' || { echo "That is below 80%."; exit 1; }
       - run: GOOS=windows go vet ./...
       - name: Look for known vulnerabilities
         run: |

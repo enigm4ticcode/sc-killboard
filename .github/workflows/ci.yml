@@ -39,7 +39,7 @@ jobs:
       - run: composer audit
 
   # Production runs Postgres. SQLite accepts what Postgres refuses: text longer than its column, a wrong type, an
-  # ungrouped column.
+  # ungrouped column. This job also measures how much of app/ the tests run, and fails below 95% of the statements.
   php-postgres:
     name: PHP (tests on Postgres 17)
     runs-on: ubuntu-latest
@@ -62,7 +62,7 @@ jobs:
         with:
           php-version: '8.6'
           extensions: gd, intl, pdo_pgsql
-          coverage: none
+          coverage: pcov
           tools: composer:v2
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -70,7 +70,7 @@ jobs:
           key: composer-${{ hashFiles('composer.lock') }}
       - run: composer install --no-interaction --prefer-dist --no-progress
       - run: cp .env.example .env
-      - run: vendor/bin/pest --compact
+      - run: vendor/bin/pest --compact --coverage --min=95
         env:
           DB_CONNECTION: pgsql
           DB_URL: postgresql://killboard:killboard@127.0.0.1:5432/testing
