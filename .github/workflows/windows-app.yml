@@ -275,6 +275,8 @@ jobs:
   # app, so there the app's files are compared.
   same-bytes:
     name: The same files, built again
+    # Outside a release the signing jobs are skipped, and GitHub would skip this job after them without this line.
+    if: ${{ !cancelled() && needs.app.result == 'success' && needs.installer.result == 'success' }}
     needs: [version, app, installer]
     runs-on: ubuntu-latest
     timeout-minutes: 20
