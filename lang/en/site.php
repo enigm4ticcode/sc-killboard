@@ -226,7 +226,7 @@ return [
     'app.download' => 'Download for Windows {version}',
     'app.other_device' => 'The app runs on Windows. Open this page on the PC you play Star Citizen on:',
     'app.download_anyway' => 'Download it here anyway',
-    'app.smartscreen' => 'Windows may say “Windows protected your PC”, because the app is new and not signed yet. Choose “More info”, then “Run anyway”.',
+    'app.smartscreen' => 'Windows may say “Windows protected your PC”, because the app is new. Choose “More info”, then “Run anyway”.',
     'app.connect_text' => 'Open the app and press “Connect”. Your browser opens, you sign in with Discord and confirm. This page moves on by itself.',
     'app.download_again' => 'Download didn’t start?',
     'app.download_again_link' => 'Download again',

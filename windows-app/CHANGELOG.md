@@ -10,18 +10,24 @@ numbers keep to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-19
+
 ### Added
 
 - Each release carries a build provenance attestation, signed through GitHub Actions and
   Sigstore. It shows that the installer was built by this repository's workflow from the
   release's tag. [SECURITY.md](../SECURITY.md#check-the-installer) says how to check it.
+- The app and its installer carry a Windows code signature, made with Microsoft Artifact
+  Signing, so Windows names their publisher. Right-click the installer, then Properties,
+  Digital Signatures, to see it.
 
 ### Changed
 
-- The same source gives the same installer, byte for byte: the installer leaves out the
-  files' dates, and NSIS's version is fixed. Each build is built a second time on another
-  machine and compared. [SECURITY.md](../SECURITY.md#check-the-installer) says how to build
-  it yourself and compare.
+- The same source gives the same files, byte for byte, before they are signed: the installer
+  leaves out the files' dates, and NSIS's version is fixed. Each build is made a second time
+  on another machine and compared. The release's notes give the app's checksum from before
+  signing, and [SECURITY.md](../SECURITY.md#check-the-installer) says how to build it
+  yourself and compare.
 
 ## [0.3.0] - 2026-12-19
 
@@ -61,7 +67,8 @@ and are sent after the update.
 - The app gives way to the game, so that it keeps its use of the processor and of memory low
   while the game runs.
 
-[Unreleased]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.3.0...HEAD
+[Unreleased]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.4.0...HEAD
+[0.4.0]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.3.0...windows-v0.4.0
 [0.3.0]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.2.0...windows-v0.3.0
 [0.2.0]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.1.0...windows-v0.2.0
 [0.1.0]: https://github.com/enigm4ticcode/sc-killboard/releases/tag/windows-v0.1.0

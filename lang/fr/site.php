@@ -229,7 +229,7 @@ return [
     'app.download' => 'Télécharger la version {version} pour Windows',
     'app.other_device' => 'L’appli fonctionne sous Windows. Ouvre cette page sur le PC où tu joues à Star Citizen :',
     'app.download_anyway' => 'Télécharger ici quand même',
-    'app.smartscreen' => 'Windows affichera peut-être « Windows a protégé votre ordinateur », car l’appli est nouvelle et pas encore signée. Clique sur « Informations complémentaires », puis sur « Exécuter quand même ».',
+    'app.smartscreen' => 'Windows affichera peut-être « Windows a protégé votre ordinateur », car l’appli est nouvelle. Clique sur « Informations complémentaires », puis sur « Exécuter quand même ».',
     'app.connect_text' => 'Ouvre l’appli et clique sur « Connect ». Ton navigateur s’ouvre, tu te connectes avec Discord et tu confirmes. Cette page passe ensuite toute seule à l’étape suivante.',
     'app.download_again' => 'Le téléchargement n’a pas démarré ?',
     'app.download_again_link' => 'Télécharger à nouveau',

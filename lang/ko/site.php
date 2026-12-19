@@ -217,7 +217,7 @@ return [
     'app.download' => 'Windows용 앱 {version} 다운로드',
     'app.other_device' => '이 앱은 Windows에서 실행돼요. Star Citizen을 플레이하는 PC에서 이 페이지를 열어 주세요:',
     'app.download_anyway' => '그래도 여기에서 다운로드',
-    'app.smartscreen' => '새로 나온 앱이고 아직 서명되지 않아서 ‘Windows의 PC 보호’ 화면이 뜰 수 있어요. ‘추가 정보’를 누른 다음 ‘실행’을 누르세요.',
+    'app.smartscreen' => '새로 나온 앱이라서 ‘Windows의 PC 보호’ 화면이 뜰 수 있어요. ‘추가 정보’를 누른 다음 ‘실행’을 누르세요.',
     'app.connect_text' => '앱을 열고 ‘Connect’를 누르세요. 브라우저가 열리면 Discord로 로그인한 다음 연결을 승인해 주세요. 그러면 이 페이지가 자동으로 다음 단계로 넘어가요.',
     'app.download_again' => '다운로드가 시작되지 않았나요?',
     'app.download_again_link' => '다시 다운로드',

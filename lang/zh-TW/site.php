@@ -217,7 +217,7 @@ return [
     'app.download' => '下載 Windows 版 {version}',
     'app.other_device' => '應用程式只能在 Windows 上執行。請在你玩 Star Citizen 的電腦上開啟這個頁面：',
     'app.download_anyway' => '仍要在這台裝置上下載',
-    'app.smartscreen' => 'Windows 可能會顯示「Windows 已保護您的電腦」，因為這個應用程式很新，還沒有數位簽章。請點選「其他資訊」，再點選「仍要執行」。',
+    'app.smartscreen' => 'Windows 可能會顯示「Windows 已保護您的電腦」，因為這個應用程式很新。請點選「其他資訊」，再點選「仍要執行」。',
     'app.connect_text' => '開啟應用程式，按下「Connect」。瀏覽器會自動開啟，請在那裡使用 Discord 登入並確認。完成後，這個頁面會自動進到下一步。',
     'app.download_again' => '下載沒有開始？',
     'app.download_again_link' => '重新下載',

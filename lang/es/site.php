@@ -229,7 +229,7 @@ return [
     'app.download' => 'Descargar la app {version} para Windows',
     'app.other_device' => 'La app funciona en Windows. Abre esta página en el PC con el que juegas a Star Citizen:',
     'app.download_anyway' => 'Descargarla aquí de todos modos',
-    'app.smartscreen' => 'Puede que Windows muestre el aviso «Windows protegió su PC», porque la app es nueva y todavía no está firmada. Haz clic en «Más información» y luego en «Ejecutar de todas formas».',
+    'app.smartscreen' => 'Puede que Windows muestre el aviso «Windows protegió su PC», porque la app es nueva. Haz clic en «Más información» y luego en «Ejecutar de todas formas».',
     'app.connect_text' => 'Abre la app y haz clic en «Connect». Se abrirá tu navegador: inicia sesión con Discord y confirma. Esta página avanzará sola.',
     'app.download_again' => '¿No empezó la descarga?',
     'app.download_again_link' => 'Descargar de nuevo',

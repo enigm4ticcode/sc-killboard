@@ -1,5 +1,9 @@
 # Builds the installer. Run it with build/build.sh; nothing but Docker is needed.
 
+# Where the installer takes the app from: app-files builds it here; given-files takes the build context "given",
+# which build/build.sh pack points at dist/app/, where a release puts the app after signing it.
+ARG APP_FILES=app-files
+
 FROM --platform=$BUILDPLATFORM node:24-trixie-slim@sha256:dba4ec110a0d6a2f5c030319586a231e634325e344b80577e25f9cbf303aa6f7 AS page
 WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json frontend/.npmrc ./
@@ -21,13 +25,22 @@ RUN CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -tags production 
 # Microsoft's small downloader for WebView2, as it comes with Wails
 RUN cp "$(go list -m -f '{{.Dir}}' github.com/wailsapp/wails/v3)/internal/commands/webview2/MicrosoftEdgeWebview2Setup.exe" /out/
 
+# The files the installer packs: the app, WebView2's setup program, the notice and the icon.
+FROM scratch AS app-files
+COPY --from=app /out/ /
+COPY --from=app /src/build/notice.txt /src/cmd/sc-killboard/icons/app.ico /
+
+FROM scratch AS given-files
+COPY --from=given / /
+
+FROM ${APP_FILES} AS files
+
 FROM --platform=$BUILDPLATFORM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS installer
 # NSIS's version is fixed, so that the same source gives the same installer. When Debian replaces it, the build stops
 # here: raise both numbers to the new version.
 RUN apt-get update && apt-get install --yes --no-install-recommends nsis=3.11-1 nsis-common=3.11-1
 WORKDIR /src
-COPY --from=app /out ./
-COPY --from=app /src/build/notice.txt /src/cmd/sc-killboard/icons/app.ico ./
+COPY --from=files / ./
 COPY build/installer.nsi ./
 ARG VERSION
 RUN makensis -V3 -WX "-DVERSION=$VERSION" installer.nsi

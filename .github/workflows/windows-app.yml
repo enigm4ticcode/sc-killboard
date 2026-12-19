@@ -13,6 +13,9 @@ name: App (Windows and Mac)
 #   apps stop sending kills (they keep them), show nothing but the update screen, and send the kills once updated.
 #     git tag -a windows-v1.0.0 -m forced && git push origin windows-v1.0.0
 #
+# A release signs the app and the installer with Microsoft Artifact Signing (the jobs sign-app and sign-installer),
+# and never packs, tests or publishes a file that is not signed.
+#
 # Before the tag, a pull request moves the part "Unreleased" of windows-app/CHANGELOG.md under the new version. The
 # release's notes link to it, and the installer gets a build provenance attestation (SECURITY.md, "Check the
 # installer").
@@ -94,17 +97,113 @@ jobs:
           go install golang.org/x/vuln/cmd/govulncheck@v1.9.0
           GOOS=windows "$(go env GOPATH)/bin/govulncheck" ./...
 
-  installer:
-    name: Windows installer
+  # The files the installer packs. Pull requests and main pack them as they are; a release signs the app first.
+  app:
+    name: The app's files
     needs: version
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      exe-sha256: ${{ steps.checksum.outputs.exe }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Build it
+      - name: Build them
         env:
           VERSION: ${{ needs.version.outputs.version }}
-        run: windows-app/build/build.sh "$VERSION" "$SITE"
+        run: windows-app/build/build.sh app "$VERSION" "$SITE"
+      # The release's notes give it, so that anyone can build the app and compare (SECURITY.md).
+      - name: Note the app's checksum before signing
+        id: checksum
+        run: echo "exe=$(sha256sum 'windows-app/dist/app/SC Killboard.exe' | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app
+          path: windows-app/dist/app/
+          if-no-files-found: error
+          retention-days: 1
+
+  # A release signs the app and the installer with Microsoft Artifact Signing, so that Windows names the publisher.
+  # Only these two jobs use the environment "release": only tags windows-v* may use it, and its variables name the
+  # Azure account. They sign in with a token that GitHub makes for the job, which Azure trusts through a federated
+  # credential for this repository and this environment, so no secret is stored anywhere.
+  sign-app:
+    name: Sign the app
+    if: startsWith(github.ref, 'refs/tags/windows-v')
+    needs: app
+    runs-on: windows-latest
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: read
+      id-token: write   # to sign in to Azure
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app
+          path: app
+      - name: Sign in to Azure, with a token GitHub makes for this job
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Sign the app
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          endpoint: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
+          files: ${{ github.workspace }}\app\SC Killboard.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: SC Killboard
+          description-url: ${{ env.SITE }}
+          # Only the sign-in of the step before counts.
+          exclude-environment-credential: true
+          exclude-workload-identity-credential: true
+          exclude-managed-identity-credential: true
+          exclude-shared-token-cache-credential: true
+          exclude-visual-studio-credential: true
+          exclude-visual-studio-code-credential: true
+          exclude-azure-cli-credential: false
+          exclude-azure-powershell-credential: true
+          exclude-azure-developer-cli-credential: true
+          exclude-interactive-browser-credential: true
+      - name: Check the signature
+        shell: pwsh
+        run: |
+          foreach ($file in Get-Item 'app\SC Killboard.exe') {
+            $signature = Get-AuthenticodeSignature $file.FullName
+            if ($signature.Status -ne 'Valid') { throw "$($file.Name): the signature is $($signature.Status)" }
+            "$($file.Name) has a valid signature." | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-signed
+          path: app/
+          if-no-files-found: error
+          retention-days: 1
+
+  installer:
+    name: Windows installer
+    # A tag never packs an app that is not signed.
+    if: >-
+      !cancelled() && needs.app.result == 'success' && (needs.sign-app.result == 'success' ||
+      (needs.sign-app.result == 'skipped' && !startsWith(github.ref, 'refs/tags/windows-v')))
+    needs: [version, app, sign-app]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.sign-app.result == 'success' && 'app-signed' || 'app' }}
+          path: windows-app/dist/app
+      - name: Pack it
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: windows-app/build/build.sh pack "$VERSION"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: built
@@ -112,24 +211,103 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # The installer is the same, byte for byte, every time it is built from the same source. This job builds it again on
-  # another machine, from nothing, and fails when one byte differs from the installer the job installer built.
-  same-bytes:
-    name: The same installer, built again
+  sign-installer:
+    name: Sign the installer
+    if: startsWith(github.ref, 'refs/tags/windows-v')
     needs: [version, installer]
+    runs-on: windows-latest
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: read
+      id-token: write   # to sign in to Azure
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: built
+          path: dist
+      - name: Sign in to Azure, with a token GitHub makes for this job
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Sign the installer
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          endpoint: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
+          files: ${{ github.workspace }}\dist\SC-Killboard-Setup-${{ needs.version.outputs.version }}.exe
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+          description: SC Killboard
+          description-url: ${{ env.SITE }}
+          # Only the sign-in of the step before counts.
+          exclude-environment-credential: true
+          exclude-workload-identity-credential: true
+          exclude-managed-identity-credential: true
+          exclude-shared-token-cache-credential: true
+          exclude-visual-studio-credential: true
+          exclude-visual-studio-code-credential: true
+          exclude-azure-cli-credential: false
+          exclude-azure-powershell-credential: true
+          exclude-azure-developer-cli-credential: true
+          exclude-interactive-browser-credential: true
+      - name: Check the signature
+        shell: pwsh
+        run: |
+          foreach ($file in Get-Item 'dist\SC-Killboard-Setup-*.exe') {
+            $signature = Get-AuthenticodeSignature $file.FullName
+            if ($signature.Status -ne 'Valid') { throw "$($file.Name): the signature is $($signature.Status)" }
+            "$($file.Name) has a valid signature." | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
+          }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: built-signed
+          path: dist/*.exe
+          if-no-files-found: error
+          retention-days: 1
+  # The same source gives the same files, byte for byte, before they are signed. This job builds the app's files again
+  # on another machine, from nothing, and fails when one byte differs from those of the job app. Outside a release it
+  # also packs them and compares the installer with that of the job installer; a release's installer holds the signed
+  # app, so there the app's files are compared.
+  same-bytes:
+    name: The same files, built again
+    needs: [version, app, installer]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Build it again
+      - name: Build them again
         env:
           VERSION: ${{ needs.version.outputs.version }}
-        run: windows-app/build/build.sh "$VERSION" "$SITE"
+        run: windows-app/build/build.sh app "$VERSION" "$SITE"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app
+          path: first/app
+      - name: Compare the app's files
+        run: |
+          test "$(ls first/app | wc -l)" = "$(ls windows-app/dist/app | wc -l)"
+          for file in first/app/*; do
+            again="windows-app/dist/app/${file#first/app/}"
+            sha256sum "$file" "$again" | tee -a "$GITHUB_STEP_SUMMARY"
+            cmp "$file" "$again"
+          done
+      - name: Pack them
+        if: ${{ !startsWith(github.ref, 'refs/tags/windows-v') }}
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: windows-app/build/build.sh pack "$VERSION"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: ${{ !startsWith(github.ref, 'refs/tags/windows-v') }}
         with:
           name: built
           path: first
-      - name: Compare the two
+      - name: Compare the installers
+        if: ${{ !startsWith(github.ref, 'refs/tags/windows-v') }}
         env:
           VERSION: ${{ needs.version.outputs.version }}
         run: |
@@ -137,9 +315,14 @@ jobs:
           sha256sum "first/$file" "windows-app/dist/$file" | tee -a "$GITHUB_STEP_SUMMARY"
           cmp "first/$file" "windows-app/dist/$file"
 
+
   windows:
     name: On Windows (tests, install, start, uninstall)
-    needs: installer
+    # A tag never tests, and so never publishes, an installer that is not signed.
+    if: >-
+      !cancelled() && needs.installer.result == 'success' && (needs.sign-installer.result == 'success' ||
+      (needs.sign-installer.result == 'skipped' && !startsWith(github.ref, 'refs/tags/windows-v')))
+    needs: [installer, sign-installer]
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -152,31 +335,8 @@ jobs:
         working-directory: windows-app
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: built
+          name: ${{ needs.sign-installer.result == 'success' && 'built-signed' || 'built' }}
           path: dist
-      # Off until there is a certificate. Without a signature, Windows warns people who start the installer. To
-      # switch it on: set up Azure Artifact Signing with a federated credential for this repository (so no secret is
-      # stored), give this job the permissions "contents: read" and "id-token: write", and add the repository
-      # variables below and WINDOWS_SIGNING=on.
-      - name: Sign in to Azure
-        if: vars.WINDOWS_SIGNING == 'on'
-        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
-        with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          allow-no-subscriptions: true
-      - name: Sign the installer
-        if: vars.WINDOWS_SIGNING == 'on'
-        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
-        with:
-          endpoint: ${{ vars.SIGNING_ENDPOINT }}
-          signing-account-name: ${{ vars.SIGNING_ACCOUNT }}
-          certificate-profile-name: ${{ vars.SIGNING_PROFILE }}
-          files-folder: dist
-          files-folder-filter: exe
-          file-digest: SHA256
-          timestamp-digest: SHA256
-          timestamp-rfc3161: http://timestamp.acs.microsoft.com
       # The app that is installed asks its website which version is the newest. A test never reaches the real site.
       - name: Keep the test away from the website
         shell: pwsh
@@ -228,7 +388,7 @@ jobs:
   release:
     name: Release
     if: startsWith(github.ref, 'refs/tags/windows-v')
-    needs: [test, windows, same-bytes]
+    needs: [app, test, windows, same-bytes]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -249,6 +409,7 @@ jobs:
       - name: Publish it
         env:
           GH_TOKEN: ${{ github.token }}
+          APP_SHA256: ${{ needs.app.outputs.exe-sha256 }}
         run: |
           for file in *.exe; do sha256sum "$file" > "$file.sha256"; done
           version=${GITHUB_REF_NAME#windows-v}
@@ -263,5 +424,5 @@ jobs:
           esac
           gh release create "$GITHUB_REF_NAME" ./*.exe ./*.sha256 --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "SC Killboard for Windows $version" \
-            --notes "$(printf 'Download SC-Killboard-Setup-%s.exe and open it. The .sha256 file is its checksum.\n\nUpdate: %s\n\n%s\n\nWhat changed: https://github.com/%s/blob/%s/windows-app/CHANGELOG.md\n' "$version" "$kind" "$about" "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME")"
+            --notes "$(printf 'Download SC-Killboard-Setup-%s.exe and open it. The .sha256 file is its checksum.\n\nUpdate: %s\n\n%s\n\nWhat changed: https://github.com/%s/blob/%s/windows-app/CHANGELOG.md\n\nBefore it was signed, SC Killboard.exe had the SHA-256 %s. To build it yourself and compare, see https://github.com/%s/blob/%s/SECURITY.md#check-the-installer\n' "$version" "$kind" "$about" "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" "$APP_SHA256" "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME")"
           echo "Published $version, $kind update." >> "$GITHUB_STEP_SUMMARY"
