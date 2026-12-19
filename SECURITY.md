@@ -98,6 +98,8 @@ The Windows app's code is in [`windows-app/`](windows-app/). These are the rules
 - It updates itself only from this repository's releases on GitHub, only over encrypted
   connections, and keeps a download only when its SHA-256 matches the one the site names.
 
+### Check the installer
+
 Each release on GitHub carries the installer and its checksum, `SC-Killboard-Setup-<version>.exe.sha256`.
 The installer is the very file that was tested on Windows by the release's workflow,
 [`.github/workflows/windows-app.yml`](.github/workflows/windows-app.yml). To check a
@@ -107,6 +109,17 @@ result with the checksum file:
 ```powershell
 Get-FileHash .\SC-Killboard-Setup-<version>.exe -Algorithm SHA256
 ```
+
+From the release after 0.3.0 on, each installer also has a build provenance attestation,
+signed through GitHub Actions and Sigstore. It shows that this repository's workflow built
+the file from the release's tag, and nobody could have changed it after. With the
+[GitHub CLI](https://cli.github.com/), check it in the same folder:
+
+```powershell
+gh attestation verify .\SC-Killboard-Setup-<version>.exe --repo enigm4ticcode/sc-killboard
+```
+
+It says the verification succeeded only for a file that this workflow built.
 
 The installer is not signed yet, so Windows may say "Windows protected your PC" when it
 starts. Choose "More info", then "Run anyway".

@@ -46,6 +46,8 @@ Docker, and how to run its tests. The Windows app is in [`windows-app/`](windows
   `main` directly.
 - Keep one change to one pull request, and say in its description what changes for a
   player and how you tested it.
+- A change of what the app does adds a line to the part "Unreleased" of
+  [`windows-app/CHANGELOG.md`](windows-app/CHANGELOG.md).
 - A merge to `main` deploys the site, once CI has passed on it again. The app is released
   from a tag, as the header of `.github/workflows/windows-app.yml` explains.
 
