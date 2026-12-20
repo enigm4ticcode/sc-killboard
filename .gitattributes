@@ -6,6 +6,7 @@
 *.md diff=markdown
 *.php diff=php
 
-/.github export-ignore
+# .github stays in the archive GitHub makes of the repository: OpenSSF Scorecard reads the repository
+# from it, and without .github it sees neither the workflows nor CODEOWNERS.
 CHANGELOG.md export-ignore
 .styleci.yml export-ignore
