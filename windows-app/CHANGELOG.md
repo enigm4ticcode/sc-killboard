@@ -10,6 +10,8 @@ numbers keep to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-21
+
 ### Changed
 
 - The first start asks whether SC Killboard should start with Windows, and it does so only if
@@ -79,7 +81,8 @@ and are sent after the update.
 - The app gives way to the game, so that it keeps its use of the processor and of memory low
   while the game runs.
 
-[Unreleased]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.4.0...HEAD
+[Unreleased]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.5.0...HEAD
+[0.5.0]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.4.0...windows-v0.5.0
 [0.4.0]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.3.0...windows-v0.4.0
 [0.3.0]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.2.0...windows-v0.3.0
 [0.2.0]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.1.0...windows-v0.2.0
