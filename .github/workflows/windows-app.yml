@@ -21,6 +21,9 @@ name: App (Windows and Mac)
 # release's notes link to it, and the installer gets a build provenance attestation (SECURITY.md, "Check the
 # installer").
 #
+# After the release, submit the new version to the Microsoft Store too, which does not learn of it by itself: README,
+# "Installers for the Microsoft Store".
+#
 # The kind is the line "Update: optional" or "Update: forced" in the release's notes. Editing that line on GitHub
 # later changes the kind, and the site follows within ten minutes. KILLBOARD_APP_MINIMUM_VERSION in fly.toml forces
 # an update too, without a new tag.

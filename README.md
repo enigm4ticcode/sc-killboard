@@ -170,6 +170,14 @@ The Store goes on downloading a version from that address for as long as it offe
 
 To set it up, once: in Cloudflare under R2 object storage, open the bucket `sc-killboard-pictures`, and in its settings connect a second custom domain, `app.sc-killboard.com`. The keys of the pilot pictures serve for this too.
 
+**The Store does not notice a release by itself: every release of the app needs a submission of its own.** Otherwise people keep getting the old version from the Store. An installed app updates itself, wherever it came from.
+
+1. Wait until the release is out and the address above answers for the new version.
+2. In [Partner Center](https://partner.microsoft.com/dashboard), open SC Killboard, start an update and go to "Packages". Add a package with the new address; the architecture (x64), the parameter for a silent installation (`/S`), the type (EXE), the return codes and the languages stay as they were. Then remove the package of the old version.
+3. When the window or the texts changed, bring the pictures and descriptions of all nine languages up to date.
+4. Submit it. Microsoft checks it, usually within a few days.
+5. Leave the old installer where it is until the Store offers the new one.
+
 ### Without telemetry
 
 Kills always come from Game.log; the game's telemetry only adds the ship flown and a more exact place. Should CIG take it away from players, this makes every app leave it alone within the hour, without an update:
