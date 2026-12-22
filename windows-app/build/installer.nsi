@@ -135,8 +135,17 @@ Section
 
     !insertmacro closeApp
 
+    # The program may still be in use, for instance when the app runs as administrator and nobody but an administrator may
+    # end it. A silent installer leaves the file out then and goes on. It must not write down a version that is not there,
+    # so it opens the old app again and says that it failed.
     SetOutPath "$INSTDIR"
+    ClearErrors
     File "${EXE}"
+    ${If} ${Errors}
+        Exec '"$INSTDIR\${EXE}"'
+        SetErrorLevel 4
+        Quit
+    ${EndIf}
     WriteUninstaller "$INSTDIR\uninstall.exe"
     CreateShortcut "$SMPROGRAMS\${NAME}.lnk" "$INSTDIR\${EXE}"
 

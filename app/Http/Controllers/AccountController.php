@@ -21,14 +21,14 @@ class AccountController extends Controller
 
         return Inertia::render('Account', [
             'pilots' => $user->players()
-                ->withCount(['kills' => fn ($query) => $query->counted()])
+                ->withCount(['kills' => fn ($query) => $query->onTheBoard()->live(), 'kills as confirmed_count' => fn ($query) => $query->counted()])
                 ->orderBy('name_key')
                 ->get()
                 ->map(fn (Player $player): array => [
                     'name' => $player->name,
                     'url' => route('players.show', $player->name, absolute: false),
                     'verified' => $player->verified_at !== null,
-                    'kills' => $player->kills_count,
+                    'kills' => ['total' => $player->kills_count, 'confirmed' => $player->confirmed_count],
                 ]),
             'apps' => $user->tokens()
                 ->latest('id')
@@ -44,7 +44,8 @@ class AccountController extends Controller
 
     public function disconnectApp(Request $request, int $token): RedirectResponse
     {
-        $request->user()->tokens()->findOrFail($token)->delete();
+        // One that is gone already, disconnected in another tab or by the app itself, is what the visitor wanted.
+        $request->user()->tokens()->whereKey($token)->delete();
 
         return to_route('account')->with('status', 'app.disconnected');
     }

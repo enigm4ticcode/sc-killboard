@@ -102,10 +102,15 @@ func Play(path, version string, telemetry *Telemetry, pause time.Duration, stop 
 	}
 
 	for n, step := range Story {
+		// Nobody arrives somewhere and shoots a ship in the same moment, and the app reads only some of the frames.
+		wait := pause
+		if n > 0 && telemetry != nil && Story[n-1].Text == QuantumArrival(VexGladius) {
+			wait = max(pause, time.Second)
+		}
 		select {
 		case <-stop:
 			return nil
-		case <-time.After(pause):
+		case <-time.After(wait):
 		}
 
 		ship := Ship{}

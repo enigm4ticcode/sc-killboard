@@ -19,6 +19,11 @@ final class PilotNameTaken extends RuntimeException
         return new self($pilot, "Another account already reports kills as {$pilot}. Show that this pilot is yours to go on.");
     }
 
+    public static function byNumber(string $pilot): self
+    {
+        return new self($pilot, "Another account already reports kills with the game number of {$pilot}. Show that this pilot is yours to go on.");
+    }
+
     public static function byTooMany(string $pilot): self
     {
         return new self($pilot, "This account already reports kills as several pilots. Show that {$pilot} is yours to go on.");

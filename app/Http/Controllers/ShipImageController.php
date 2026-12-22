@@ -23,8 +23,9 @@ class ShipImageController extends Controller
         $contents = ShipImage::query()->where('hash', $hash)->where('size', $size)->value('contents');
 
         if ($contents === null) {
-            // A plain answer: nobody reads an error page inside an image.
-            return response('', 404)->header('Cache-Control', 'public, max-age=60');
+            // A plain answer: nobody reads an error page inside an image. Nobody may keep it either: Cloudflare makes
+            // four hours of any shorter time, and the picture can be there a moment later.
+            return response('', 404)->header('Cache-Control', 'no-store');
         }
 
         $bytes = (string) base64_decode($contents, true);

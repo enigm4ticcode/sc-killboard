@@ -15,14 +15,18 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * One destroyed ship: a kill, because the game credited a player other than the owner, whatever the reason says.
  * Ships the game credits to their own owner are not recorded (KillIngestor).
  *
- * "standing" says whether the kill counts in the rankings and totals. Every kill is listed, except one that the
- * credited pilot caused from the ship's own controls (KillStanding::AtControls): whatever shows or counts kills asks
- * for those onTheBoard().
+ * "standing" says whether both sides sent the kill, and with that which leaderboard it is on. Every kill is listed and
+ * is in the totals, except one that the credited pilot caused from the ship's own controls (KillStanding::AtControls):
+ * whatever shows or counts kills asks for those onTheBoard().
+ *
+ * A kill that is one too many (App\Services\Kills\Standings) is suspicious: it is on neither leaderboard, and pages
+ * say so. Of a confirmed kill the standing itself says that. "suspicion" says it of an unconfirmed one, in the same
+ * words, and means nothing in any other.
  */
 #[Fillable([
     'environment', 'vehicle_id', 'destroyed_at', 'ship_id', 'killer_id', 'killer_ship_id', 'victim_id',
     'victim_game_id', 'reason', 'system', 'place', 'place_code', 'place_source', 'game_version', 'reports_count',
-    'standing',
+    'standing', 'suspicion',
 ])]
 class Kill extends Model
 {
@@ -45,6 +49,7 @@ class Kill extends Model
             'destroyed_at' => 'datetime',
             'reports_count' => 'integer',
             'standing' => KillStanding::class,
+            'suspicion' => KillStanding::class,
         ];
     }
 
@@ -70,14 +75,46 @@ class Kill extends Model
     }
 
     /**
-     * Kills that count in the rankings and totals: on a live server, sent by the killer's app and by the victim's app,
-     * and not one too many (App\Services\Kills\Standings).
+     * The kills of the leaderboard of confirmed kills, and what a page means by a number of confirmed kills: on a live
+     * server, sent by the killer's app and by the victim's app, and not suspicious.
      *
      * @param  Builder<Kill>  $query
      */
     public function scopeCounted(Builder $query): void
     {
         $query->live()->where('standing', KillStanding::Counted);
+    }
+
+    /**
+     * The kills of the leaderboard of unconfirmed kills: on a live server, sent by one side alone so far, and not
+     * suspicious.
+     *
+     * @param  Builder<Kill>  $query
+     */
+    public function scopeUnconfirmed(Builder $query): void
+    {
+        $query->live()->where('standing', KillStanding::Unconfirmed)->whereNull('suspicion');
+    }
+
+    /**
+     * What isSuspicious() says of one kill, asked of the database.
+     *
+     * @param  Builder<Kill>  $query
+     */
+    public function scopeSuspicious(Builder $query): void
+    {
+        $query->where(fn (Builder $query) => $query
+            ->whereIn('standing', [KillStanding::TooMany, KillStanding::SameVictim])
+            ->orWhere(fn (Builder $query) => $query->where('standing', KillStanding::Unconfirmed)->whereNotNull('suspicion')));
+    }
+
+    public function isSuspicious(): bool
+    {
+        return match ($this->standing) {
+            KillStanding::TooMany, KillStanding::SameVictim => true,
+            KillStanding::Unconfirmed => $this->suspicion !== null,
+            KillStanding::Counted, KillStanding::AtControls => false,
+        };
     }
 
     /**

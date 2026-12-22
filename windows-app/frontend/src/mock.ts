@@ -2,7 +2,8 @@ import type { Bridge, Kill, State, Update } from './bridge';
 
 /**
  * The page without the app, for "npm run dev": http://localhost:5173/?state=recording shows one of the states
- * below, "&language=de" in another language, and the buttons do what they would do. Pilots and ids are made up. Not part of a build.
+ * below, "&language=de" in another language, "#settings" at the end the settings in that state, "&fail=not_allowed"
+ * what a failure looks like, and the buttons do what they would do. Pilots and ids are made up. Not part of a build.
  */
 const kill = (change: Partial<Kill>, minutes: number): Kill => ({
     key: String(minutes),
@@ -86,6 +87,7 @@ const states: Record<string, State> = {
     'setup-searching': { ...first, account: ready.account, gameLog: { ...missing, state: 'searching' }, problem: null },
     'setup-find': { ...first, account: ready.account, gameLog: missing, problem: { code: 'game_not_found', url: '', optional: false } },
     'setup-telemetry': { ...first, account: ready.account, problem: { code: 'telemetry_off', url: '', optional: true } },
+    'setup-telemetry-locked': { ...first, account: ready.account, telemetry: { ...ready.telemetry, state: 'locked' }, problem: { code: 'telemetry_locked', url: '', optional: true } },
     // The question whether to start with Windows comes first; answering it leads to the last step.
     'setup-ready': { ...first, account: ready.account, telemetry: ready.telemetry, problem: null },
     'setup-update': { ...first, problem: { code: 'update_required', url: 'https://killboard.invalid/app', optional: false }, update: offered({ forced: true }) },
@@ -95,10 +97,12 @@ const states: Record<string, State> = {
     update: { ...ready, update: offered() },
     'update-downloading': { ...ready, update: offered({ state: 'downloading', progress: 42 }) },
     'update-failed': { ...ready, update: offered({ state: 'failed', failure: 'offline' }) },
+    'update-damaged': { ...ready, update: offered({ state: 'failed', failure: 'damaged' }) },
     'update-by-hand': { ...ready, update: offered({ automatic: false }) },
-    'long-names': { ...ready, pilot: { name: 'Placeholder_Pilot_With_A_Long_Name', verified: false }, account: { ...ready.account, name: 'An account name that nobody would choose' } },
+    'long-names': { ...ready, pilot: { name: 'Placeholder_Pilot_With_A_Long_Name', verified: false }, account: { ...ready.account, name: 'An account name with $$ that nobody would choose' } },
     linking: { ...ready, mood: 'attention', account: linking },
     update_required: problem('update_required', { update: offered({ forced: true }) }),
+    'update_required-offline': problem('update_required', { update: offered({ forced: true, state: 'failed', failure: 'offline' }) }),
     'update_required-failed': problem('update_required', { update: offered({ forced: true, state: 'failed', failure: 'install' }) }),
     link_expired: problem('link_expired', { account: first.account }),
     reconnect: problem('reconnect', { account: first.account }),
@@ -108,6 +112,9 @@ const states: Record<string, State> = {
     log_unreadable: problem('log_unreadable', { gameLog: { ...ready.gameLog, state: 'unreadable' } }),
     log_not_understood: problem('log_not_understood', { pilot: null }),
     log_unknown: problem('log_unknown', { pilot: null }),
+    'log_unknown-update': problem('log_unknown', { pilot: null, update: offered() }),
+    'log_unknown-downloading': problem('log_unknown', { pilot: null, update: offered({ state: 'downloading', progress: 42 }) }),
+    'log_not_understood-failed': problem('log_not_understood', { pilot: null, update: offered({ state: 'failed', failure: 'install' }) }),
     name_taken: problem('name_taken'),
     offline: note('offline', { mood: 'recording' }),
     restart_game: note('restart_game', { mood: 'recording' }),
@@ -123,6 +130,13 @@ const wanted = new URLSearchParams(location.search);
 let current = states[wanted.get('state') ?? 'setup-connect'] ?? ready;
 let tell: (state: State) => void = () => {};
 const change = (next: Partial<State>) => tell((current = { ...current, ...next }));
+
+/** The app knows the game's folder first, and a moment later what the log in it says. */
+function find(automatic: boolean): void {
+    const { telemetry } = current;
+    change({ gameLog: { ...ready.gameLog, state: 'waiting', automatic }, telemetry: { ...telemetry, canSwitchOn: false }, problem: null });
+    setTimeout(() => change({ gameLog: { ...ready.gameLog, automatic }, telemetry }), 300);
+}
 
 export const mock: Bridge = {
     onState(callback) {
@@ -145,10 +159,10 @@ export const mock: Bridge = {
                 change({ account: first.account, problem: first.problem, mood: 'attention' });
                 break;
             case 'ChooseGameLog':
-                change({ gameLog: { ...ready.gameLog, automatic: false }, problem: null });
+                find(false);
                 break;
             case 'FindGame':
-                change({ gameLog: ready.gameLog, problem: null });
+                find(true);
                 break;
             case 'EnableTelemetry':
                 change({ telemetry: ready.telemetry, problem: null });

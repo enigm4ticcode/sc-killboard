@@ -1,10 +1,30 @@
-// Package files writes the app's own small files so that a crash or a power cut never leaves half a file.
+// Package files reads and writes the app's own small files, so that a crash or a power cut never leaves half a file.
 package files
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"time"
 )
+
+// Another program, such as a backup or a virus scanner, holds a small file for a moment only.
+const readTries = 10
+
+var readPause = 300 * time.Millisecond
+
+// Read reads a whole file. When the file is there and cannot be opened, it tries again for a few seconds: the app reads
+// its files when Windows starts, and other programs are busy with them at that time.
+func Read(path string) ([]byte, error) {
+	for try := 1; ; try++ {
+		content, err := os.ReadFile(path)
+		if err == nil || errors.Is(err, fs.ErrNotExist) || try == readTries {
+			return content, err
+		}
+		time.Sleep(readPause)
+	}
+}
 
 // WriteAtomic replaces the file at path in one step. Only the current user can read the result.
 func WriteAtomic(path string, data []byte) error {

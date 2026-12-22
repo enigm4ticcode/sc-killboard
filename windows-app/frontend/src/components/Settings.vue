@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, useTemplateRef, watch } from 'vue';
 import { useAction, useApp } from '../app';
 import community from '../assets/made-by-the-community.webp';
 import languages from '../languages.json';
@@ -16,8 +16,11 @@ const account = useAction();
 
 /** What to say about the telemetry; null when the button to turn it on says it all. */
 const telemetryIs = computed<TextKey | null>(() => {
-    if (['waiting', 'live', 'locked'].includes(state.telemetry.state)) {
+    if (['waiting', 'live'].includes(state.telemetry.state)) {
         return 'settings.telemetry_is_on';
+    }
+    if (state.telemetry.state === 'locked') {
+        return 'note.telemetry_locked';
     }
     if (state.telemetry.canSwitchOn) {
         return null;
@@ -26,7 +29,11 @@ const telemetryIs = computed<TextKey | null>(() => {
         return 'settings.telemetry_paused';
     }
     if (state.telemetry.switchedOn) {
-        return state.telemetry.state === 'not_offered' ? 'settings.telemetry_missing' : 'settings.telemetry_restart';
+        if (state.telemetry.state === 'not_offered') {
+            return 'settings.telemetry_missing';
+        }
+        // It is also off while the game is closed. The app knows when a running game has to start again first.
+        return state.problem?.code === 'restart_game' ? 'settings.telemetry_restart' : 'settings.telemetry_is_on';
     }
 
     return 'settings.telemetry_unknown';
@@ -38,6 +45,10 @@ async function disconnect(): Promise<void> {
     sure.value = false;
 }
 
+// The button just pressed is gone, so the keyboard and a screen reader go to what stands in its place.
+const answer = useTemplateRef<HTMLElement>('answer');
+watch(() => sure.value && state.account.state === 'connected', () => answer.value?.focus(), { flush: 'post' });
+
 async function speak(event: Event): Promise<void> {
     const list = event.target as HTMLSelectElement;
     await language.run('SetLanguage', list.value);
@@ -46,10 +57,14 @@ async function speak(event: Event): Promise<void> {
     }
 }
 
-/** A choice that could not be saved is not made, so the checkbox goes back. */
+/** A choice that could not be saved, or came while another one was being saved, is not made: the checkbox goes back. */
 async function set(method: 'SetStartWithWindows' | 'SetNotifications' | 'SetLogOnly', event: Event, action = choice): Promise<void> {
     const box = event.target as HTMLInputElement;
     const wanted = box.checked;
+    if (action.busy.value) {
+        box.checked = !wanted;
+        return;
+    }
     await action.run(method, wanted);
     if (action.failure.value) {
         box.checked = !wanted;
@@ -90,9 +105,12 @@ async function set(method: 'SetStartWithWindows' | 'SetNotifications' | 'SetLogO
                     <button v-if="telemetryIs === 'settings.telemetry_paused'" type="button" class="quiet" :disabled="telemetry.busy.value" @click="telemetry.run('RetryTelemetry')">
                         {{ t('action.retry_telemetry') }}
                     </button>
-                    <button v-else-if="!telemetryIs" type="button" class="quiet" :disabled="telemetry.busy.value" @click="telemetry.run('EnableTelemetry')">
-                        {{ t('settings.telemetry_on') }}
-                    </button>
+                    <template v-else-if="!telemetryIs">
+                        <p class="second">{{ t('settings.telemetry_file') }}</p>
+                        <button type="button" class="quiet" :disabled="telemetry.busy.value" @click="telemetry.run('EnableTelemetry')">
+                            {{ t('settings.telemetry_on') }}
+                        </button>
+                    </template>
                     <p v-if="telemetry.failure.value" class="failure" role="alert">{{ telemetry.failure.value }}</p>
                 </template>
                 <label class="check">
@@ -128,16 +146,16 @@ async function set(method: 'SetStartWithWindows' | 'SetNotifications' | 'SetLogO
             <h2>{{ t('settings.account') }}</h2>
             <template v-if="state.account.state === 'connected'">
                 <p>{{ state.account.name ? t('connect.done', { name: state.account.name }) : t('connect.done_nameless') }}</p>
-                <button v-if="!sure" type="button" class="quiet" @click="sure = true">{{ t('settings.disconnect') }}</button>
+                <button v-if="!sure" ref="answer" type="button" class="quiet" @click="sure = true">{{ t('settings.disconnect') }}</button>
                 <template v-else>
-                    <p>{{ t('settings.disconnect_sure') }}</p>
+                    <p ref="answer" tabindex="-1">{{ t('settings.disconnect_sure') }}</p>
                     <p class="actions">
                         <button type="button" class="quiet danger" :disabled="account.busy.value" @click="disconnect">{{ t('settings.disconnect_yes') }}</button>
                         <button type="button" class="link" @click="sure = false">{{ t('settings.disconnect_no') }}</button>
                     </p>
                 </template>
             </template>
-            <p v-else>{{ t('settings.account_none') }}</p>
+            <p v-else ref="answer" tabindex="-1">{{ t('settings.account_none') }}</p>
             <p v-if="account.failure.value" class="failure" role="alert">{{ account.failure.value }}</p>
         </section>
 

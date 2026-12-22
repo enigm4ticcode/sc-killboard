@@ -31,7 +31,7 @@ message Craft {
 }
 
 message CraftDetails {
-  string full_name = 1; // class and entity id, as in Game.log
+  string full_name = 1; // the name the game shows for the ship, or its class when it has none; not the name in Game.log
   string class = 2;
 }
 

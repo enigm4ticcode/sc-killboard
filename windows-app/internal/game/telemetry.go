@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf16"
@@ -21,6 +22,7 @@ const (
 	key4 = "grpc.client.server.enabled"
 	key5 = "server.game.telemetry.enabled"
 
+	keyPassphrase = "server.game.telemetry.passphrase" // 5.x
 	// The player's choices in the game's own options.
 	optionEnabled    = "GameTelemetryEnabled"
 	optionPassphrase = "GameTelemetryPassphrase"
@@ -88,15 +90,20 @@ func keep(path string, content []byte) error {
 	return errors.Join(err, file.Close())
 }
 
-// TelemetryPassphrase reads the passphrase 5.x keeps in the player's profile, or "". Callers keep it in memory,
-// send it to the game on this PC and nowhere else, and never log it.
-func TelemetryPassphrase(folder string) string {
-	passphrase := options(folder)[optionPassphrase]
-	if len(passphrase) > 128 || strings.ContainsFunc(passphrase, func(r rune) bool { return r < ' ' || r > '~' }) {
-		return ""
+// TelemetryPassphrases reads the passphrases of 5.x that the game may want, the likeliest first. People who switch the
+// telemetry on in user.cfg write one there, and the game keeps the one it makes in the player's profile. When both are
+// there and differ, only the game knows which one it took. Callers keep them in memory, send them to the game on this PC
+// and nowhere else, and never log them.
+func TelemetryPassphrases(folder string) []string {
+	var found []string
+	if content, err := os.ReadFile(filepath.Join(folder, "user.cfg")); err == nil {
+		found = append(found, readPassphrase(decodeConfig(content).text))
 	}
+	found = append(found, options(folder)[optionPassphrase])
 
-	return passphrase
+	return slices.DeleteFunc(slices.Compact(found), func(passphrase string) bool {
+		return passphrase == "" || len(passphrase) > 128 || strings.ContainsFunc(passphrase, func(r rune) bool { return r < ' ' || r > '~' })
+	})
 }
 
 // options reads the telemetry choices from the game's options file.
@@ -191,6 +198,20 @@ func readConfig(text, key string) (value string, found bool) {
 	}
 
 	return matches[len(matches)-1][2], true
+}
+
+var passphraseLine = regexp.MustCompile(`(?im)^\x{FEFF}?[ \t]*` + regexp.QuoteMeta(keyPassphrase) + `[ \t]*=[ \t]*(?:"([^"\r\n]*)"|([^\r\n]*))`)
+
+// readPassphrase returns the passphrase in a user.cfg, or "". Unlike the other values it may hold spaces and semicolons:
+// it is all that stands between the quotes, or without them the rest of the line.
+func readPassphrase(text string) string {
+	matches := passphraseLine.FindAllStringSubmatch(text, -1)
+	if len(matches) == 0 {
+		return ""
+	}
+	last := matches[len(matches)-1]
+
+	return last[1] + strings.TrimSpace(last[2])
 }
 
 func writeConfig(text, key, value string) string {

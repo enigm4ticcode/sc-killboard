@@ -4,12 +4,13 @@ import { computed } from 'vue';
 
 /**
  * What search engines and link previews read. A page that is no page of its own, such as an error, sets `noindex`:
- * it then names no address as its own and asks to be left out of search results.
+ * it then names no address as its own and asks to be left out of search results. A page that is told from others by
+ * its query, such as the second leaderboard, says its address itself in `path`.
  */
-const props = defineProps<{ title?: string; description?: string; image?: string | null; noindex?: boolean }>();
+const props = defineProps<{ title?: string; description?: string; image?: string | null; noindex?: boolean; path?: string }>();
 const page = usePage();
 // Without the query and without a slash at the end: "/kills/" shows the page of "/kills" and names that address.
-const url = computed(() => page.props.appUrl + page.url.split('?')[0].replace(/(.)\/+$/, '$1'));
+const url = computed(() => page.props.appUrl + (props.path ?? page.url.split('?')[0].replace(/(.)\/+$/, '$1')));
 const picture = computed(() => page.props.appUrl + (props.image ?? '/share.png'));
 </script>
 

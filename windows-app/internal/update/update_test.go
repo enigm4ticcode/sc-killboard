@@ -10,8 +10,10 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func TestNewer(t *testing.T) {
@@ -185,6 +187,56 @@ func TestDownloadSaysWhyItStopped(t *testing.T) {
 	}
 	if got := filesIn(t, d.Folder); len(got) != 0 {
 		t.Errorf("left behind: %v", got)
+	}
+}
+
+func TestADownloadThatStandsStillIsGivenUp(t *testing.T) {
+	usual := stalledAfter
+	stalledAfter = 500 * time.Millisecond
+	t.Cleanup(func() { stalledAfter = usual })
+
+	for name, arrives := range map[string]bool{"before the answer": false, "in the middle of the file": true} {
+		t.Run(name, func(t *testing.T) {
+			r := newRelease(t, func(r *release, mux *http.ServeMux) {
+				mux.HandleFunc(installerPath, func(w http.ResponseWriter, request *http.Request) {
+					if arrives {
+						w.Header().Set("Content-Length", strconv.Itoa(len(r.content)))
+						_, _ = w.Write(r.content[:len(r.content)/2])
+						_ = http.NewResponseController(w).Flush()
+					}
+					<-request.Context().Done()
+				})
+			})
+			d := r.downloader(t)
+
+			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+			defer cancel()
+			if _, err := d.Download(ctx, r.installer(), nil); err == nil || ctx.Err() != nil {
+				t.Fatalf("got %v, and the time was up: %v", err, ctx.Err())
+			}
+			if got := filesIn(t, d.Folder); len(got) != 0 {
+				t.Errorf("left behind: %v", got)
+			}
+		})
+	}
+}
+
+func TestASlowDownloadIsNotGivenUp(t *testing.T) {
+	usual := stalledAfter
+	stalledAfter = 2 * time.Second
+	t.Cleanup(func() { stalledAfter = usual })
+
+	r := newRelease(t, func(r *release, mux *http.ServeMux) {
+		mux.HandleFunc(installerPath, func(w http.ResponseWriter, _ *http.Request) {
+			for part := range slices.Chunk(r.content, len(r.content)/5+1) {
+				time.Sleep(stalledAfter / 4)
+				_, _ = w.Write(part)
+				_ = http.NewResponseController(w).Flush()
+			}
+		})
+	})
+	if _, err := r.downloader(t).Download(context.Background(), r.installer(), nil); err != nil {
+		t.Fatal(err)
 	}
 }
 

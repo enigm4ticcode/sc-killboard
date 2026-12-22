@@ -3,12 +3,15 @@
 namespace App\Enums;
 
 /**
- * Whether a kill counts in the rankings and totals. Every kill is listed, whatever its standing, with one exception:
- * AtControls, which is on the board nowhere.
+ * Which leaderboard a kill is on, if any. Every kill is listed and is in the totals, whatever its standing, with one
+ * exception: AtControls, which is on the board nowhere.
  */
 enum KillStanding: string
 {
-    /** The app of the killer and the app of the victim have not both sent it yet. */
+    /**
+     * The app of the killer and the app of the victim have not both sent it yet. It is on the leaderboard of
+     * unconfirmed kills, unless Kill::$suspicion says that it is one too many.
+     */
     case Unconfirmed = 'unconfirmed';
 
     /** The killer's app and the victim's app both sent it, from two accounts, and nothing about it is doubtful. */
@@ -17,7 +20,7 @@ enum KillStanding: string
     /** Confirmed, but the killer destroyed more ships around that time than anybody plausibly does. */
     case TooMany = 'too_many';
 
-    /** Confirmed, but the killer destroyed ships of this victim too often within a day. */
+    /** Confirmed, but the killer destroyed ships of this victim too often. */
     case SameVictim = 'same_victim';
 
     /**
@@ -28,4 +31,15 @@ enum KillStanding: string
      * (App\Services\Kills\KillMerger): when the report that said it is outweighed or removed, it is a kill again.
      */
     case AtControls = 'at_controls';
+
+    /**
+     * Whether the killer's app and the victim's app have both sent a kill with this standing.
+     */
+    public function isConfirmed(): bool
+    {
+        return match ($this) {
+            self::Counted, self::TooMany, self::SameVictim => true,
+            self::Unconfirmed, self::AtControls => false,
+        };
+    }
 }

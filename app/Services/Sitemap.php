@@ -24,8 +24,15 @@ class Sitemap
     /** The kinds of pages; each has numbered files of its own, such as "sitemap-pilots-2.xml". */
     public const array KINDS = ['pages', 'ships', 'places', 'organizations', 'pilots'];
 
-    /** The pages that are always there, by the names of their routes. */
-    private const array FIXED_PAGES = ['home', 'kills.index', 'leaderboards', 'app', 'legal'];
+    /** The pages that are always there: the names of their routes, each with what its address says besides. */
+    private const array FIXED_PAGES = [
+        ['home', []],
+        ['kills.index', []],
+        ['leaderboards', []],
+        ['leaderboards', ['kills' => 'confirmed']],
+        ['app', []],
+        ['legal', []],
+    ];
 
     private const string XML_NAMESPACE = 'http://www.sitemaps.org/schemas/sitemap/0.9';
 
@@ -96,7 +103,7 @@ class Sitemap
     private function addresses(string $kind, int $skip, int $take): array
     {
         return match ($kind) {
-            'pages' => array_map(fn (string $name): string => route($name, absolute: false), self::FIXED_PAGES),
+            'pages' => array_map(fn (array $page): string => route($page[0], $page[1], absolute: false), self::FIXED_PAGES),
             'ships' => array_map(
                 fn (string $className): string => route('ships.show', $className, absolute: false),
                 self::slice($this->ships(), 'class_name', $skip, $take),

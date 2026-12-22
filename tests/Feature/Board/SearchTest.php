@@ -53,10 +53,14 @@ it('finds nothing for too little text', function (string $query) {
         ->where('pilots', [])->where('organizations', [])->where('ships', [])->where('places', []));
 })->with(['', '?q=', '?q=a', '?q=%20a%20', '?q[]=aa', '?q=%00%00', '?q=%FF%FF']);
 
-it('shows at most eight', function () {
-    Player::factory()->count(10)->create();
+it('shows the first 24 of a kind and says when there are more', function () {
+    Player::factory()->count(24)->create();
+    foreach (range(1, 25) as $number) {
+        Organization::factory()->create(['name' => "Pilot_Wing {$number}"]);
+    }
 
-    expect(foundPilots('pilot_'))->toHaveCount(8);
+    $this->get('/search?q=pilot_')->assertInertia(fn (AssertableInertia $page) => $page
+        ->has('pilots', 24)->has('organizations', 24)->where('cut', ['organizations']));
 });
 
 it('finds ships and places', function () {
@@ -65,11 +69,25 @@ it('finds ships and places', function () {
     Kill::factory()->count(2)->create(['system' => 'Pyro', 'place' => 'Gladstone Outpost']);
     Kill::factory()->create(['system' => 'Pyro', 'place' => 'Ruin Station']);
 
+    // Unconfirmed, like most kills: the place has a page all the same.
+    Kill::factory()->unconfirmed()->create(['system' => 'Stanton', 'place' => 'Yela']);
+
     $this->get('/search?q=GLAD')->assertInertia(fn (AssertableInertia $page) => $page
         ->has('ships', 1)
         ->where('ships.0.url', '/ships/AEGS_Gladius')
         ->where('places', [['system' => 'Pyro', 'place' => 'Gladstone Outpost', 'url' => '/systems/Pyro/Gladstone%20Outpost', 'kills' => 2]]));
-    expect($this->get('/search?q=pyro')->inertiaProps('places'))->toHaveCount(2);
+    expect(array_column($this->get('/search?q=pyro')->inertiaProps('places'), 'place'))->toBe(['Pyro', 'Gladstone Outpost', 'Ruin Station'])
+        ->and(array_column($this->get('/search?q=yela')->inertiaProps('places'), 'url'))->toBe(['/systems/Stanton/Yela']);
+});
+
+it('finds a star system by its name, also when no place in it is known', function () {
+    Kill::factory()->unconfirmed()->count(2)->create(['system' => 'Pyro', 'place' => null]);
+    Kill::factory()->testServer()->create(['system' => 'Pyro', 'place' => null]);
+
+    $pyro = [['system' => 'Pyro', 'place' => 'Pyro', 'url' => '/systems/Pyro', 'kills' => 2]];
+
+    expect($this->get('/search?q=pyro')->inertiaProps('places'))->toBe($pyro);
+    $this->getJson('/search/suggestions?q=pyr')->assertJsonPath('places', $pyro);
 });
 
 it('finds a ship once, however many class names go by its name', function () {
@@ -123,7 +141,7 @@ it('finds a place despite a typing mistake', function (string $query, array $exp
     'written as one word' => ['grimhex', ['Grim HEX']],
     'one word of the name' => ['ruiin', ['Ruin Station']],
     'the whole name' => ['ruin statoin', ['Ruin Station']],
-    'the system, its deadliest place first' => ['stantn', ['Daymar', 'Grim HEX']],
+    'the system, then its deadliest place' => ['stantn', ['Stanton', 'Daymar', 'Grim HEX']],
     'too far from any name' => ['hurston', []],
     'too short to guess' => ['dym', []],
     'a name that contains the text wins' => ['ruin', ['Ruin Station']],

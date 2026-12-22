@@ -2,13 +2,19 @@ package engine
 
 import (
 	"errors"
+	"fmt"
+	"io/fs"
 
 	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/game"
 	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/settings"
 )
 
-// ErrNoGameFolder means that the app does not know yet which folder and version of the game to set up.
-var ErrNoGameFolder = errors.New("start the game once, so that the app can find it")
+var (
+	// ErrNoGameFolder means that the app does not know yet which folder and version of the game to set up.
+	ErrNoGameFolder = errors.New("start the game once, so that the app can find it")
+	// ErrFolderNotWritable means that Windows does not let the app write into the game's folder.
+	ErrFolderNotWritable = errors.New("the app may not write into the game's folder")
+)
 
 // SetGameLogPath uses a Game.log, a channel's folder or the StarCitizen folder picked by hand. A channel, or its
 // Game.log, stands for all channels beside it. It returns game.ErrNotTheGame, and changes nothing, when the path is
@@ -34,6 +40,10 @@ func (e *Engine) SetLogOnly(on bool) error {
 
 // RetryTelemetry asks the game for its telemetry again, after the app stopped asking because it did not answer.
 func (e *Engine) RetryTelemetry() error {
+	e.mu.Lock()
+	e.telemetryQuiet = false
+	e.mu.Unlock()
+
 	return e.choose(func(s *settings.Settings) { s.TelemetryPaused = false })
 }
 
@@ -97,7 +107,10 @@ func (e *Engine) EnableTelemetry() error {
 		return ErrNoGameFolder
 	}
 
-	if err := game.EnableTelemetry(folder, release); err != nil {
+	switch err := game.EnableTelemetry(folder, release); {
+	case errors.Is(err, fs.ErrPermission):
+		return fmt.Errorf("%w: %w", ErrFolderNotWritable, err)
+	case err != nil:
 		return err
 	}
 	e.checkTelemetrySetting()

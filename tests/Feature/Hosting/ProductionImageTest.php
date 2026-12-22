@@ -43,6 +43,12 @@ it('keeps the settings of the machine above the first table of fly.toml, where F
         ->and($matches[0][1])->toBeLessThan(strpos($toml, "\n["));
 })->with(['swap_size_mb', 'kill_signal', 'kill_timeout']);
 
+it('lets nobody keep the answer that a build file is missing', function () {
+    $caddyfile = file_get_contents(base_path('docker/octane/Caddyfile'));
+
+    expect($caddyfile)->toMatch('/handle \/build\/\* \{\s+header Cache-Control "no-store"\s+respond 404\s+\}/');
+});
+
 it('installs mbstring in the image, which the base image for PHP 8.6 comes without', function () {
     expect(preg_match('/^RUN install-php-extensions (.+)$/m', file_get_contents(base_path('Dockerfile')), $matches))->toBe(1)
         ->and(explode(' ', $matches[1]))->toContain('mbstring');

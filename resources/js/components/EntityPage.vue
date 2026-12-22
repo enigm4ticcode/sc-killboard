@@ -58,11 +58,14 @@ const cap = computed(() => {
                     :aria-current="show === side ? 'page' : undefined"
                     :class="`tab-${side}`"
                     preserve-scroll
+                    preserve-state
                     >{{ t(`tabs.${side}`) }}</Link
                 >
             </nav>
             <h2 v-else class="pad pt-[1.125rem] pb-2.5">{{ label }}</h2>
-            <KillFeed :key="show" :feed="feed" :label="label" :side-of="sideOf" :empty="empty" :more="sideOf ? t('feed.older_mixed') : undefined" />
+            <p v-if="feed.newest" class="pad pt-1 pb-3"><Link :href="feed.newest" class="link font-semibold">{{ t('kills.newest') }}</Link></p>
+            <!-- With another list or page the table starts afresh, or its rows would light up as if they had just come in. -->
+            <KillFeed :key="`${show}/${feed.data[0]?.id}`" :feed="feed" :label="label" :side-of="sideOf" :empty="empty" :more="sideOf ? t('feed.older_mixed') : undefined" />
         </section>
         <div class="side-lists"><slot name="side" /></div>
     </div>

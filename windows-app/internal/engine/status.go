@@ -87,7 +87,7 @@ type Telemetry struct {
 	LogOnly bool `json:"logOnly"`
 	// LogOnlyForAll means that the site decided so for everybody. Then the person's own choice changes nothing.
 	LogOnlyForAll bool `json:"logOnlyForAll"`
-	// Paused means that the telemetry did not answer, so the app stopped asking until RetryTelemetry.
+	// Paused means that the telemetry is switched on and did not answer, so the app stopped asking until RetryTelemetry.
 	Paused bool `json:"paused"`
 }
 

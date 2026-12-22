@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { onMounted, ref } from 'vue';
 import { useText } from '@/composables/useText';
 import type { Ship } from '@/types/models';
 
@@ -11,12 +11,20 @@ import type { Ship } from '@/types/models';
 withDefaults(defineProps<{ ship: Ship; size?: 'small' | 'large'; eager?: boolean; alt?: string; plain?: boolean; empty?: boolean }>(), { size: 'small', alt: '' });
 const { t } = useText();
 const failed = ref(false);
+// A picture that failed before the page came to life has told nobody. One that has not begun to load is not "complete".
+const picture = ref<HTMLImageElement | null>(null);
+onMounted(() => {
+    if (picture.value?.complete && picture.value.naturalWidth === 0) {
+        failed.value = true;
+    }
+});
 </script>
 
 <template>
     <span class="block overflow-hidden">
         <img
             v-if="ship.image && !failed"
+            ref="picture"
             :src="ship.image[size]"
             :alt="alt"
             :loading="eager ? 'eager' : 'lazy'"
@@ -26,8 +34,8 @@ const failed = ref(false);
             @error="failed = true"
         />
         <span v-else :aria-hidden="alt ? undefined : true" class="plate">
-            <span v-if="plain && !empty" class="text-sm text-ink-2">{{ t('ship.no_picture') }}</span>
-            <span v-else-if="!empty" class="display line-clamp-3 text-[0.75rem] leading-[1.15]">{{ ship.name }}</span>
+            <span v-if="plain && !empty" class="text-ink-2">{{ t('ship.no_picture') }}</span>
+            <span v-else-if="!empty" class="display line-clamp-3">{{ ship.name }}</span>
         </span>
     </span>
 </template>

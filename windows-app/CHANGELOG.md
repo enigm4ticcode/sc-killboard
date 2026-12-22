@@ -19,6 +19,39 @@ numbers keep to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   clock, the notifications and the installer. It speaks the language of your Windows, or the
   one you choose in the settings. When the website leaves out a kill, it now says why in that
   language too.
+- A notification says when something keeps your kills from the board until you do something,
+  such as connecting this PC again. Until now only the icon next to the clock and the window
+  showed it. Each problem is said once while the app runs.
+
+### Fixed
+
+- When the app was started or updated in the middle of a game, in your second session or
+  later, it didn't know who was playing: it kept your kills and said "Your kills are on hold",
+  and it missed the kills of the sessions before. It now reads the logs since you started the
+  game, so it knows the pilot and finds those kills too.
+- When you hadn't switched the game's telemetry on, the app told you after two minutes that it
+  got none, and stopped asking for good, even if you switched it on in the game later. It now
+  says nothing and finds the telemetry once it is on. If your app has stopped asking for this
+  reason, it asks again by itself.
+- When the game refuses the saved passphrase, the app keeps saying that a restart of the game
+  helps, instead of giving up on the telemetry after two minutes. It doesn't send the refused
+  passphrase again and again.
+- A telemetry passphrase written into the game's `user.cfg` is found too. When the game's
+  options hold another one, the app tries both.
+- If you say yes to "Start with Windows" and close the window before the last step, the app
+  does start with Windows now.
+- Kills the website can't take no longer hold up the kills after them.
+- An app that starts with Windows no longer fails because a backup or a virus scanner is
+  reading its files at that moment: it tries again for a few seconds.
+- An update whose download stands still is given up after 30 seconds, so that you can try
+  again. After an update that failed, the app looks for a newer one at once, and a newer one
+  no longer shows the old failure. If an installer is gone, the app points you to the website.
+- When the installer can't replace a program that is in use, it opens the old version again,
+  instead of claiming that the new one is installed.
+- "Windows does not let the app write into the folder of the game" is shown only when that is
+  what happened.
+- The window has one button for an update instead of two, and says more clearly what the
+  telemetry is doing.
 
 ## [0.5.0] - 2026-12-21
 

@@ -25,7 +25,7 @@ class KillController extends Controller
             ),
             'systems' => fn (): array => $board->systems(),
             'filters' => ['system' => $system, 'ship' => $ship],
-            'latestId' => fn (): int => $board->latestId(),
+            'boardVersion' => fn (): string => $board->version(),
             'newest' => ! $board->isOlderPage($this->text($request, 'cursor')),
         ]);
     }
@@ -40,12 +40,6 @@ class KillController extends Controller
         return Inertia::render('KillShow', [
             'kill' => Present::kill($found),
             'alsoToday' => fn (): array => $board->aroundTheSameTime($found),
-            // For the sentence that says why a confirmed kill is not counted.
-            'limits' => [
-                'tenMinutes' => (int) config('killboard.counting.most_in_ten_minutes'),
-                'day' => (int) config('killboard.counting.most_in_a_day'),
-                'sameVictim' => (int) config('killboard.counting.most_of_one_victim_in_a_day'),
-            ],
         ])->withViewData('structuredData', StructuredData::breadcrumbs(
             [StructuredData::text('nav.kills'), route('kills.index', absolute: false)],
             [StructuredData::killName($found), route('kills.show', $found->id, absolute: false)],

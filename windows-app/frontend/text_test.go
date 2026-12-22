@@ -19,7 +19,7 @@ func TestText(t *testing.T) {
 		"menu.open", "menu.kills", "menu.settings", "menu.quit", "notify.kill", "notify.kill_text", "notify.loss",
 		"notify.loss_text", "notify.tray", "notify.tray_text", "action.choose", "fatal.text", "tray.update_required",
 		"menu.update_required", "notify.update", "notify.update_text", "notify.update_required", "notify.update_required_text",
-		"notify.telemetry_lost", "notify.telemetry_lost_text", "kill.too_old",
+		"notify.telemetry_lost", "notify.telemetry_lost_text", "notify.problem_text", "kill.too_old",
 	} {
 		if Text(key) == key {
 			t.Errorf("there is no text %s", key)
@@ -115,6 +115,34 @@ func TestTextsNameTheButtonsRight(t *testing.T) {
 			if text := websiteText(t, code, key); !strings.Contains(text, texts["connect.button"]) {
 				t.Errorf("%s: %s on the website does not name %q: %q", code, key, texts["connect.button"], text)
 			}
+		}
+	}
+}
+
+// The arrow that Windows hides new icons behind, and the file of the game that the app changes, are the same everywhere.
+func TestTextsNameTheArrowAndTheFile(t *testing.T) {
+	for _, code := range Languages() {
+		texts := Texts(code)
+		for key, name := range map[string]string{
+			"notify.tray_text":         "^",
+			"setup.ready_tray":         "^",
+			"setup.ready_tray_by_hand": "^",
+			"settings.telemetry_file":  "user.cfg",
+		} {
+			if !strings.Contains(texts[key], name) {
+				t.Errorf("%s: %s does not name %s: %q", code, key, name, texts[key])
+			}
+		}
+	}
+}
+
+// French puts a narrow space before these signs and inside its quotation marks. It never breaks, so none of them starts
+// a line alone.
+func TestFrenchSpaces(t *testing.T) {
+	wrong := regexp.MustCompile(`[^\x{202f}][:;?!»]|«[^\x{202f}]`)
+	for key, text := range read("src/texts/fr.json") {
+		if found := wrong.FindString(text); found != "" {
+			t.Errorf("%s has %q: %q", key, found, text)
 		}
 	}
 }

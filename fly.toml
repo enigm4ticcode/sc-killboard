@@ -48,6 +48,10 @@ swap_size_mb = 512
   INERTIA_SSR_ENABLED = 'true'
   # Seconds. If the SSR server stalls, the browser renders the page instead.
   INERTIA_SSR_TIMEOUT = '2'
+  # Pages a visitor has left are encrypted in the browser's history. The browser throws the key away at sign-out and
+  # when another language is chosen, so that its Back button asks the site again and shows neither the account of
+  # somebody who has left nor the old language.
+  INERTIA_ENCRYPT_HISTORY = 'true'
   # The private bucket in Cloudflare R2 for copies of the database.
   BACKUP_BUCKET = 'sc-killboard-backups'
 

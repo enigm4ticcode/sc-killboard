@@ -31,7 +31,7 @@ type Queue struct {
 func Open(path string) (*Queue, error) {
 	q := &Queue{path: path, postponed: map[string]time.Time{}}
 
-	content, err := os.ReadFile(path)
+	content, err := files.Read(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return q, nil
 	}
@@ -175,6 +175,18 @@ func (q *Queue) postpone(reports []api.Report, until time.Time) {
 
 	for _, report := range reports {
 		q.postponed[report.Kill.Key] = until
+	}
+}
+
+// hasten makes postponed kills due at a time, unless they are before it.
+func (q *Queue) hasten(reports []api.Report, latest time.Time) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+
+	for _, report := range reports {
+		if q.postponed[report.Kill.Key].After(latest) {
+			q.postponed[report.Kill.Key] = latest
+		}
 	}
 }
 

@@ -128,6 +128,8 @@ fly ssh console --pty -C "artisan database:restore killboard-2026-12-24-181500.d
 
 If the database itself is gone, create and attach a new one, deploy, and add `--force`. 
 
+Everything in the database is replaced, or nothing if any of it fails. A copy from before a newer release works too: tables that release added go, and the site then adds what is missing.
+
 Whatever was taken back since that copy is there again: accounts banned or deleted, PCs disconnected, false reports removed, pilots removed or released. Do it once more, above all after going back because of false kills.
 
 A bigger database: Fly's dashboard, Managed Postgres, `sc-killboard-db`, Settings, "Update Configuration". The address stays the same. From "Basic" on, Fly keeps backups for 10 days and can go back to any moment.
@@ -170,6 +172,14 @@ The Store goes on downloading a version from that address for as long as it offe
 
 To set it up, once: in Cloudflare under R2 object storage, open the bucket `sc-killboard-pictures`, and in its settings connect a second custom domain, `app.sc-killboard.com`. The keys of the pilot pictures serve for this too.
 
+**The Store does not notice a release by itself: every release of the app needs a submission of its own.** Otherwise people keep getting the old version from the Store. An installed app updates itself, wherever it came from.
+
+1. Wait until the release is out and the address above answers for the new version.
+2. In [Partner Center](https://partner.microsoft.com/dashboard), open SC Killboard, start an update and go to "Packages". Add a package with the new address; the architecture (x64), the parameter for a silent installation (`/S`), the type (EXE), the return codes and the languages stay as they were. Then remove the package of the old version.
+3. When the window or the texts changed, bring the pictures and descriptions of all nine languages up to date.
+4. Submit it. Microsoft checks it, usually within a few days.
+5. Leave the old installer where it is until the Store offers the new one.
+
 ### Without telemetry
 
 Kills always come from Game.log; the game's telemetry only adds the ship flown and a more exact place. Should CIG take it away from players, this makes every app leave it alone within the hour, without an update:
@@ -181,10 +191,15 @@ fly secrets set -a sc-killboard KILLBOARD_LOG_ONLY=true
 ### False kills and removal requests
 
 ```bash
+fly ssh console -C "artisan reports:suspicious --days=7"  # the accounts answerable for the most suspicious kills
+fly ssh console --pty -C "artisan accounts:ban 45"        # stops account 45 from reporting and signing in; its kills stay
+fly ssh console --pty -C "artisan accounts:unban 45"      # takes that back
 fly ssh console -C "artisan reports:remove 123 --ban"     # everything the account behind kill 123 reported
 fly ssh console -C "artisan pilots:release Some_Pilot"    # a pilot the wrong account has
 fly ssh console -C "artisan pilots:remove Some_Pilot"     # somebody who wants to be taken off the board
 ```
+
+`reports:suspicious` is a list of where to look, not a verdict: open the kills and the pilot's page before you ban anybody. What it shows is for the owner only. A ban deletes the name and the picture the account had; its number at Discord stays, or it could just sign in again.
 
 ## License
 

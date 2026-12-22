@@ -1,11 +1,45 @@
 package files
 
 import (
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
 	"testing"
+	"time"
 )
+
+func TestReadWaitsForAFileThatAnotherProgramHolds(t *testing.T) {
+	usual := readPause
+	readPause = 20 * time.Millisecond
+	t.Cleanup(func() { readPause = usual })
+
+	path := filepath.Join(t.TempDir(), "data.json")
+	if _, err := Read(path); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("without a file: got %v", err)
+	}
+
+	// A folder in its place cannot be read as a file either, on every system.
+	if err := os.Mkdir(path, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Read(path); err == nil || errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("a file that stays unreadable: got %v", err)
+	}
+
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		return // there the mode of a file does not keep anybody from reading it
+	}
+	path = filepath.Join(t.TempDir(), "data.json")
+	if err := os.WriteFile(path, []byte("content"), 0o000); err != nil {
+		t.Fatal(err)
+	}
+	time.AfterFunc(2*readPause, func() { _ = os.Chmod(path, 0o600) })
+	if got, err := Read(path); err != nil || string(got) != "content" {
+		t.Fatalf("got %q, %v", got, err)
+	}
+}
 
 func TestWriteAtomicReplacesTheFileAndLeavesNothingElse(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "new folder", "data.json")

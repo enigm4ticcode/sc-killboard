@@ -37,7 +37,7 @@ class KillFactory extends Factory
     }
 
     /**
-     * Reported by one account's app only, so it is listed but does not count.
+     * Reported by one account's app only, so it is in the totals and on the leaderboard for unconfirmed kills.
      */
     public function unconfirmed(): static
     {

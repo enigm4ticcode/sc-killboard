@@ -14,6 +14,9 @@ class LeaderboardController extends Controller
         $period = $request->query('period');
         $period = in_array($period, Board::RANKED_PERIODS, true) ? $period : Board::RANKED_PERIODS[0];
 
-        return Inertia::render('Leaderboards', ['period' => $period, ...$board->rankings($period)]);
+        $kills = $request->query('kills');
+        $kills = in_array($kills, Board::BOARDS, true) ? $kills : Board::BOARDS[0];
+
+        return Inertia::render('Leaderboards', ['board' => $kills, 'period' => $period, ...$board->rankings($kills, $period)]);
     }
 }

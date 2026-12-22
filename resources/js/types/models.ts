@@ -52,23 +52,31 @@ export interface Kill {
     testServer: string | null;
     reports: number;
     /**
-     * Whether the kill is in the rankings and totals. It is once the killer's app and the victim's app have both sent
-     * it ("counted"), unless the killer has too many kills around that time or of that victim's ships.
+     * Where the kill counts, beside the totals, which have every kill from the live servers. "unconfirmed" and
+     * "counted" are each on a leaderboard of their own; a "suspicious" one, marked by the server, is on neither.
      */
-    standing: 'unconfirmed' | 'counted' | 'too_many' | 'same_victim';
+    standing: 'unconfirmed' | 'counted' | 'suspicious';
+    /** Whether the killer's app and the victim's app have both sent it. A suspicious kill can be either. */
+    confirmed: boolean;
 }
 
 export interface KillPage {
     data: Kill[];
     /** URL of the next, older page, or null at the end. */
     older: string | null;
+    /** URL of the first page when this is an older one, else null. */
+    newest: string | null;
+}
+
+/** A number of kills or losses: every one from the live servers, and how many of them are confirmed. */
+export interface Score {
+    total: number;
+    confirmed: number;
 }
 
 export interface Tally {
-    kills: number;
-    losses: number;
-    /** A pilot's kills and losses that only one side has sent so far. They are in neither number above. */
-    waiting?: number;
+    kills: Score;
+    losses: Score;
 }
 
 /** One ship type in a pilot's marks: the ship, and how many of it. */
@@ -80,12 +88,16 @@ export interface ShipCount {
 export interface RankedPilot {
     pilot: Pilot;
     kills: number;
+    /** How many of these kills are confirmed. Left out where the whole list is of one kind, as on the leaderboards. */
+    confirmed?: number;
     marks: ShipCount[];
 }
 
 export interface RankedOrganization {
     organization: Organization;
     kills: number;
+    /** As for a pilot. */
+    confirmed?: number;
 }
 
 /** An organization in the list of those that lost the most ships. */
@@ -104,6 +116,8 @@ export interface RankedPlace {
 /** What happened in the past seven days. */
 export interface Activity {
     kills: number;
+    /** How many of these kills are confirmed. */
+    confirmed: number;
     pilots: number;
     organizations: number;
     ships: number;
@@ -112,15 +126,18 @@ export interface Activity {
 
 /** Kills at a place within the past 24 hours, the past 7 days and ever. */
 export interface PlaceTally {
-    day: number;
-    week: number;
-    all: number;
+    day: Score;
+    week: Score;
+    all: Score;
 }
 
 /** Which kills a list shows: kills and losses mixed, or one side only. */
 export type Side = 'all' | 'kills' | 'losses';
 
 export type Period = 'week' | 'month' | 'all';
+
+/** The two leaderboards: kills that one side alone reported, and kills that both pilots' apps reported. */
+export type Board = 'unconfirmed' | 'confirmed';
 
 export interface AppRelease {
     version: string | null;

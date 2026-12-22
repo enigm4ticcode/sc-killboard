@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\ReadsQueryText;
 use App\Services\Board;
 use App\Support\Present;
 use App\Support\StructuredData;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -17,9 +18,18 @@ class PlaceController extends Controller
 {
     use ReadsQueryText;
 
-    public function __invoke(Request $request, Board $board, string $system, ?string $place = null): Response
+    public function __invoke(Request $request, Board $board, string $system, ?string $place = null): Response|RedirectResponse
     {
-        abort_unless($board->hasKillsAt($system, $place), 404);
+        if (! $board->hasKillsAt($system, $place)) {
+            $spelled = $board->spelledPlace($system, $place);
+
+            // The same spelling again is a place whose last kill has just left the board.
+            abort_if($spelled === null || $spelled === [$system, $place], 404);
+
+            return $place === null
+                ? redirect()->route('systems.show', [...$request->query(), 'system' => $spelled[0]])
+                : redirect()->route('places.show', [...$request->query(), 'system' => $spelled[0], 'place' => $spelled[1]]);
+        }
 
         $url = (string) Present::placeUrl($system, $place);
         $systemUrl = (string) Present::placeUrl($system);

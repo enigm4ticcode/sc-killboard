@@ -5,12 +5,14 @@ import PageHead from '@/components/PageHead.vue';
 import LongName from '@/components/LongName.vue';
 import TimeAgo from '@/components/TimeAgo.vue';
 import { useText } from '@/composables/useText';
-import type { ConnectedApp } from '@/types/models';
+import type { ConnectedApp, Score } from '@/types/models';
 
-defineProps<{ pilots: { name: string; url: string; verified: boolean; kills: number }[]; apps: ConnectedApp[] }>();
+defineProps<{ pilots: { name: string; url: string; verified: boolean; kills: Score }[]; apps: ConnectedApp[] }>();
 const { t, n } = useText();
 const panels = ref<HTMLElement | null>(null);
 const confirming = ref<string | null>(null);
+/** While one of the two red buttons is at work, a second press does nothing. */
+const busy = ref(false);
 
 /**
  * Opens a question or closes it again (null). The pressed button is gone then, so the focus moves to what took its
@@ -24,7 +26,23 @@ async function ask(about: string | null): Promise<void> {
 }
 
 function disconnect(app: ConnectedApp): void {
-    router.delete(`/account/apps/${app.id}`, { preserveScroll: true, onFinish: () => (confirming.value = null) });
+    router.delete(`/account/apps/${app.id}`, {
+        preserveScroll: true,
+        onStart: () => (busy.value = true),
+        onFinish: () => {
+            busy.value = false;
+            confirming.value = null;
+        },
+    });
+}
+
+/** The pages seen so far are forgotten, here and on signing out: "Back" would show them to whoever comes next. */
+function deleteAccount(): void {
+    router.delete('/account', {
+        onStart: () => (busy.value = true),
+        onSuccess: () => router.clearHistory(),
+        onFinish: () => (busy.value = false),
+    });
 }
 </script>
 
@@ -38,13 +56,17 @@ function disconnect(app: ConnectedApp): void {
                 <li v-for="pilot in pilots" :key="pilot.name" class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-t border-seam py-3 first:border-t-0 first:pt-0 last:pb-0">
                     <Link :href="pilot.url" class="max-w-full text-2xl leading-tight hover:underline"><LongName :name="pilot.name" /></Link>
                     <span class="flex flex-wrap items-baseline gap-x-6">
-                        <span class="display text-lg text-kill">{{ n('kills', pilot.kills) }}</span>
+                        <span>
+                            <span class="display block text-lg leading-tight text-kill">{{ n('total.kills', pilot.kills.total) }}</span>
+                            <span class="block text-[0.9063rem] text-ink-2">{{ n('confirmed.kills', pilot.kills.confirmed) }}</span>
+                        </span>
                         <span v-if="pilot.verified" class="font-semibold">{{ t('pilot.verified') }}</span>
                         <Link v-else :href="`/verify?pilot=${pilot.name}`" class="link">{{ t('pilot.verify') }}</Link>
                     </span>
                 </li>
             </ul>
             <p v-else class="text-ink-2">{{ t('account.no_pilots') }}</p>
+            <p v-if="pilots.length" class="mt-4 border-t border-seam pt-4 text-ink-2">{{ t('confirmed.note') }}</p>
         </section>
         <section class="panel">
             <h2 class="mb-4">{{ t('account.apps') }}</h2>
@@ -61,7 +83,7 @@ function disconnect(app: ConnectedApp): void {
                     </button>
                     <span v-else class="flex flex-wrap items-center gap-3">
                         <span tabindex="-1" class="outline-none" :data-place="`app-${app.id}`">{{ t('account.disconnect_sure') }}</span>
-                        <button type="button" class="btn-quiet text-loss" @click="disconnect(app)">{{ t('account.disconnect_yes') }}</button>
+                        <button type="button" class="btn-quiet text-loss" :disabled="busy" @click="disconnect(app)">{{ t('account.disconnect_yes') }}</button>
                         <button type="button" class="link" @click="ask(null)">{{ t('account.keep') }}</button>
                     </span>
                 </li>
@@ -75,13 +97,13 @@ function disconnect(app: ConnectedApp): void {
             </template>
         </section>
         <section class="panel">
-            <Link href="/sign-out" method="post" as="button" class="btn-quiet">{{ t('account.sign_out') }}</Link>
+            <Link href="/sign-out" method="post" as="button" class="btn-quiet" @success="router.clearHistory()">{{ t('account.sign_out') }}</Link>
             <div class="mt-6">
                 <button v-if="confirming !== 'account'" type="button" class="link" data-place="account" @click="ask('account')">{{ t('account.delete') }}</button>
                 <div v-else class="border-t border-seam pt-5">
                     <p tabindex="-1" class="outline-none" data-place="account">{{ t('account.delete_sure') }}</p>
                     <p class="mt-4 flex flex-wrap items-center gap-4">
-                        <button type="button" class="btn-quiet text-loss" @click="router.delete('/account')">{{ t('account.delete_yes') }}</button>
+                        <button type="button" class="btn-quiet text-loss" :disabled="busy" @click="deleteAccount">{{ t('account.delete_yes') }}</button>
                         <button type="button" class="link" @click="ask(null)">{{ t('account.keep_account') }}</button>
                     </p>
                 </div>

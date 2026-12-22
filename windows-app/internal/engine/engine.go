@@ -7,7 +7,8 @@
 //		Version:  version,
 //		OnStatus: func(s engine.Status) { ... }, // after every change, one call at a time
 //		OnKill:   func(k engine.Kill) { ... },   // show a notification for this kill
-//		OnTelemetryLost: func() { ... },        // say that the app records from Game.log alone now
+//		OnTelemetryLost: func() { ... },        // telemetry that is switched on did not answer: say that the app
+//		                                        // records from Game.log alone now
 //	})
 //	e.Start()
 //	defer e.Stop()
@@ -54,7 +55,7 @@
 //	game_not_found      no Star Citizen folder, or the picked one is gone  button: pick a folder, SetGameLogPath
 //	log_unreadable      Windows does not let the app open Game.log     tell them to check the folder's permissions
 //	log_not_understood  kills are held back, the log does not say who plays; a new version of the app is needed.
-//	                    It finds those since the game's last start, because it reads the log from the beginning
+//	                    It finds those since the game's last start, because it reads the logs from there on
 //	log_unknown         none of the log's lines looks like the game's; a new version of the app is needed
 //	name_taken          another account uses this pilot name           button: URL, the page that settles it.
 //	                                                                   Kills are kept, and go out when it is settled
@@ -127,7 +128,7 @@ type Options struct {
 	OnStatus func(Status)
 	// OnKill is called once for each new kill by or of the pilot that the site accepted, while notifications are on.
 	OnKill func(Kill)
-	// OnTelemetryLost is called when the telemetry did not answer and the app stopped asking for it.
+	// OnTelemetryLost is called when telemetry that is switched on did not answer and the app stopped asking for it.
 	OnTelemetryLost func()
 	// Language is the language the site answers in where the window shows the site's own words. Default: English.
 	Language func() string
@@ -191,6 +192,7 @@ type Engine struct {
 	telemetryOn      bool
 	telemetryChanged time.Time // when user.cfg was last written
 	telemetryAsked   time.Time // since when the telemetry is asked for and has not answered; zero while it is not
+	telemetryQuiet   bool      // telemetry that is not switched on did not answer: it is left alone until the game ends
 
 	kills          []Kill
 	updateRequired *api.UpdateRequiredError // the site refused this version
@@ -325,8 +327,8 @@ func (e *Engine) followGame() {
 	}()
 
 	for {
-		// A version that may not report kills follows the game no further. Its successor reads the log from the
-		// beginning and finds this game's kills again; should the site take this version again, the log is read on
+		// A version that may not report kills follows the game no further. Its successor reads all logs since the
+		// game's start and finds this game's kills again; should the site take this version again, the log is read on
 		// from where it stopped. Whether the game runs is still known: the window waits for its end before it shows
 		// the update.
 		paused := e.isForced()
@@ -341,10 +343,18 @@ func (e *Engine) followGame() {
 			path := e.findLog(installs)
 			if tailer == nil || tailer.Path() != path {
 				tailer, failures, searchedFor = gamelog.NewTailer(path), 0, ""
+				// The first start of the app offers the telemetry, and for that it needs the version.
+				tailer.OnHeader = func(entry gamelog.Entry) {
+					e.mu.Lock()
+					e.gameRanAt(entry.Time)
+					e.tracker.Log(entry)
+					e.mu.Unlock()
+				}
 				e.newLog(path)
 			}
 
 			running := e.options.GameRunning()
+			tailer.GameRuns = running
 			e.mu.Lock()
 			e.gameRunning = running
 			if !running {
@@ -352,7 +362,10 @@ func (e *Engine) followGame() {
 				e.gameStarted = time.Time{}
 			}
 			logOnly := e.logOnly()
-			gaveUp := e.settings.TelemetryPaused
+			if !running || logOnly {
+				e.telemetryQuiet = false
+			}
+			gaveUp := e.settings.TelemetryPaused || e.telemetryQuiet
 			e.mu.Unlock()
 			switch wanted := running && !logOnly && !gaveUp && !paused; {
 			case wanted && stopTelemetry == nil:
@@ -361,7 +374,7 @@ func (e *Engine) followGame() {
 				stopTelemetry()
 				stopTelemetry = nil
 			}
-			if stopTelemetry != nil && e.telemetryGoneTooLong() {
+			if stopTelemetry != nil && e.telemetryGoneTooLong(tailer.Waits()) {
 				stopTelemetry()
 				stopTelemetry = nil
 				e.giveUpTelemetry()
@@ -397,6 +410,14 @@ func (e *Engine) followGame() {
 // logOnly tells whether Game.log is the only source, by the person's choice or the site's. e.mu is held.
 func (e *Engine) logOnly() bool { return e.settings.LogOnly || e.settings.LogOnlyForAll }
 
+// gameRanAt keeps the earliest time in the logs of the game's current run: that is when it started. While the app waits
+// for the pilot it knows only the last of these logs, and the ones before it are read afterwards. e.mu is held.
+func (e *Engine) gameRanAt(at time.Time) {
+	if e.gameStarted.IsZero() || at.Before(e.gameStarted) {
+		e.gameStarted = at
+	}
+}
+
 // restartNeeded tells whether the telemetry was switched on after the game started: then it answers only from the
 // game's next start. e.mu is held.
 func (e *Engine) restartNeeded() bool {
@@ -404,16 +425,21 @@ func (e *Engine) restartNeeded() bool {
 }
 
 // telemetryGoneTooLong tells whether the telemetry has not answered for so long while the game runs that asking on
-// is no use. It waits for a restart of the game that the telemetry needs.
-func (e *Engine) telemetryGoneTooLong() bool {
+// is no use. It waits for a restart of the game that the telemetry needs, also when the game refuses the passphrase:
+// that is an answer, and the next start of the game settles it.
+//
+// It waits as well while the log leaves open whether the game is still starting. A game that loads may not answer yet,
+// and one that has run for hours may have started before the telemetry was switched on.
+func (e *Engine) telemetryGoneTooLong(starting bool) bool {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
-	if e.telemetryState == telemetry.Waiting || e.telemetryState == telemetry.Live {
+	switch e.telemetryState {
+	case telemetry.Waiting, telemetry.Live, telemetry.Locked:
 		e.telemetryAsked = time.Time{}
 		return false
 	}
-	if e.telemetryAsked.IsZero() || e.restartNeeded() {
+	if e.telemetryAsked.IsZero() || starting || e.restartNeeded() {
 		e.telemetryAsked = time.Now()
 		return false
 	}
@@ -424,7 +450,21 @@ func (e *Engine) telemetryGoneTooLong() bool {
 // giveUpTelemetry makes Game.log the only source until the person asks for the telemetry again. The choice is kept
 // for the next start of the app, so that it does not ask in vain each time. Should it not be saved, the app asks
 // again at its next start.
+//
+// Telemetry that is not switched on has no reason to answer. The app asks because some players switch it on in a way it
+// cannot see. When that is not so, it stops until the game ends, and says and saves nothing: the person did not want
+// telemetry, or was never asked, and may switch it on later.
 func (e *Engine) giveUpTelemetry() {
+	e.mu.Lock()
+	// The person may have switched it on in this very moment. Then it answers from the game's next start.
+	e.telemetryQuiet = !e.telemetryOn || e.restartNeeded()
+	quiet := e.telemetryQuiet
+	e.mu.Unlock()
+	if quiet {
+		e.log.Info("the telemetry is not switched on and does not answer, so the app leaves it alone until the game ends")
+		return
+	}
+
 	e.log.Warn("the telemetry does not answer, so the app stopped asking for it")
 	if err := e.choose(func(s *settings.Settings) { s.TelemetryPaused = true }); err != nil {
 		e.mu.Lock()
@@ -476,7 +516,8 @@ func (e *Engine) newLog(path string) {
 func (e *Engine) readLog(tailer *gamelog.Tailer, failures int) int {
 	news := false
 	// The game starts a new log for each session, and when it is started again. The time it started stays for the
-	// sessions: it tells whether the telemetry needs a restart of the game.
+	// sessions: it tells whether the telemetry needs a restart of the game. An app that starts later gets it from the
+	// first of the earlier logs, which the tailer reads before this one.
 	onNewLog := func() {
 		e.mu.Lock()
 		defer e.mu.Unlock()
@@ -493,9 +534,7 @@ func (e *Engine) readLog(tailer *gamelog.Tailer, failures int) int {
 		}
 		e.mu.Lock()
 		defer e.mu.Unlock()
-		if e.gameStarted.IsZero() {
-			e.gameStarted = entry.Time
-		}
+		e.gameRanAt(entry.Time)
 		e.tracker.Log(entry)
 		news = true
 	}
@@ -576,7 +615,18 @@ func (e *Engine) checkTelemetrySetting() {
 
 	e.mu.Lock()
 	e.telemetryOn, e.telemetryChanged = on, changed
+	if on {
+		e.telemetryQuiet = false // it may answer now
+	}
+	// Version 0.5.0 also stopped asking for good when the telemetry was not switched on. That choice would keep the app
+	// from using it once the person switches it on in the game.
+	leftOver := e.settings.TelemetryPaused && !on && folder != "" && release != ""
 	e.mu.Unlock()
+	if leftOver {
+		if err := e.choose(func(s *settings.Settings) { s.TelemetryPaused = false }); err != nil {
+			e.log.Error("the app cannot save that it may ask for the telemetry again", "error", err)
+		}
+	}
 	e.change()
 }
 
@@ -596,15 +646,15 @@ func (e *Engine) startTelemetry() context.CancelFunc {
 	client := &telemetry.Client{
 		Address: e.options.TelemetryAddress,
 		Every:   frameEvery,
-		Passphrase: func() string {
+		Passphrases: func() []string {
 			e.mu.Lock()
 			folder := e.gameFolder
 			e.mu.Unlock()
 			if folder == "" {
-				return ""
+				return nil
 			}
 
-			return game.TelemetryPassphrase(folder)
+			return game.TelemetryPassphrases(folder)
 		},
 		OnState: setState,
 		OnSnapshot: func(s telemetry.Snapshot) {

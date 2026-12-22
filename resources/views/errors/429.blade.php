@@ -38,7 +38,7 @@
             <div style="display:flex;max-width:56rem;flex-wrap:wrap;align-items:flex-start;gap:1rem 1.75rem">
                 <img src="/images/made-by-the-community.webp" alt="Star Citizen, made by the community" width="112" height="112" style="flex:none;width:clamp(6rem,25vw,7rem);height:auto">
                 <div style="flex:1 1 18rem;min-width:0">
-                    <p style="margin:0;font-size:1.125rem;font-weight:600;line-height:1.375">{{ __('site.footer.fansite') }}</p>
+                    <p style="margin:0;font-size:1.125rem;font-weight:600;line-height:1.375">{{ str_replace('{author}', config('killboard.author.name'), __('site.footer.fansite')) }}</p>
                     <p lang="en" style="margin:.625rem 0 0;font-size:1rem">This site is not endorsed by or affiliated with the Cloud Imperium or Roberts Space Industries group of companies. All game content and materials are copyright Cloud Imperium Rights LLC and Cloud Imperium Rights Ltd. Star Citizen®, Squadron 42®, Roberts Space Industries®, and Cloud Imperium® are registered trademarks of Cloud Imperium Rights LLC. All rights reserved.</p>
                 </div>
             </div>

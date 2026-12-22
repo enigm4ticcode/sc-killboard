@@ -10,8 +10,9 @@ import type { Kill, KillPage, RankedPilot, RankedPlace, Ship, Side, Tally } from
 
 const props = defineProps<{ ship: Ship; tally: Tally; pilots: RankedPilot[]; places: RankedPlace[]; feed: KillPage; show: Side }>();
 const { t, n, number } = useText();
-// When one such ship destroys another, the chosen list decides what it counts as.
-const sideOf = (kill: Kill) => (props.show === 'losses' || (props.show === 'all' && kill.ship.id === props.ship.id) ? 'loss' : 'kill');
+// When one such ship destroys another, the chosen list decides what it counts as. The address tells the ship and not
+// its number: the game has several of some ships, and all of them share one page.
+const sideOf = (kill: Kill) => (props.show === 'losses' || (props.show === 'all' && kill.ship.url === props.ship.url) ? 'loss' : 'kill');
 const size = computed(() => {
     const { length, beam } = props.ship;
 
@@ -19,7 +20,10 @@ const size = computed(() => {
 });
 // For search engines and link previews. Each number has a sentence of its own, so every language can count it right.
 const description = computed(() =>
-    t('head.ship.description', { lost: n('head.ship.lost', props.tally.losses, { ship: props.ship.name }), kills: n('head.ship.kills', props.tally.kills) }),
+    t('head.ship.description', {
+        lost: n('head.ship.lost', props.tally.losses.total, { ship: props.ship.name, confirmed: n('confirmed.losses', props.tally.losses.confirmed) }),
+        kills: n('head.ship.kills', props.tally.kills.total, { confirmed: n('confirmed.kills', props.tally.kills.confirmed) }),
+    }),
 );
 </script>
 
@@ -31,7 +35,7 @@ const description = computed(() =>
             <span v-if="ship.manufacturer">{{ ship.manufacturer }}</span>
             <span v-if="size">{{ size }}</span>
         </template>
-        <template #numbers><ScoreLine :tally="tally" :kills="n('ship.kills', tally.kills)" :losses="n('ship.losses', tally.losses)" /></template>
+        <template #numbers><ScoreLine :tally="tally" :kills="n('ship.kills', tally.kills.total)" :losses="n('ship.losses', tally.losses.total)" /></template>
         <template #side>
             <RankList :title="t('ship.pilots')" :rows="pilotRanks(pilots)" />
             <RankList :title="t('ship.places')" :rows="placeRanks(places)" losses />

@@ -388,6 +388,19 @@ func TestTheNextLogOfTheSameGameKeepsWhoIsPlaying(t *testing.T) {
 	}
 }
 
+// Several logs are read in one go when the app starts late, so the next one can begin before the first Flush.
+func TestAKillBeforeTheLogSaysWhoIsPlayingOutlivesThatLog(t *testing.T) {
+	s := newSession()
+	s.read(Mode("SC_Default"), Destroyed(mantis, Maru.ID, "Combat", Vex))
+	s.readLog(Header(s.now, "LIVE", "4.10.201.48085", "sc-alpha-4.10.0"))
+	s.read(Login(Vex))
+	s.NextLog()
+	s.read(Login(Orrin))
+	if got := one(t, s.flush()); got.Pilot.Name != Vex.Name || got.Environment != "LIVE" || got.GameVersion == "" || got.Kill.VehicleID != mantis.ID {
+		t.Fatalf("got %+v", got)
+	}
+}
+
 func placeText(p *api.Place) string {
 	if p == nil {
 		return "nowhere"
@@ -485,7 +498,7 @@ func TestThePlaceOfTheExplosion(t *testing.T) {
 func TestThePilotsShip(t *testing.T) {
 	seen := func(age time.Duration) func(*session) {
 		return func(s *session) {
-			s.Telemetry(telemetry.Snapshot{Time: s.now.Add(-age), ShipClass: "ANVL_Arrow", ShipName: "ANVL_Arrow_900000000300"})
+			s.Telemetry(telemetry.Snapshot{Time: s.now.Add(-age), ShipClass: "ANVL_Arrow"})
 			s.Telemetry(telemetry.Snapshot{Time: s.now})
 		}
 	}

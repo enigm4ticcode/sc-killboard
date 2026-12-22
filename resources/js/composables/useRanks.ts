@@ -9,15 +9,32 @@ export interface Rank {
     ship?: Ship;
     portrait?: string | null;
     count: number;
+    /** How many of these kills are confirmed, where the list counts all. */
+    confirmed?: number;
 }
 
 const under = (organization: Organization | null) => organization && { name: organization.name, href: organization.url };
 
 export const pilotRanks = (rows: RankedPilot[]): Rank[] =>
-    rows.map(({ pilot, kills }) => ({ key: pilot.name, name: pilot.name, href: pilot.url, note: under(pilot.organization), portrait: pilot.avatar, count: kills }));
+    rows.map(({ pilot, kills, confirmed }) => ({
+        key: pilot.name,
+        name: pilot.name,
+        href: pilot.url,
+        note: under(pilot.organization),
+        portrait: pilot.avatar,
+        count: kills,
+        confirmed,
+    }));
 
 export const organizationRanks = (rows: RankedOrganization[]): Rank[] =>
-    rows.map(({ organization, kills }) => ({ key: organization.sid, name: organization.name, href: organization.url, portrait: organization.icon, count: kills }));
+    rows.map(({ organization, kills, confirmed }) => ({
+        key: organization.sid,
+        name: organization.name,
+        href: organization.url,
+        portrait: organization.icon,
+        count: kills,
+        confirmed,
+    }));
 
 export const organizationLossRanks = (rows: OrganizationLosses[]): Rank[] =>
     rows.map(({ organization, losses }) => ({ key: organization.sid, name: organization.name, href: organization.url, portrait: organization.icon, count: losses }));

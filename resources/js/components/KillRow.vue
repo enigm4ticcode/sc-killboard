@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import KillParty from '@/components/KillParty.vue';
+import KillTag from '@/components/KillTag.vue';
 import LongName from '@/components/LongName.vue';
 import ShipPicture from '@/components/ShipPicture.vue';
 import { useText } from '@/composables/useText';
@@ -11,7 +12,6 @@ import type { Kill } from '@/types/models';
  * One kill in the table. `side` is set on the pages of a pilot, an organization and a ship: the whole row is then
  * green or red. The time is the link to the kill, and it reaches over the whole row, under the other links.
  * The roles are written out because a row laid out as a grid is no longer a table row to some browsers.
- * A kill that is in no ranking says so in a tag: it was on a test server, or it is not confirmed, or it is one too many.
  */
 const props = defineProps<{ kill: Kill; side?: 'kill' | 'loss' }>();
 const { t } = useText();
@@ -35,8 +35,7 @@ const { agoShort, clockTime, exact } = useTime();
             <span v-else class="kill-place text-ink-2">{{ t('place.unknown') }}</span>
             <span class="kill-more">
                 <Link v-if="kill.system && kill.systemUrl && kill.system !== kill.place" :href="kill.systemUrl" class="kill-org"><LongName :name="kill.system" /></Link>
-                <span v-if="kill.testServer" class="kill-test">{{ t('kill.test_server', { name: kill.testServer }) }}</span>
-                <span v-else-if="kill.standing !== 'counted'" class="kill-test">{{ t(kill.standing === 'unconfirmed' ? 'kill.unconfirmed' : 'kill.not_counted') }}</span>
+                <KillTag :kill="kill" />
             </span>
         </td>
         <td role="cell" class="kill-victim">

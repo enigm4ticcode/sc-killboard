@@ -20,13 +20,22 @@ export interface Found {
 
 export type FoundKind = keyof Results;
 
-/** The kinds that have something, in the order the site always shows them. */
-export function foundGroups(results: Results): [FoundKind, Found[]][] {
+/** The kinds that have something, in the order the site always shows them. `t` is the one of useText(). */
+export function foundGroups(results: Results, t: (key: string) => string): [FoundKind, Found[]][] {
     const groups: [FoundKind, Found[]][] = [
         ['pilots', results.pilots.map((pilot) => ({ key: pilot.name, name: pilot.name, href: pilot.url, note: pilot.organization?.name ?? null, portrait: pilot.avatar }))],
         ['organizations', results.organizations.map((found) => ({ key: found.sid, name: found.name, href: found.url, note: found.sid, portrait: found.icon }))],
         ['ships', results.ships.map((ship) => ({ key: String(ship.id), name: ship.name, href: ship.url, note: ship.manufacturer, ship }))],
-        ['places', results.places.map((place) => ({ key: `${place.system}/${place.place}`, name: place.place, href: place.url, note: place.system }))],
+        [
+            'places',
+            results.places.map(({ system, place, url }) => ({
+                key: `${system}/${place}`,
+                name: place,
+                href: url,
+                // A star system found by its own name says what it is instead of saying its name twice.
+                note: system === place ? t('place.system') : system,
+            })),
+        ],
     ];
 
     return groups.filter(([, found]) => found.length);
