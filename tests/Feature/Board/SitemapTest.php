@@ -62,7 +62,7 @@ it('names no file for a kind of page that does not exist yet', function () {
 });
 
 it('lists the pages that are always there', function () {
-    expect(pathsIn($this->get('/sitemap-pages-1.xml')))->toBe(['/', '/kills', '/leaderboards', '/app', '/legal']);
+    expect(pathsIn($this->get('/sitemap-pages-1.xml')))->toBe(['/', '/kills', '/leaderboards', '/leaderboards?kills=confirmed', '/app', '/legal']);
 });
 
 it('lists every ship that has a page of its own', function () {

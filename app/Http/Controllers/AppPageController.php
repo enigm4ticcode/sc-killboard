@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ReporterRole;
 use App\Models\User;
 use App\Support\Present;
 use Illuminate\Database\Eloquent\Builder;
@@ -23,8 +24,8 @@ class AppPageController extends Controller
     }
 
     /**
-     * The link goes to the newest kill the visitor's app reported that has a page: a ship they blew up from its own
-     * controls is reported too, and is not on the board.
+     * The link goes to the visitor's newest kill that has a page. Their app reports other things too: ships they lost,
+     * what they saw others do, and ships they blew up from the ship's own controls, which are not on the board.
      *
      * @return array{connected: bool, firstKillUrl: string|null}|null
      */
@@ -35,6 +36,7 @@ class AppPageController extends Controller
         }
 
         $killId = $user->killReports()
+            ->where('role', ReporterRole::Killer)
             ->whereHas('kill', fn (Builder $kills) => $kills->onTheBoard())
             ->latest('id')
             ->value('kill_id');

@@ -18,7 +18,7 @@ pilots.
 | --- | --- | --- |
 | Website | [`routes/web.php`](../routes/web.php), [`app/Http/Controllers/`](../app/Http/Controllers/), [`resources/js/`](../resources/js/) | The feed, pilots, organizations, ships, places, rankings, search, the account page and the page that connects an app. Laravel 13 with Vue 3 pages through Inertia 3. Pages are rendered on the server first, by a small Node process. Sign-in is with Discord. |
 | The app's API | [`routes/app-api.php`](../routes/app-api.php), [`app/Http/Controllers/Api/`](../app/Http/Controllers/Api/) | Six routes under `/api/app/v1`, private to the Windows app: connect a PC, fetch its token, ask for the newest app, read or end the session, and send kills. There is no public API. |
-| Small public answers | [`routes/stateless.php`](../routes/stateless.php) | `/live` (the newest kill's number), ship pictures, the sitemaps and the health checks. No session and no cookies. |
+| Small public answers | [`routes/stateless.php`](../routes/stateless.php) | `/live` (which version of the board's first page is the newest), ship pictures, the sitemaps and the health checks. No session and no cookies. |
 | Windows app | [`windows-app/`](../windows-app/) | Written in Go. Reads `Game.log` and, while the game runs, the game's telemetry on the same PC. Sends each finished kill to the site. The window is a small Vue page drawn by WebView2 (Wails 3). |
 | Background work | [`routes/console.php`](../routes/console.php), [`app/Jobs/`](../app/Jobs/), [`app/Console/Commands/`](../app/Console/Commands/) | A queue worker and a scheduler: ships, places, pilots' profiles and pictures, the newest app release, the game's server status, backups and clean-up. |
 | Database | [`database/migrations/`](../database/migrations/) | Postgres. It holds the data, and also the sessions, the queue, the shared cache and the ship pictures. |
@@ -106,32 +106,45 @@ are kept in Cloudflare R2.
    minute for each account ([`RateLimitServiceProvider`](../app/Providers/RateLimitServiceProvider.php));
    the app's version, which must not be below the minimum
    ([`AppVersion`](../app/Services/Kills/AppVersion.php)); at most 50 kills; and every field
-   against its rule ([`KillReportRequest`](../app/Http/Requests/KillReportRequest.php)). Last, an
-   account may report 500 kills in 24 hours
-   ([`DailyLimit`](../app/Services/Kills/DailyLimit.php)); the app keeps the rest and sends them
-   later.
+   against its rule ([`KillReportRequest`](../app/Http/Requests/KillReportRequest.php)). When the
+   site asks the app to send the rest later, the app keeps it and does.
 8. **The ingestor records the reports.** [`KillIngestor`](../app/Services/Kills/KillIngestor.php)
    applies every rule of the board again: nothing the app says is taken on trust. The pilot in
    the report becomes the account's pilot when nobody has it yet; an account may have five
    pilots that are not verified. A pilot that belongs to another account is refused with a link
-   to the page that verifies pilots ([`Pilots`](../app/Services/Kills/Pilots.php)). Reports about
+   to the page that verifies pilots ([`Pilots`](../app/Services/Kills/Pilots.php)), and so is a
+   game number that belongs to a pilot of another account. A pilot who comes with a new name and
+   the number they had keeps their kills and losses: they move to the new name. Reports about
    the same vehicle on the same server within 10 minutes are about the same kill. One request at
    a time works on a vehicle, and an account has one report about each kill.
 9. **The merger makes the kill.** [`KillMerger`](../app/Services/Kills/KillMerger.php) builds the
-   kill from its stored reports alone, so it can be built again when a report is removed. It
+   kill from its stored reports, so it can be built again when a report is removed. It
    decides who destroyed whose ship, the ships and the place. A kill is confirmed when the
    killer's own app and the victim's own app have both sent it, from two accounts.
-   [`Standings`](../app/Services/Kills/Standings.php) then decides whether it counts: not when
-   the pilot destroyed more than 15 ships within ten minutes or more than 60 within 24 hours,
-   and not when it is more than the fifth ship of the same victim within 24 hours
-   ([`config/killboard.php`](../config/killboard.php), `counting`).
+   [`Standings`](../app/Services/Kills/Standings.php) then holds every kill, confirmed or not,
+   against automatic limits that catch made-up kills, and marks what is over them as suspicious.
+   How they work is not described in these documents, on purpose.
 10. **The pages show it.** The app hears for each kill whether it was recorded, confirmed, a
     duplicate or ignored, and gets the kill's address. [`Board`](../app/Services/Board.php)
     refreshes the cached data of the pages that changed. Open pages ask `/live` every 30 seconds
-    for the newest kill's number and reload their list only when it changed
+    for the version of the board's first page and reload their list only when it changed
     ([`useLive.ts`](../resources/js/composables/useLive.ts)). The feeds list every kill on the
-    board, those of test servers with a label. Rankings and totals count only kills that count,
-    from the servers `LIVE` and `HOTFIX` ([`Kill`](../app/Models/Kill.php)).
+    board, those of test servers with a label.
+
+Everything the pages count comes from the servers `LIVE` and `HOTFIX`
+([`Kill`](../app/Models/Kill.php)):
+
+- **Total**: every kill on the board, confirmed or not, suspicious or not. **Confirmed**: those
+  that are confirmed and not suspicious. Pilots, organizations, ships and places show both, for
+  kills and for losses. Their lists count the total.
+- **Two leaderboards**: one for unconfirmed kills and one for confirmed ones. Each kill is on one
+  of them at most, and a suspicious one is on neither. An unconfirmed kill is what one side alone
+  has reported, and the page says so.
+
+The rankings are the expensive part. They are kept for a minute and built again after the answer
+was sent. An unconfirmed kill, which one person can make and take back alone, never has them
+built sooner. Counting every kill of all time grows with the board; counters that are kept day by
+day are planned for a million kills.
 
 The rules of the board are in two places on purpose: the tracker filters on the PC, and the
 ingestor applies them again on the site. A change to one needs the same change in the other.
@@ -289,10 +302,10 @@ in their languages, when a text is missing, or when a text names a button by ano
 | [`app/Http/Requests/`](../app/Http/Requests/) | The rules every request body is checked against |
 | [`app/Http/Middleware/`](../app/Http/Middleware/) | Security headers, the PC's signature, the visitor's address, sessions only when needed, language |
 | [`app/Providers/RateLimitServiceProvider.php`](../app/Providers/RateLimitServiceProvider.php) | Every rate limit |
-| [`app/Services/Kills/`](../app/Services/Kills/) | Reports to kills: ingestor, merger, standings, pilots, moderation |
+| [`app/Services/Kills/`](../app/Services/Kills/) | Reports to kills: ingestor, merger, standings, pilots, moderation, suspicious accounts |
 | [`app/Services/Board.php`](../app/Services/Board.php) | Everything the public pages read |
 | [`app/Services/Ships/`](../app/Services/Ships/), [`Places/`](../app/Services/Places/), [`Rsi/`](../app/Services/Rsi/), [`Pictures/`](../app/Services/Pictures/), [`Backups/`](../app/Services/Backups/) | Data from other sites, pictures and backups |
-| [`app/Console/Commands/`](../app/Console/Commands/) | Commands for the owner: remove false reports, release or remove a pilot, back up and restore |
+| [`app/Console/Commands/`](../app/Console/Commands/) | Commands for the owner: list the accounts with the most suspicious kills, remove false reports, ban an account and take that back, release or remove a pilot, back up and restore |
 | [`config/killboard.php`](../config/killboard.php) | The killboard's own settings and limits; nothing secret |
 | [`database/`](../database/) | Migrations, factories, seeders and `data/ships.json` |
 | [`lang/`](../lang/) | The site's texts in nine languages |

@@ -6,9 +6,10 @@ use App\Models\User;
 use Illuminate\Cache\RateLimiter;
 
 /**
- * How many kills one person can report in a day: far above what anybody can see, and low enough that nobody fills the
- * board. It goes by the Discord account, so that deleting the account here and signing in again does not start the
- * count afresh. The key does not show which Discord account it stands for, and it is gone after a day.
+ * How many kills one person can report in a while: far above what anybody can see, and low enough that nobody fills
+ * the board. Like every limit against made-up kills it is told to nobody outside: whoever reaches it only hears that
+ * the rest is sent later. It goes by the Discord account, so that deleting the account here and signing in again does
+ * not start the count afresh. The key does not show which Discord account it stands for, and goes away by itself.
  */
 class DailyLimit
 {

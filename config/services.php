@@ -11,6 +11,8 @@ return [
         'client_secret' => env('DISCORD_CLIENT_SECRET'),
         'redirect' => env('DISCORD_REDIRECT_URI', rtrim((string) env('APP_URL', 'http://localhost'), '/').'/sign-in/discord/callback'),
         'avatar_default_extension' => 'webp',
+        // Seconds. Without them a Discord that hangs would hold the few web workers for as long as a request may take.
+        'guzzle' => ['connect_timeout' => 3, 'timeout' => 5],
     ],
 
     // Copies of the database go to this private bucket in Cloudflare R2 (README, "Backups").

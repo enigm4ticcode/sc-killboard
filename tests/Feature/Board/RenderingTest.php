@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Kill;
 use App\Models\Player;
 use App\Models\User;
@@ -11,6 +12,7 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia;
 
 /*
@@ -104,8 +106,33 @@ it('gives an error page its texts even when the request never reached the page',
         ->where('status', 404)
         ->where('locale', 'de')
         ->where('auth', null)
+        ->where('again', null)
         ->where('messages', fn ($messages) => ($messages['error.404_title'] ?? null) === trans('site', locale: 'de')['error.404_title']));
 })->with(['/no-such-page', '/kills/1']);
+
+it('says where to try again only when that can help', function (int $status, ?string $again) {
+    config(['inertia.ssr.enabled' => false, 'app.debug' => false]);
+    Route::middleware('web')->any('/made-up-error', fn () => abort($status));
+
+    $this->get('/made-up-error?period=all&show=kills')->assertStatus($status)->assertInertia(fn (AssertableInertia $page) => $page
+        ->component('ErrorPage', false)->where('status', $status)->where('again', $again));
+    // What was sent with a form can't be sent again with a link.
+    $this->post('/made-up-error')->assertStatus($status)->assertInertia(fn (AssertableInertia $page) => $page->where('again', null));
+})->with([
+    [500, '/made-up-error?period=all&show=kills'],
+    [503, '/made-up-error?period=all&show=kills'],
+    [404, null],
+    [403, null],
+]);
+
+it('has the browser encrypt the pages in its history', function () {
+    config(['inertia.ssr.enabled' => false]);
+
+    $this->get('/legal', ['X-Inertia' => 'true', 'X-Inertia-Version' => app(HandleInertiaRequests::class)->version(request())])
+        ->assertOk()->assertJsonPath('encryptHistory', true)->assertJsonMissingPath('clearHistory');
+
+    expect(file_get_contents(base_path('fly.toml')))->toContain("INERTIA_ENCRYPT_HISTORY = 'true'");
+});
 
 /**
  * An SSR server that says how often it was asked and which kill is the newest.
@@ -115,7 +142,7 @@ function countingRenderer(int &$calls): void
     Http::fake(function (Request $request) use (&$calls) {
         $calls++;
 
-        return Http::response(['head' => ['<title>T</title>'], 'body' => "<div>RENDERING {$calls}, KILL {$request['props']['latestId']}</div>"]);
+        return Http::response(['head' => ['<title>T</title>'], 'body' => "<div>RENDERING {$calls}, KILL ".($request['props']['latest']['id'] ?? 0).'</div>']);
     });
 }
 

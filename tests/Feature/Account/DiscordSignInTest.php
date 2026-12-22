@@ -49,6 +49,12 @@ it('asks Discord for the public profile and nothing else', function (): void {
         ->and($query['state'])->not->toBeEmpty();
 });
 
+it('waits only a few seconds for Discord', function (): void {
+    $client = (fn () => $this->getHttpClient())->call(Socialite::driver('discord'));
+
+    expect($client->getConfig('connect_timeout'))->toBe(3)->and($client->getConfig('timeout'))->toBe(5);
+});
+
 it('creates the account on the first sign-in', function (): void {
     Socialite::fake('discord', discordUser());
     $this->get('/sign-in');

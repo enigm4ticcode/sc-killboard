@@ -94,13 +94,13 @@ it('takes the ships the other account\'s app listed as lost off the pilot\'s pag
     $user = User::factory()->create(['rsi_code' => 'ABCDEFGHJK']);
     rsiAnswers('[sc-killboard:ABCDEFGHJK]');
 
-    expect($this->get('/players/Sample_Vex')->inertiaProps('tally.losses'))->toBe(1)
+    expect($this->get('/players/Sample_Vex')->inertiaProps('tally.losses.total'))->toBe(1)
         ->and($this->get('/players/Sample_Vex')->inertiaProps('feed.data'))->toHaveCount(1)
         ->and($this->get('/players/Sample_Vex?show=losses')->inertiaProps('feed.data'))->toHaveCount(1);
 
     $this->actingAs($user)->post('/verify', ['pilot' => 'Sample_Vex'])->assertSessionHas('status', 'verify.done');
 
-    expect($this->get('/players/Sample_Vex')->inertiaProps('tally.losses'))->toBe(0)
+    expect($this->get('/players/Sample_Vex')->inertiaProps('tally.losses.total'))->toBe(0)
         ->and($this->get('/players/Sample_Vex')->inertiaProps('feed.data'))->toBe([])
         ->and($this->get('/players/Sample_Vex?show=losses')->inertiaProps('feed.data'))->toBe([]);
 });

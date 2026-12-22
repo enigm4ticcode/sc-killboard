@@ -10,10 +10,12 @@ use App\Models\PlayerGameId;
 use App\Models\Ship;
 use App\Models\User;
 use App\Services\Board;
+use App\Services\Kills\Moderation;
 use App\Services\Kills\Pilots;
 use Illuminate\Cache\ArrayStore;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Sleep;
 use Illuminate\Testing\TestResponse;
@@ -269,6 +271,31 @@ it('does not let one account be the killer and the victim', function (): void {
     expect(Kill::query()->sole())->reports_count->toBe(1)->standing->toBe(KillStanding::Unconfirmed);
 });
 
+it('does not let one person confirm a kill by deleting the account in between', function (): void {
+    $user = User::factory()->create();
+    reportKills($user, VEX, destroyed());
+    $this->actingAs($user, 'web')->delete('/account')->assertRedirect();
+
+    reportKills(User::factory()->create(['discord_id' => $user->discord_id]), MARU, destroyed());
+
+    expect(Kill::query()->sole())->reports_count->toBe(2)->standing->toBe(KillStanding::Unconfirmed);
+});
+
+it('keeps a kill confirmed when an account that confirmed it is deleted, and lets nobody vote again and again', function (): void {
+    [$vex, $maru, $stranger] = User::factory(3)->create()->all();
+    confirmedKill($vex, $maru, '900000000103', '2026-12-03T09:00:00.065Z');
+    $this->actingAs($vex, 'web')->delete('/account')->assertRedirect();
+
+    // The stranger says it was somebody else, deletes the account, signs in again and says it once more.
+    foreach (range(1, 3) as $round) {
+        reportKills($stranger, ORRIN, destroyed(['killer' => ['name' => 'Another_Pilot', 'game_id' => '100000000004']]))->assertJsonPath('results.0.status', 'confirmed');
+        $this->actingAs($stranger, 'web')->delete('/account')->assertRedirect();
+        $stranger = User::factory()->create(['discord_id' => $stranger->discord_id]);
+    }
+
+    expect(Kill::query()->sole())->reports_count->toBe(5)->standing->toBe(KillStanding::Counted)->killer->name->toBe('Sample_Vex');
+});
+
 it('goes by what most accounts say when no pilot of the kill was known before', function (): void {
     reportKills(User::factory()->create(), ORRIN, destroyed(['killer' => ['name' => 'Wrong_Pilot', 'game_id' => '100000000004']]));
     reportKills(User::factory()->create(), ['name' => 'Quiet_Watcher', 'game_id' => '100000000005'], destroyed());
@@ -300,7 +327,7 @@ function standings(): array
     return Kill::query()->orderBy('destroyed_at')->get()->pluck('standing')->all();
 }
 
-it('counts only so many ships of the same victim for one pilot within a day', function (): void {
+it('takes a kill off the leaderboards when it is one too many of the same victim', function (): void {
     config(['killboard.counting.most_of_one_victim_in_a_day' => 2]);
     [$vex, $maru] = User::factory(2)->create()->all();
 
@@ -331,7 +358,7 @@ it('judges the kills after it again when a kill arrives late', function (): void
     expect(standings())->toBe([KillStanding::Counted, KillStanding::Counted, KillStanding::SameVictim]);
 });
 
-it('does not count more ships than one pilot plausibly destroys', function (string $limit, array $times): void {
+it('takes a confirmed kill that is one too many off the leaderboards', function (string $limit, array $times): void {
     config(['killboard.counting.most_of_one_victim_in_a_day' => 99, "killboard.counting.{$limit}" => 2]);
     [$vex, $maru] = User::factory(2)->create()->all();
 
@@ -345,6 +372,164 @@ it('does not count more ships than one pilot plausibly destroys', function (stri
     'within ten minutes' => ['most_in_ten_minutes', ['2026-12-03T08:40:00', '2026-12-03T08:44:00', '2026-12-03T08:48:00', '2026-12-03T08:59:00']],
     'within a day' => ['most_in_a_day', ['2026-12-01T10:00:00', '2026-12-01T20:00:00', '2026-12-02T08:00:00', '2026-12-03T09:00:00']],
 ]);
+
+/**
+ * Whether each kill is suspicious, the earliest first.
+ *
+ * @return list<bool>
+ */
+function suspicions(): array
+{
+    return Kill::query()->orderBy('destroyed_at')->get()->map(fn (Kill $kill): bool => $kill->isSuspicious())->all();
+}
+
+/**
+ * Vex destroys a ship of Maru's, told by "both sides", by "the killer" alone, or by "others" alone.
+ *
+ * @param  array<string, User>  $users  by the names of the pilots
+ * @param  array<string, mixed>  $changes
+ */
+function killToldBy(string $side, array $users, string $vehicleId, string $destroyedAt, array $changes = []): void
+{
+    $kill = destroyed(['vehicle_id' => $vehicleId, 'destroyed_at' => $destroyedAt, ...$changes]);
+
+    foreach (['both sides' => [VEX, MARU], 'the killer' => [VEX], 'others' => [ORRIN]][$side] as $pilot) {
+        reportKills($users[$pilot['name']], $pilot, $kill)->assertOk();
+    }
+}
+
+/**
+ * @return array<string, User>
+ */
+function usersOfThePilots(): array
+{
+    return array_combine([VEX['name'], MARU['name'], ORRIN['name']], User::factory(3)->create()->all());
+}
+
+it('judges a kill by those that are told at least as well, and by no others', function (string $earlier, string $later, bool $isSuspicious): void {
+    config(['killboard.counting.most_in_a_day' => 1]);
+    $users = usersOfThePilots();
+
+    // In both orders of arrival, because a kill that arrives late has those after it judged again.
+    killToldBy($earlier, $users, '900000000201', '2026-12-01T06:00:00.000Z');
+    killToldBy($later, $users, '900000000202', '2026-12-01T07:00:00.000Z');
+    killToldBy($later, $users, '900000000204', '2026-12-03T07:00:00.000Z');
+    killToldBy($earlier, $users, '900000000203', '2026-12-03T06:00:00.000Z');
+
+    expect(suspicions())->toBe([false, $isSuspicious, false, $isSuspicious])
+        // Of an unconfirmed kill the standing goes on saying just that.
+        ->and(array_map(fn (KillStanding $standing): bool => $standing->isConfirmed(), standings()))
+        ->toBe([$earlier === 'both sides', $later === 'both sides', $earlier === 'both sides', $later === 'both sides']);
+})->with([
+    ['both sides', 'both sides', true], ['both sides', 'the killer', true], ['both sides', 'others', true],
+    ['the killer', 'both sides', false], ['the killer', 'the killer', true], ['the killer', 'others', true],
+    ['others', 'both sides', false], ['others', 'the killer', false], ['others', 'others', true],
+]);
+
+it('holds unconfirmed kills to every limit', function (string $limit, array $times): void {
+    config(['killboard.counting' => ['most_of_one_victim_in_a_day' => 99, 'most_in_ten_minutes' => 99, 'most_in_a_day' => 99, $limit => 2]]);
+    $vex = User::factory()->create();
+
+    foreach ($times as $index => $time) {
+        // The app hears nothing of it.
+        reportKills($vex, VEX, destroyed(['vehicle_id' => "90000000020{$index}", 'destroyed_at' => "{$time}.000Z"]))
+            ->assertJsonPath('results.0.status', 'recorded')->assertJsonPath('results.0.message', null);
+    }
+
+    // The third is one too many. The fourth comes when the others are long enough ago.
+    expect(suspicions())->toBe([false, false, true, false])
+        ->and(array_unique(standings(), SORT_REGULAR))->toBe([KillStanding::Unconfirmed]);
+})->with([
+    'the first' => ['most_in_ten_minutes', ['2026-12-03T08:40:00', '2026-12-03T08:44:00', '2026-12-03T08:48:00', '2026-12-03T08:59:00']],
+    'the second' => ['most_in_a_day', ['2026-12-01T10:00:00', '2026-12-01T20:00:00', '2026-12-02T08:00:00', '2026-12-03T09:00:00']],
+    'the third' => ['most_of_one_victim_in_a_day', ['2026-12-01T10:00:00', '2026-12-01T20:00:00', '2026-12-02T08:00:00', '2026-12-03T09:00:00']],
+]);
+
+it('clears a kill of suspicion once it is confirmed, and judges the weaker ones after it again', function (): void {
+    config(['killboard.counting.most_in_a_day' => 1]);
+    $users = usersOfThePilots();
+    killToldBy('the killer', $users, '900000000201', '2026-12-03T06:00:00.000Z');
+    killToldBy('the killer', $users, '900000000202', '2026-12-03T07:00:00.000Z');
+
+    expect(suspicions())->toBe([false, true]);
+
+    // The app of the victim is late with both.
+    reportKills($users['Test-Maru'], MARU, destroyed(['vehicle_id' => '900000000202', 'destroyed_at' => '2026-12-03T07:00:00.000Z']));
+
+    expect(standings())->toBe([KillStanding::Unconfirmed, KillStanding::Counted])->and(suspicions())->toBe([false, false]);
+
+    reportKills($users['Test-Maru'], MARU, destroyed(['vehicle_id' => '900000000201', 'destroyed_at' => '2026-12-03T06:00:00.000Z']));
+
+    expect(standings())->toBe([KillStanding::Counted, KillStanding::TooMany]);
+});
+
+it('judges a kill better told once the app of its killer has reported it too', function (): void {
+    config(['killboard.counting.most_in_a_day' => 1]);
+    $users = usersOfThePilots();
+    killToldBy('others', $users, '900000000201', '2026-12-03T06:00:00.000Z');
+    killToldBy('others', $users, '900000000202', '2026-12-03T07:00:00.000Z');
+
+    expect(suspicions())->toBe([false, true]);
+
+    killToldBy('the killer', $users, '900000000202', '2026-12-03T07:00:00.000Z');
+
+    expect(suspicions())->toBe([false, false]);
+});
+
+it('lets no stranger make the kills of a pilot suspicious, and catches what the stranger made up', function (array $killer): void {
+    config(['killboard.counting.most_in_a_day' => 2]);
+    [$vex, $maru, $stranger] = User::factory(3)->create()->all();
+
+    // Different ships of different owners, all before the kills of Vex.
+    foreach (range(1, 4) as $number) {
+        reportKills($stranger, ORRIN, destroyed([
+            'vehicle_id' => "90000000020{$number}", 'owner_id' => "10000000090{$number}", 'killer' => $killer, 'destroyed_at' => "2026-12-03T06:0{$number}:00.000Z",
+        ]))->assertOk();
+    }
+    reportKills($vex, VEX, destroyed(['vehicle_id' => '900000000301', 'destroyed_at' => '2026-12-03T07:00:00.000Z']));
+    confirmedKill($vex, $maru, '900000000302', '2026-12-03T08:00:00.000Z');
+
+    expect(suspicions())->toBe([false, false, true, true, false, false]);
+})->with(['in the name of the pilot' => [VEX], 'in a name that does not exist' => [['name' => 'Invented_Pilot', 'game_id' => '100000000077']]]);
+
+it('takes nothing a stranger reported in the name of a pilot for the pilot\'s own word once the pilot has it', function (): void {
+    config(['killboard.counting.most_in_a_day' => 2]);
+    [$stranger, $vex] = User::factory(2)->create()->all();
+
+    // The stranger came first and used the name, until its owner proved it to be theirs.
+    foreach (range(1, 3) as $number) {
+        reportKills($stranger, VEX, destroyed(['vehicle_id' => "90000000020{$number}", 'destroyed_at' => "2026-12-03T06:0{$number}:00.000Z"]))->assertOk();
+    }
+    app(Pilots::class)->award($vex, 'Sample_Vex');
+    reportKills($vex, VEX, destroyed(['vehicle_id' => '900000000301', 'destroyed_at' => '2026-12-03T07:00:00.000Z']))->assertOk();
+
+    expect(suspicions())->toBe([false, false, true, false]);
+});
+
+it('judges the kills of a pilot again when an earlier one turns out to be another pilot\'s', function (): void {
+    config(['killboard.counting.most_in_a_day' => 1]);
+    $users = usersOfThePilots();
+    Player::factory()->for($users['Test-Maru'])->verified()->create(['name' => 'Test-Maru']);
+    killToldBy('others', $users, '900000000201', '2026-12-03T06:00:00.000Z');
+    killToldBy('others', $users, '900000000202', '2026-12-03T07:00:00.000Z');
+
+    expect(suspicions())->toBe([false, true]);
+
+    reportKills($users['Test-Maru'], MARU, destroyed(['vehicle_id' => '900000000201', 'destroyed_at' => '2026-12-03T06:00:00.000Z', 'killer' => ['name' => 'Another_Pilot', 'game_id' => '100000000004']]));
+
+    expect(suspicions())->toBe([false, false]);
+});
+
+it('counts the kills on both live servers together, and those on a test server by themselves', function (): void {
+    config(['killboard.counting.most_in_a_day' => 1]);
+    $vex = User::factory()->create();
+
+    foreach (['LIVE', 'HOTFIX', 'PTU'] as $index => $server) {
+        reportKills($vex, VEX, destroyed(['vehicle_id' => "90000000020{$index}", 'destroyed_at' => "2026-12-03T0{$index}:00:00.000Z"], $server), ['environment' => $server])->assertOk();
+    }
+
+    expect(suspicions())->toBe([false, true, false]);
+});
 
 it('leaves kills that are not confirmed out of the reckoning', function (): void {
     config(['killboard.counting.most_of_one_victim_in_a_day' => 1]);
@@ -376,7 +561,6 @@ it('keeps a ship off the board when the app of the pilot credited with it says t
 
     expect(Kill::query()->sole())->standing->toBe(KillStanding::AtControls)->killer->name->toBe('Sample_Vex')
         ->and(KillReport::query()->sole()->payload['at_controls'])->toBeTrue()
-        ->and(app(Board::class)->latestId())->toBe(0)
         ->and(app(Board::class)->latest())->toBeNull();
 });
 
@@ -389,15 +573,21 @@ it('believes nobody but the pilot the game credits about the controls', function
 
     expect($kill()->standing)->toBe(KillStanding::Unconfirmed)
         ->and(KillReport::query()->sole()->payload)->not->toHaveKey('at_controls')
-        ->and(app(Board::class)->latestId())->toBe($kill()->id);
+        ->and(app(Board::class)->latest()['id'])->toBe($kill()->id);
 })->with(['the owner of the ship' => [MARU], 'a bystander' => [ORRIN]]);
 
 it('does not let a stranger who claims the number of the killer take a kill off the board', function (): void {
     [$vex, $maru, $stranger] = User::factory(3)->create()->all();
     confirmedKill($vex, $maru, '900000000103', '2026-12-03T09:00:00.065Z');
 
-    reportKills($stranger, ['name' => 'Example_Orrin', 'game_id' => VEX['game_id']], blownUpAtItsControls())
-        ->assertJsonPath('results.0.status', 'confirmed');
+    $asVex = ['name' => 'Example_Orrin', 'game_id' => VEX['game_id']];
+
+    reportKills($stranger, $asVex, blownUpAtItsControls())->assertConflict();
+
+    // Even one who has shown that the other pilot is theirs is only a bystander with this number.
+    Player::findByName('Sample_Vex')->update(['verified_at' => now()]);
+    app(Pilots::class)->award($stranger, 'Example_Orrin');
+    reportKills($stranger, $asVex, blownUpAtItsControls())->assertJsonPath('results.0.status', 'confirmed');
 
     expect(Kill::query()->sole())->standing->toBe(KillStanding::Counted)->killer->name->toBe('Sample_Vex');
 });
@@ -412,7 +602,7 @@ it('keeps such a ship off the board in whatever order the apps report it', funct
     }
 
     expect(Kill::query()->sole())->standing->toBe(KillStanding::AtControls)->reports_count->toBe(3)
-        ->and(app(Board::class)->latestId())->toBe(0);
+        ->and(app(Board::class)->latest())->toBeNull();
 
     // Whoever asks again hears the same, and gets no address of a page that does not exist.
     foreach ($order as $pilot) {
@@ -451,7 +641,7 @@ it('takes a counted kill off the board when the app of its killer says afterward
 
     expect(standings())->toBe([KillStanding::AtControls])
         ->and(KillReport::query()->count())->toBe(2)
-        ->and(app(Board::class)->latestId())->toBe(0);
+        ->and(app(Board::class)->latest())->toBeNull();
 })->with([
     'the same report again, from an app that has learned of it' => [[]],
     'the same explosion with a slightly different time' => [['destroyed_at' => '2026-12-03T09:00:01.000Z']],
@@ -503,7 +693,7 @@ it('does not let an app that names its own pilot as the killer take the kill of 
     reportKills(User::factory()->create(), $other, destroyed())->assertJsonPath('results.0.status', 'confirmed');
 
     expect($kill())->standing->toBe($standing)->killer->name->toBe('Sample_Vex')->victim_game_id->toBe(MARU['game_id'])->reports_count->toBe(3)
-        ->and(app(Board::class)->latestId())->toBe($kill()->id);
+        ->and(app(Board::class)->latest()['id'])->toBe($kill()->id);
 })->with([
     'a bystander who is first' => [ORRIN, ['killer' => ORRIN], MARU, KillStanding::Counted],
     'the owner, before the ship is even destroyed' => [
@@ -727,11 +917,11 @@ it('does not let an account act as the number of another account', function (): 
     $thief = User::factory()->create();
     $stolen = ['name' => 'Wrong_Pilot', 'game_id' => MARU['game_id']];
 
-    reportKills($thief, $stolen, destroyed(['vehicle_id' => '900000000200', 'killer' => MARU]))->assertJsonPath('results.0.status', 'ignored');
-    reportKills($thief, $stolen, destroyed(['killer' => $stolen, 'owner_id' => VEX['game_id'], 'vehicle_id' => '900000000300']));
+    reportKills($thief, $stolen, destroyed(['vehicle_id' => '900000000200', 'killer' => MARU]))->assertConflict();
+    reportKills($thief, $stolen, destroyed(['killer' => $stolen, 'owner_id' => VEX['game_id'], 'vehicle_id' => '900000000300']))->assertConflict();
 
     expect(PlayerGameId::query()->where('game_id', MARU['game_id'])->sole()->player->name)->toBe('Test-Maru')
-        ->and(KillReport::query()->where('user_id', $thief->id)->sole()->role)->toBe(ReporterRole::Witness);
+        ->and(KillReport::query()->where('user_id', $thief->id)->count())->toBe(0);
 
     // Once the pilot is verified and the holder is not, the number changes hands.
     app(Pilots::class)->award($thief, 'Wrong_Pilot');
@@ -740,13 +930,77 @@ it('does not let an account act as the number of another account', function (): 
     expect(PlayerGameId::query()->where('game_id', MARU['game_id'])->sole()->player->name)->toBe('Wrong_Pilot');
 });
 
-it('follows a pilot who changed the name', function (): void {
-    $user = User::factory()->create();
-    reportKills($user, MARU, destroyed());
-    reportKills($user, ['name' => 'Test-Maru-Two', 'game_id' => MARU['game_id']], destroyed(['vehicle_id' => '900000000200']));
+it('tells a pilot at once that a stranger has their game number, and what to do about it', function (): void {
+    // The number is in everybody's log, and this stranger was first to say that it is theirs.
+    reportKills(User::factory()->create(), ['name' => 'Wrong_Pilot', 'game_id' => VEX['game_id']], destroyed(['owner_id' => '0']))->assertOk();
 
-    expect(PlayerGameId::query()->where('game_id', MARU['game_id'])->sole()->player->name)->toBe('Test-Maru-Two')
-        ->and($user->players()->pluck('name')->sort()->values()->all())->toBe(['Test-Maru', 'Test-Maru-Two']);
+    $vex = User::factory()->create();
+    reportKills($vex, VEX, destroyed())->assertConflict()->assertExactJson([
+        'error' => 'name_taken',
+        'message' => 'Another account already reports kills with the game number of Sample_Vex. Show that this pilot is yours to go on.',
+        'verify_url' => route('verify', ['pilot' => 'Sample_Vex']),
+    ]);
+    // Stored as what a bystander saw, it could never be confirmed. So it is not stored, and the app keeps it.
+    expect(KillReport::query()->count())->toBe(0);
+
+    app(Pilots::class)->award($vex, 'Sample_Vex');
+    reportKills($vex, VEX, destroyed())->assertJsonPath('results.0.status', 'recorded');
+    reportKills(User::factory()->create(), MARU, destroyed())->assertOk();
+
+    expect(standings())->toBe([KillStanding::Counted]);
+});
+
+it('tells the owner of the site when two verified pilots have the same game number', function (): void {
+    [$vex, $orrin] = User::factory(2)->create()->all();
+    app(Pilots::class)->award($vex, 'Sample_Vex');
+    app(Pilots::class)->award($orrin, 'Example_Orrin');
+    reportKills($vex, VEX, destroyed())->assertOk();
+    Log::shouldReceive('warning')->once()->withArgs(fn (string $message): bool => str_contains($message, 'Sample_Vex') && str_contains($message, 'Example_Orrin'));
+
+    reportKills($orrin, ['name' => 'Example_Orrin', 'game_id' => VEX['game_id']], destroyed(['vehicle_id' => '900000000200']))->assertOk();
+});
+
+it('follows a pilot who changed the name, with the kills and the losses', function (): void {
+    config(['killboard.counting.most_in_a_day' => 1]);
+    [$vex, $maru, $orrin] = User::factory(3)->create()->all();
+    $renamed = ['name' => 'Vex_Renamed', 'game_id' => VEX['game_id']];
+    $scores = fn (string $name): array => array_map(
+        fn (array $score): array => array_values($score), app(Board::class)->pilotFacts(Player::findByName($name))['tally'],
+    );
+
+    confirmedKill($vex, $maru, '900000000201', '2026-12-03T06:00:00.000Z');
+    reportKills($maru, MARU, destroyed(['vehicle_id' => '900000000202', 'owner_id' => VEX['game_id'], 'killer' => MARU]));
+    // What only a bystander tells of Vex stays with the name the bystander told, or a stranger could take it along.
+    reportKills($orrin, ORRIN, destroyed(['vehicle_id' => '900000000203', 'destroyed_at' => '2026-12-03T07:00:00.000Z']));
+
+    expect($scores('Sample_Vex'))->toBe(['kills' => [2, 1], 'losses' => [1, 0]])
+        ->and(Kill::query()->where('vehicle_id', '900000000203')->sole()->isSuspicious())->toBeTrue();
+
+    reportKills($vex, $renamed, destroyed(['vehicle_id' => '900000000204', 'owner_id' => '0']))->assertOk();
+
+    expect(PlayerGameId::query()->where('game_id', VEX['game_id'])->sole()->player->name)->toBe('Vex_Renamed')
+        ->and($vex->players()->pluck('name')->sort()->values()->all())->toBe(['Sample_Vex', 'Vex_Renamed'])
+        ->and($scores('Vex_Renamed'))->toBe(['kills' => [1, 1], 'losses' => [1, 0]])
+        ->and($scores('Sample_Vex'))->toBe(['kills' => [1, 0], 'losses' => [0, 0]])
+        // It was one too many beside the kill that has gone to the new name.
+        ->and(Kill::query()->where('vehicle_id', '900000000203')->sole()->isSuspicious())->toBeFalse();
+
+    // Both sides still tell the same story, so another report leaves the kill confirmed.
+    reportKills($orrin, ORRIN, destroyed(['vehicle_id' => '900000000201', 'destroyed_at' => '2026-12-03T06:00:00.000Z', 'killer' => $renamed]));
+
+    expect(Kill::query()->where('vehicle_id', '900000000201')->sole())->standing->toBe(KillStanding::Counted)->killer->name->toBe('Vex_Renamed');
+});
+
+it('leaves the kills of a removed pilot without a name when the pilot comes back with a new one', function (): void {
+    $vex = User::factory()->create();
+    reportKills($vex, VEX, destroyed(['vehicle_id' => '900000000201']))->assertOk();
+    app(Moderation::class)->anonymize(Player::findByName('Sample_Vex'));
+    // The app is still running, and what it says goes on being about a pilot without a name.
+    reportKills($vex, VEX, destroyed(['vehicle_id' => '900000000202']))->assertOk();
+    reportKills($vex, ['name' => 'Vex_Renamed', 'game_id' => VEX['game_id']], destroyed(['vehicle_id' => '900000000203', 'owner_id' => '0']))->assertOk();
+
+    expect(Kill::query()->with('killer')->whereIn('vehicle_id', ['900000000201', '900000000202'])->get()->pluck('killer.name')->unique()->all())
+        ->toBe([Player::query()->whereNotNull('removed_key')->sole()->name]);
 });
 
 it('treats names the same in upper and lower case', function (): void {
@@ -880,13 +1134,12 @@ it('finds the ship whatever the case of its class name', function (): void {
 });
 
 it('shows a new kill at once', function (): void {
-    expect(app(Board::class)->latestId())->toBe(0);
+    expect(app(Board::class)->latest())->toBeNull();
 
     reportKills(User::factory()->create(), VEX, destroyed());
     $kill = Kill::query()->sole();
 
-    expect(app(Board::class)->latestId())->toBe($kill->id)
-        ->and(app(Board::class)->latest()['victim'])->toBeNull();
+    expect(app(Board::class)->latest())->id->toBe($kill->id)->victim->toBeNull();
 
     reportKills(User::factory()->create(), MARU, destroyed());
 
@@ -948,12 +1201,13 @@ it('limits each account to 120 requests a minute, with any number of PCs', funct
     $this->withToken(User::factory()->create()->createToken('Test-PC', ['report-kills'])->plainTextToken)->getJson('/api/app/v1/session')->assertOk();
 });
 
-it('takes a limited number of kills from one account in a day', function (): void {
+it('asks an app that sends too much to send the rest later, and says nothing else', function (): void {
     config()->set('killboard.ingest.max_per_day', 2);
     $user = User::factory()->create();
 
     reportKills($user, VEX, [destroyed(), destroyed(['vehicle_id' => '900000000200'])])->assertOk();
-    reportKills($user, VEX, destroyed(['vehicle_id' => '900000000300']))->assertTooManyRequests()->assertHeader('Retry-After', 3600);
+    reportKills($user, VEX, destroyed(['vehicle_id' => '900000000300']))->assertTooManyRequests()
+        ->assertHeader('Retry-After', 3600)->assertJsonPath('message', 'The app sends the rest later.');
     reportKills(User::factory()->create(), MARU, destroyed(['vehicle_id' => '900000000300', 'killer' => MARU, 'owner_id' => VEX['game_id']]))->assertOk();
 
     // Deleting the account does not start the day afresh.

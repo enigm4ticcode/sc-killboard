@@ -10,6 +10,7 @@ use App\Models\PlayerGameId;
 use App\Models\Ship;
 use App\Models\User;
 use App\Services\Kills\KillIngestor;
+use App\Services\Kills\SuspiciousAccounts;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 
@@ -126,6 +127,7 @@ it('removes nothing without a yes', function (): void {
 });
 
 it('shuts a banned account out everywhere', function (): void {
+    $this->forger->forceFill(['avatar' => 'https://cdn.discordapp.com/avatars/1/a.webp', 'rsi_code' => 'ABCDEFGHJK'])->save();
     $kill = tell($this->forger, ['Forger_One', '666'], '1', ['Forger_One', '666'], '102');
     $token = $this->forger->createToken('Test-PC', ['report-kills'])->plainTextToken;
     DB::table('sessions')->insert(['id' => 'x', 'user_id' => $this->forger->id, 'payload' => '', 'last_activity' => 0]);
@@ -133,9 +135,139 @@ it('shuts a banned account out everywhere', function (): void {
     $this->artisan('reports:remove', ['kill' => $kill->id, '--ban' => true, '--force' => true])->assertSuccessful();
 
     $this->withToken($token)->getJson('/api/app/v1/session')->assertUnauthorized();
-    expect($this->forger->fresh()->banned_at)->not->toBeNull()
+    expect($this->forger->fresh())->banned_at->not->toBeNull()
+        // Of the person only the number stays that keeps them out.
+        ->name->toBe('Banned account')->avatar->toBeNull()->rsi_code->toBeNull()->discord_id->toBe($this->forger->discord_id)
         ->and(DB::table('sessions')->count())->toBe(0)
         ->and($this->forger->players()->count())->toBe(0);
+});
+
+it('judges the kills of a pilot again when those before them are removed', function (): void {
+    config(['killboard.counting.most_in_a_day' => 1]);
+    // The forger says that Vex destroyed two ships, and another bystander saw a third one.
+    $forged = tell($this->forger, ['Forger_One', '666'], '1', ['Sample_Vex', '101'], '777');
+    tell($this->forger, ['Forger_One', '666'], '2', ['Sample_Vex', '101'], '778');
+    $this->travel(1)->minutes();
+    $seen = tell($this->maru, ['Test-Maru', '102'], '3', ['Sample_Vex', '101'], '779');
+
+    expect($seen->isSuspicious())->toBeTrue();
+
+    $this->artisan('reports:remove', ['kill' => $forged->id, '--force' => true])->assertSuccessful();
+
+    expect(Kill::query()->sole())->id->toBe($seen->id)->isSuspicious()->toBeFalse();
+});
+
+it('bans an account and keeps its kills, and takes that back', function (): void {
+    $this->forger->update(['avatar' => 'https://cdn.discordapp.com/x.webp']);
+    $kill = tell($this->forger, ['Forger_One', '666'], '1', ['Forger_One', '666'], '102');
+    $account = ['account' => $this->forger->id];
+    $question = "Ban Forger (account {$this->forger->id})? Pilots: Forger_One. Its 1 reports stay.";
+
+    $this->artisan('accounts:ban', $account)->expectsConfirmation($question, 'no')->assertFailed();
+    expect($this->forger->fresh()->banned_at)->toBeNull();
+
+    $this->artisan('accounts:ban', $account)->expectsConfirmation($question, 'yes')->assertSuccessful();
+    expect($this->forger->fresh()->banned_at)->not->toBeNull()
+        ->and($kill->fresh())->not->toBeNull()
+        ->and($kill->reports()->count())->toBe(1);
+    $this->artisan('accounts:ban', $account)->expectsOutputToContain('banned already')->assertSuccessful();
+
+    $this->artisan('accounts:unban', $account)
+        ->expectsConfirmation("Let account {$this->forger->id}, banned on ".now()->toDateString().', with 1 reports, sign in and report again?', 'yes')
+        ->assertSuccessful();
+    expect($this->forger->fresh()->banned_at)->toBeNull();
+    $this->artisan('accounts:unban', $account)->expectsOutputToContain('is not banned')->assertSuccessful();
+
+    $this->artisan('accounts:ban', ['account' => 'Forger'])->expectsOutputToContain('no account with this number')->assertFailed();
+    $this->artisan('accounts:unban', ['account' => '999999'])->expectsOutputToContain('no account with this number')->assertFailed();
+});
+
+/**
+ * A suspicious kill and who reported it, in which role.
+ *
+ * @param  array<int, ReporterRole>  $reports  by the number of the account
+ * @param  array<string, mixed>  $kill
+ */
+function suspiciousKill(Player $killer, array $reports, array $kill = []): Kill
+{
+    $kill = Kill::factory()->create(['killer_id' => $killer->id, 'standing' => KillStanding::TooMany, 'reports_count' => count($reports), ...$kill]);
+
+    foreach ($reports as $account => $role) {
+        KillReport::query()->create(['kill_id' => $kill->id, 'user_id' => $account, 'role' => $role, 'key' => hash('sha256', (string) $kill->id), 'killer_id' => $killer->id, 'payload' => []]);
+    }
+
+    return $kill;
+}
+
+it('lists the accounts answerable for the most suspicious kills', function (): void {
+    $friend = User::factory()->create(['name' => 'Friend']);
+    $forger = Player::factory()->for($this->forger)->create(['name' => 'Forger_One']);
+    Player::factory()->for($this->forger)->create(['name' => 'Another_Forger']);
+    $second = Player::factory()->for($friend)->create(['name' => 'Second_Account']);
+    $vex = Player::factory()->for($this->vex)->create(['name' => 'Sample_Vex']);
+    [$killer, $victim, $witness] = [ReporterRole::Killer, ReporterRole::Victim, ReporterRole::Witness];
+
+    // Arranged between two accounts: the one that reported the kill answers for it, the one that confirmed it does not.
+    suspiciousKill($forger, [$this->forger->id => $killer, $friend->id => $victim], ['victim_id' => $second->id, 'standing' => KillStanding::SameVictim]);
+    suspiciousKill($forger, [$this->forger->id => $killer, $friend->id => $victim], ['victim_id' => $second->id, 'standing' => KillStanding::SameVictim]);
+    $unconfirmed = ['standing' => KillStanding::Unconfirmed, 'suspicion' => KillStanding::TooMany];
+    $latest = suspiciousKill($forger, [$this->forger->id => $killer], [...$unconfirmed, 'victim_id' => null, 'victim_game_id' => '100000000099']);
+    // Nothing suspicious, but one of all kills. What others reported alone in somebody's name is theirs.
+    suspiciousKill($forger, [$this->forger->id => $killer], ['standing' => KillStanding::Counted]);
+    $made = suspiciousKill($vex, [$friend->id => $witness], [...$unconfirmed, 'victim_id' => null, 'victim_game_id' => '100000000088', 'destroyed_at' => now()->subDays(9)]);
+    // Two bystanders and nobody else: neither answers for it. Nor does anybody for a test server.
+    suspiciousKill($vex, [$friend->id => $witness, $this->maru->id => $witness], $unconfirmed);
+    suspiciousKill($vex, [$this->vex->id => $killer], ['environment' => 'PTU']);
+
+    $ofForger = [
+        'account' => $this->forger->id, 'name' => 'Forger', 'isBanned' => false, 'pilots' => ['Another_Forger', 'Forger_One'],
+        'suspicious' => 3, 'tooMany' => 1, 'sameVictim' => 2, 'kills' => 4,
+        'against' => ['pilot' => 'Second_Account', 'number' => null, 'account' => $friend->id, 'kills' => 2], 'latest' => $latest->id,
+    ];
+
+    DB::enableQueryLog();
+    expect(app(SuspiciousAccounts::class)->most(20))->toBe([$ofForger, [
+        'account' => $friend->id, 'name' => 'Friend', 'isBanned' => false, 'pilots' => ['Second_Account'],
+        'suspicious' => 1, 'tooMany' => 1, 'sameVictim' => 0, 'kills' => 4,
+        'against' => ['pilot' => null, 'number' => '100000000088', 'account' => null, 'kills' => 1], 'latest' => $made->id,
+    ]])
+        ->and(DB::getQueryLog())->toHaveCount(3)
+        ->and(array_column(app(SuspiciousAccounts::class)->most(1), 'account'))->toBe([$this->forger->id])
+        ->and(array_column(app(SuspiciousAccounts::class)->most(20, days: 7), 'account'))->toBe([$this->forger->id]);
+
+    $this->artisan('reports:suspicious')
+        ->expectsTable(['Account', 'Pilots', 'Suspicious', 'Too many', 'Same victim', 'All kills', 'Mostly against', 'Latest'], [
+            ["{$this->forger->id} Forger", 'Another_Forger, Forger_One', 3, 1, 2, 4, "Second_Account (account {$friend->id}): 2", $latest->id],
+            ["{$friend->id} Friend", 'Second_Account', 1, 1, 0, 4, 'number 100000000088: 1', $made->id],
+        ])
+        ->expectsOutputToContain('accounts:ban')
+        ->assertSuccessful();
+});
+
+it('says of an account in the list that it was deleted or is banned', function (): void {
+    $forger = Player::factory()->for($this->forger)->create(['name' => 'Forger_One']);
+    $vex = Player::factory()->for($this->vex)->create(['name' => 'Sample_Vex']);
+    suspiciousKill($forger, [$this->forger->id => ReporterRole::Killer]);
+    $latest = suspiciousKill($forger, [$this->forger->id => ReporterRole::Killer]);
+    suspiciousKill($vex, [$this->vex->id => ReporterRole::Killer]);
+
+    $this->actingAs($this->forger)->delete('/account')->assertRedirect();
+    $this->artisan('accounts:ban', ['account' => $this->vex->id, '--force' => true])->assertSuccessful();
+
+    $this->artisan('reports:suspicious', ['--days' => 30])
+        ->expectsOutputToContain('deleted')
+        ->expectsOutputToContain("{$this->vex->id} (banned already)")
+        ->assertSuccessful();
+
+    expect(app(SuspiciousAccounts::class)->most(20)[0])->account->toBeNull()->suspicious->toBe(2)->kills->toBe(2)->latest->toBe($latest->id);
+});
+
+it('lists nobody when there is nothing suspicious, and takes whole numbers only', function (): void {
+    Kill::factory()->create();
+
+    $this->artisan('reports:suspicious')->expectsOutputToContain('No kill is suspicious.')->assertSuccessful();
+    $this->artisan('reports:suspicious', ['--days' => 'week'])->assertFailed();
+    $this->artisan('reports:suspicious', ['--limit' => '0'])->assertFailed();
 });
 
 it('gives a pilot back to whoever reports next', function (): void {

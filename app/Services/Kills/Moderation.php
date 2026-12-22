@@ -26,6 +26,7 @@ class Moderation
     public function __construct(
         private readonly KillMerger $merger,
         private readonly Pilots $pilots,
+        private readonly Standings $standings,
         private readonly Board $board,
         private readonly Pictures $pictures,
         private readonly Sitemap $sitemap,
@@ -45,8 +46,8 @@ class Moderation
 
     /**
      * Takes back everything the account behind this report has reported. Kills nobody else reported disappear; the
-     * others become what the remaining reports say, and count only while the killer's app and the victim's app both
-     * still say so. A ship that is off the board because the pilot credited with it had been at its controls
+     * others become what the remaining reports say, and are confirmed only while the killer's app and the victim's app
+     * both still say so. Kills of the same pilots that were suspicious because of these are judged again. A ship that is off the board because the pilot credited with it had been at its controls
      * (KillStanding::AtControls) stays off it while a remaining report says so, and is a kill again when the report
      * that said it is among the removed ones.
      *
@@ -55,9 +56,9 @@ class Moderation
     public function removeReports(KillReport $report): int
     {
         // The pilots and places whose pages change: those of every kill as it was, and as it is when it stays, and
-        // those of the kills that count or no longer count because of it. Noted on the way, because the kills can be
-        // very many, and told to the board only when everything is stored: a page read before that would be the old
-        // one again.
+        // those of the kills that are suspicious or no longer suspicious because of it. Noted on the way, because the
+        // kills can be very many, and told to the board only when everything is stored: a page read before that would
+        // be the old one again.
         $pilots = collect();
         $places = collect();
 
@@ -65,9 +66,16 @@ class Moderation
             $removed = 0;
             $players = collect();
             $ships = collect();
+            // From when to when each pilot lost kills on each server. What depends on them is judged once at the end.
+            $gone = [];
+
+            $note = function (Kill $changed) use ($pilots, $places): void {
+                $pilots->push($changed->killer_id, $changed->victim_id);
+                $places->put("{$changed->system}/{$changed->place}", [$changed->system, $changed->place]);
+            };
 
             $this->reportsOfTheSameAccount($report)->with('kill')->lazyById()->each(
-                function (KillReport $report) use (&$removed, $players, $ships, $pilots, $places): void {
+                function (KillReport $report) use (&$removed, &$gone, $players, $ships, $places, $note): void {
                     $kill = $report->kill;
                     $players->push($report->killer_id, $kill->killer_id, $kill->victim_id);
                     $ships->push($kill->ship_id, $kill->killer_ship_id);
@@ -76,16 +84,29 @@ class Moderation
                     $report->delete();
 
                     if ($kill->reports()->exists()) {
-                        foreach ([$kill, ...$this->merger->merge($kill)] as $changed) {
-                            $pilots->push($changed->killer_id, $changed->victim_id);
-                            $places->put("{$changed->system}/{$changed->place}", [$changed->system, $changed->place]);
-                        }
-                    } else {
-                        $kill->delete();
-                        $removed++;
+                        array_map($note, [$kill, ...$this->merger->merge($kill)]);
+
+                        return;
+                    }
+
+                    $kill->delete();
+                    $removed++;
+
+                    if ($kill->killer_id !== null) {
+                        $known = $gone["{$kill->environment}/{$kill->killer_id}"] ?? null;
+                        $gone["{$kill->environment}/{$kill->killer_id}"] = [
+                            $kill->environment,
+                            $kill->killer_id,
+                            $known === null ? $kill->destroyed_at : $known[2]->min($kill->destroyed_at),
+                            $known === null ? $kill->destroyed_at : $known[3]->max($kill->destroyed_at),
+                        ];
                     }
                 },
             );
+
+            foreach ($gone as $span) {
+                array_map($note, $this->standings->judgeAgain(...$span));
+            }
 
             PlaceSighting::query()->where('user_id', $report->user_id)->delete();
 
@@ -95,24 +116,39 @@ class Moderation
         // After everything is stored: had that failed, the pilots would still be there and their pictures gone.
         $copies->each(fn (string $hash) => $this->pictures->discard(Pictures::PILOTS, $hash));
 
-        $this->board->refresh(pilots: $players->concat($pilots)->unique(), places: $places);
+        $this->board->refresh(pilots: $players->concat($pilots)->unique(), places: $places, killsAreGone: $removed > 0);
 
         return $removed;
     }
 
     /**
-     * Ends all access of an account and gives back its pilots. The account itself stays, or its owner could simply
-     * sign in again.
+     * Ends all access of an account and gives back its pilots. Its kills stay. So does the account itself, or its
+     * owner could simply sign in again, but of the person only the number at Discord that keeps them out.
      */
     public function ban(User $user): void
     {
         DB::transaction(function () use ($user): void {
-            $user->forceFill(['banned_at' => now(), 'remember_token' => Str::random(60)])->save();
+            $user->forceFill([
+                'name' => 'Banned account',
+                'avatar' => null,
+                'rsi_code' => null,
+                'banned_at' => now(),
+                'remember_token' => Str::random(60),
+            ])->save();
             $user->tokens()->delete();
             $user->players->each($this->release(...));
             AppLink::query()->whereBelongsTo($user)->delete();
             DB::table(config('session.table'))->where('user_id', $user->id)->delete();
         });
+    }
+
+    /**
+     * Lets a banned person sign in again. Their name and picture come back with that, their pilots when their app
+     * reports the next kill, and the app has to be connected anew.
+     */
+    public function unban(User $user): void
+    {
+        $user->forceFill(['banned_at' => null])->save();
     }
 
     /**

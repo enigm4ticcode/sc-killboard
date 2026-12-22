@@ -17,6 +17,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 use Throwable;
@@ -39,8 +40,8 @@ use Throwable;
  *
  * The apps of several pilots see the same explosion. Their reports describe one kill when the server, the
  * vehicle and (within some minutes) the time are the same. KillMerger decides what the kill looks like then, and
- * the kill counts only once the killer's app and the victim's app have both sent it, from two accounts: one account
- * alone can say anything. Nobody has to do anything for that.
+ * the kill is confirmed only once the killer's app and the victim's app have both sent it, from two accounts: one
+ * account alone can say anything. Nobody has to do anything for that.
  */
 class KillIngestor
 {
@@ -86,6 +87,17 @@ class KillIngestor
 
         $number = $this->pilots->number($environment, $gameId);
         $isTheirs = $number?->player_id === $pilot->id;
+
+        // Stored as a bystander's, their kills could never be confirmed, and nobody would tell them. Showing whose
+        // pilot it is on the RSI profile gives them the number (Pilots::mayReplace), and the app keeps the kills
+        // until then. Somebody who has shown that already met another who has too: that is for the owner to sort out.
+        if (! $isTheirs && $pilot->verified_at === null) {
+            throw PilotNameTaken::byNumber($pilot->name);
+        }
+
+        if (! $isTheirs) {
+            Log::warning("{$pilot->name} reports with the game number of {$number?->player->name} on {$environment}. Both are verified, so their kills stay unconfirmed until one is released (pilots:release).");
+        }
 
         $reporter = new Reporter(
             user: $user,
@@ -268,8 +280,8 @@ class KillIngestor
 
     /**
      * The kills whose pages changed with a report: the kill as it is and as it was before, because a report can move
-     * it to another pilot or place, take it off the board or bring it back, and the other kills of its killer that
-     * count or no longer count because of it.
+     * it to another pilot or place, take it off the board or bring it back, and the other kills of its killer that are
+     * suspicious or no longer suspicious because of it.
      *
      * A kill that is off the board, and was not on it before either, is on no page and never was. The board is not
      * told of it: one account alone can report any number of ships it made up as blown up from their own controls,
@@ -418,8 +430,9 @@ class KillIngestor
     }
 
     /**
-     * What an app hears about a kill that is stored. One that is kept off the board has no page, so the app gets no
-     * address for it, and an answer it shows as "not counted" and never asks about again.
+     * What an app hears about a kill that is stored: never that it is suspicious, which its page says to everybody.
+     * One that is kept off the board has no page, so the app gets no address for it, and an answer it shows as "not
+     * counted" and never asks about again.
      *
      * @param  array<string, mixed>  $item
      * @return array{key: string, status: string, kill_url: string|null, message: string|null}

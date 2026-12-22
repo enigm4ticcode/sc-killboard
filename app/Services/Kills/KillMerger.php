@@ -11,8 +11,8 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Collection as BaseCollection;
 
 /**
- * Makes one kill out of everything that was reported about it. The result depends on the stored reports alone, so it
- * can be made again after one of them is gone.
+ * Makes one kill out of everything that was reported about it. The result depends on the stored reports alone, but for
+ * one thing about deleted accounts (below), so it can be made again after one of them is gone.
  *
  * - Who destroyed whose ship: the victim's or the killer's own app is believed, if that pilot was known before. When
  *   such apps say different things, or none of them reported, it is what most accounts say, and else the earliest
@@ -22,8 +22,10 @@ use Illuminate\Support\Collection as BaseCollection;
  *   a witness's.
  * - The kill is confirmed when it arrived twice: as a kill from the killer's own app and as a loss from the victim's
  *   own app. Nobody has to do anything for that. One account alone can say anything, and a bystander can be anybody's
- *   second account; the two sides of a kill are far harder to come by. Standings decides whether a confirmed kill
- *   counts.
+ *   second account; the two sides of a kill are far harder to come by. A deleted account can keep a kill confirmed
+ *   and never confirm one: nothing tells whether its owner is the person who signed in again and reported the other
+ *   side. So this is the one thing that also depends on what the kill was before. Standings decides whether a kill is
+ *   one too many.
  * - The kill is no kill, and off the board, when the own app of the pilot it is credited to says that this pilot had
  *   let go of the ship's controls only a moment before (KillStanding::AtControls). A report that says so takes a kill
  *   off the board, so it is not asked whose kill it is while other accounts have reported the explosion too: anybody
@@ -40,7 +42,7 @@ class KillMerger
     ) {}
 
     /**
-     * @return list<Kill> other kills that count or no longer count because of this one (Standings)
+     * @return list<Kill> other kills that are suspicious or no longer suspicious because of this one (Standings)
      */
     public function merge(Kill $kill): array
     {
@@ -71,16 +73,21 @@ class KillMerger
             ...$this->place($reports),
         ])->save();
 
-        return $this->standings->settle($kill, self::isConfirmed($reports), $before, self::killerWasAtControls($reports));
+        $wasConfirmed = $kill->standing->isConfirmed();
+
+        return $this->standings->settle($kill, self::isConfirmed($reports, $wasConfirmed), $before, self::killerWasAtControls($reports));
     }
 
     /**
      * Whether the killer's own app and the victim's own app both sent the kill, from two accounts.
      *
      * @param  Collection<int, KillReport>  $reports  reports that say the same
+     * @param  bool  $wasConfirmed  whether it was so before. If not, the reports of deleted accounts do not help: one
+     *                              person could report one side, delete the account, sign in again and report the other
      */
-    private static function isConfirmed(Collection $reports): bool
+    private static function isConfirmed(Collection $reports, bool $wasConfirmed): bool
     {
+        $reports = $wasConfirmed ? $reports : $reports->whereNotNull('user_id');
         $killers = self::accounts($reports->where('role', ReporterRole::Killer));
         $victims = self::accounts($reports->where('role', ReporterRole::Victim));
 
@@ -124,8 +131,10 @@ class KillMerger
      */
     private function agreeing(Kill $kill, Collection $reports): Collection
     {
+        // Deleted accounts have one vote together: one person can delete any number of them, one after the other.
+        $votes = fn (Collection $told): int => $told->toBase()->map(fn (KillReport $report): string => (string) ($report->user_id ?? 'deleted'))->unique()->count();
         $story = fn (KillReport $report): string => $report->killer_id.' destroyed the ship of '.($report->victim_game_id ?? $kill->victim_game_id);
-        $trusted = fn (Collection $told): int => self::accounts($told->where('is_trusted', true))->count();
+        $trusted = fn (Collection $told): int => $votes($told->where('is_trusted', true));
 
         // Sorting keeps the order of the reports among stories that are as good as each other.
         $reports = $reports->sortBy([['is_trusted', 'desc'], ['id', 'asc']]);
@@ -135,7 +144,7 @@ class KillMerger
             ->groupBy($story)
             ->sortBy([
                 fn (Collection $one, Collection $other): int => $trusted($other) <=> $trusted($one),
-                fn (Collection $one, Collection $other): int => self::accounts($other)->count() <=> self::accounts($one)->count(),
+                fn (Collection $one, Collection $other): int => $votes($other) <=> $votes($one),
             ])
             ->keys()
             ->first();

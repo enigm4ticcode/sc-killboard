@@ -29,7 +29,10 @@ it('refuses a page load with a small page that says what happened and what to do
         ->assertSeeInOrder(['Too fast', 'That was a lot of requests. Wait a minute, then try again.', 'Try again'])
         ->assertSee('href="http://localhost/sign-in?from=app"', false)
         ->assertSee('This site is not endorsed by or affiliated with the Cloud Imperium or Roberts Space Industries')
-        ->assertDontSee('data-page', false);
+        ->assertDontSee('data-page', false)
+        // Every text has got its values.
+        ->assertSee(config('killboard.author.name'))
+        ->assertDontSee('{');
 });
 
 it('refuses in the language the visitor picked', function (): void {
@@ -77,11 +80,12 @@ it('tells the browser that one address has two answers, so it never shows the In
 it('still answers a page that is already open with the Inertia error page', function (): void {
     useUpTheSignInLimit();
 
-    $this->get('/sign-in', ['X-Inertia' => 'true'])
+    $this->get('/sign-in?from=app', ['X-Inertia' => 'true'])
         ->assertTooManyRequests()
         ->assertHeader('X-Inertia', 'true')
         ->assertHeader('Retry-After', 60)
         ->assertJsonPath('component', 'ErrorPage')
         ->assertJsonPath('props.status', 429)
+        ->assertJsonPath('props.again', '/sign-in?from=app')
         ->assertJsonPath('props.messages', fn (array $messages): bool => $messages['error.429_title'] === 'Too fast');
 });

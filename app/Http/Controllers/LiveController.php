@@ -12,6 +12,6 @@ class LiveController extends Controller
 {
     public function __invoke(Board $board): JsonResponse
     {
-        return response()->json(['latestId' => $board->latestId()])->header('Cache-Control', 'public, max-age=5');
+        return response()->json(['version' => $board->version()])->header('Cache-Control', 'public, max-age=5');
     }
 }

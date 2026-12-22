@@ -70,6 +70,16 @@ jobs:
           key: composer-${{ hashFiles('composer.lock') }}
       - run: composer install --no-interaction --prefer-dist --no-progress
       - run: cp .env.example .env
+      # The test that writes a copy of the database and restores it needs them, in the version of the server.
+      - name: Install the client programs of Postgres 17
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install --yes --no-install-recommends postgresql-common ca-certificates
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install --yes --no-install-recommends postgresql-client-17
+          # By their own folder: the runner has an older version as well, and its wrapper could choose that one.
+          test -x /usr/lib/postgresql/17/bin/pg_dump
+          echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
       - run: vendor/bin/pest --compact --coverage --min=95
         env:
           DB_CONNECTION: pgsql

@@ -36,6 +36,12 @@ it('still sends the picture when the disk is read-only', function () {
     expect(File::isDirectory("{$this->folder}/ship-images"))->toBeFalse();
 });
 
+it('has nobody keep the answer that a picture is missing, because it can be there a moment later', function () {
+    $answer = $this->get('/ship-images/'.str_repeat('cd', 32).'-small.webp')->assertNotFound()->assertContent('');
+
+    expect($answer->headers->get('Cache-Control'))->toContain('no-store')->not->toContain('max-age');
+});
+
 it('answers 404 without a page for anything else', function (string $path) {
     $this->get("/ship-images/{$path}")->assertNotFound();
 
