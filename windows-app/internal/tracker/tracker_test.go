@@ -355,6 +355,39 @@ func TestANewLogIsANewSession(t *testing.T) {
 	}
 }
 
+// The game starts a new log for each session without naming the pilot, the channel or the version again.
+func TestTheNextLogOfTheSameGameKeepsWhoIsPlaying(t *testing.T) {
+	s := playing()
+	s.read(Station(Vex, "RR_HUR_LEO"), QuantumTarget(gladius, "OOC_Stanton_1b_Aberdeen"))
+	s.NextLog()
+
+	// Arena Commander: the mode of the universe does not carry over, so this kill is never mistaken for one there.
+	s.read(Destroyed(mantis, Maru.ID, "Combat", Vex))
+	if len(s.flush()) != 0 || s.Held() != 1 {
+		t.Fatalf("a kill before the new log names its mode is held: %d held", s.Held())
+	}
+	s.read(Mode("EA_FreeFlight"), Destroyed(Ship{Class: "AEGS_Gladius", ID: "900000000501"}, Maru.ID, "Combat", Vex))
+	if got := s.flush(); len(got) != 0 {
+		t.Fatalf("Arena Commander reported %+v", got)
+	}
+
+	// Back to the universe in yet another log.
+	s.NextLog()
+	s.read(Mode("SC_Default"), Destroyed(Ship{Class: "AEGS_Gladius", ID: "900000000502"}, Maru.ID, "Combat", Vex))
+	got := one(t, s.flush())
+	if got.Pilot != (api.Pilot{Name: Vex.Name, GameID: Vex.ID}) || got.Environment != "LIVE" || got.GameVersion == "" ||
+		got.Kill.Place != nil || got.Kill.PilotShipClass != "" {
+		t.Fatalf("got %+v, place %+v", got, got.Kill.Place)
+	}
+
+	// A new start of the game names its pilot again.
+	s.NextLog()
+	s.read(Login(Maru), Mode("SC_Default"), Destroyed(gladius, Vex.ID, "Combat", Maru))
+	if got := one(t, s.flush()); got.Pilot.Name != Maru.Name || got.Pilot.GameID != Maru.ID {
+		t.Fatalf("got %+v", got.Pilot)
+	}
+}
+
 func placeText(p *api.Place) string {
 	if p == nil {
 		return "nowhere"

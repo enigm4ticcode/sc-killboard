@@ -172,7 +172,7 @@ func TestAForcedUpdateStopsTheOldVersionAndTheNewOneSendsTheKills(t *testing.T) 
 	// The new version sends the kill that waited, and finds the other one in the log.
 	p.Stop()
 	p.start(t, b, func(o *Options) { o.Version = "1.10.0" })
-	p.until(t, "both kills sent", func(s Status) bool { return s.Waiting == 0 && len(s.Kills) == 2 && s.Update == nil })
+	p.until(t, "both kills sent", func(s Status) bool { return allSent(s) && len(s.Kills) == 2 && s.Update == nil })
 	if got := len(b.recorded()); got != 2 {
 		t.Fatalf("%d kills on the board, want 2", got)
 	}

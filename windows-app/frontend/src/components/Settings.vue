@@ -12,15 +12,22 @@ const source = useAction();
 const choice = useAction();
 const account = useAction();
 
+/** What to say about the telemetry; null when the button to turn it on says it all. */
 const telemetryIs = computed<TextKey | null>(() => {
     if (['waiting', 'live', 'locked'].includes(state.telemetry.state)) {
         return 'settings.telemetry_is_on';
+    }
+    if (state.telemetry.canSwitchOn) {
+        return null;
+    }
+    if (state.telemetry.paused) {
+        return 'settings.telemetry_paused';
     }
     if (state.telemetry.switchedOn) {
         return state.telemetry.state === 'not_offered' ? 'settings.telemetry_missing' : 'settings.telemetry_restart';
     }
 
-    return state.telemetry.canSwitchOn ? null : 'settings.telemetry_unknown';
+    return 'settings.telemetry_unknown';
 });
 
 const sure = ref(false);
@@ -70,7 +77,10 @@ async function set(method: 'SetStartWithWindows' | 'SetNotifications' | 'SetLogO
             <template v-else>
                 <template v-if="!state.telemetry.logOnly">
                     <p v-if="telemetryIs">{{ t(telemetryIs) }}</p>
-                    <button v-else type="button" class="quiet" :disabled="telemetry.busy.value" @click="telemetry.run('EnableTelemetry')">
+                    <button v-if="telemetryIs === 'settings.telemetry_paused'" type="button" class="quiet" :disabled="telemetry.busy.value" @click="telemetry.run('RetryTelemetry')">
+                        {{ t('action.retry_telemetry') }}
+                    </button>
+                    <button v-else-if="!telemetryIs" type="button" class="quiet" :disabled="telemetry.busy.value" @click="telemetry.run('EnableTelemetry')">
                         {{ t('settings.telemetry_on') }}
                     </button>
                     <p v-if="telemetry.failure.value" class="failure" role="alert">{{ telemetry.failure.value }}</p>

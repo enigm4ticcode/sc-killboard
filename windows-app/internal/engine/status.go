@@ -86,6 +86,8 @@ type Telemetry struct {
 	LogOnly bool `json:"logOnly"`
 	// LogOnlyForAll means that the site decided so for everybody. Then the person's own choice changes nothing.
 	LogOnlyForAll bool `json:"logOnlyForAll"`
+	// Paused means that the telemetry did not answer, so the app stopped asking until RetryTelemetry.
+	Paused bool `json:"paused"`
 }
 
 // Kill is one line of the list of last kills.
@@ -120,12 +122,14 @@ const (
 	ProblemNotConnected     = "not_connected"
 	ProblemGameNotFound     = "game_not_found"
 	ProblemLogUnreadable    = "log_unreadable"
+	ProblemLogUnknown       = "log_unknown"
 	ProblemLogNotUnderstood = "log_not_understood"
 	ProblemNameTaken        = "name_taken"
 	ProblemOffline          = "offline"
 	ProblemRestartGame      = "restart_game"
 	ProblemTelemetryOff     = "telemetry_off"
 	ProblemTelemetryLocked  = "telemetry_locked"
+	ProblemTelemetryLost    = "telemetry_lost"
 )
 
 // Update is a newer version of the app, or the update the site asks for.
@@ -172,6 +176,7 @@ func (e *Engine) Status() Status {
 				(e.telemetryState == telemetry.Off || e.telemetryState == telemetry.NotOffered),
 			LogOnly:       e.logOnly(),
 			LogOnlyForAll: e.settings.LogOnlyForAll,
+			Paused:        e.settings.TelemetryPaused && !e.logOnly(),
 		},
 		Waiting:          waiting,
 		Kills:            append([]Kill{}, e.kills...),
@@ -198,14 +203,7 @@ func (e *Engine) Status() Status {
 
 	status.Update = e.updateStatus()
 
-	// The game has been up for a while with telemetry on, and still nothing answers: this build has none.
-	restartNeeded := !e.gameStarted.IsZero() && e.telemetryChanged.After(e.gameStarted)
-	if e.gameRunning && !e.logOnly() && e.telemetryOn && e.telemetryState == telemetry.Off && !restartNeeded &&
-		!e.gameStarted.IsZero() && time.Since(e.gameStarted) > telemetryStartup {
-		status.Telemetry.State = telemetry.NotOffered
-	}
-
-	status.Problem = e.problem(status, restartNeeded)
+	status.Problem = e.problem(status, e.restartNeeded())
 
 	return status
 }
@@ -231,6 +229,8 @@ func (e *Engine) problem(status Status, restartNeeded bool) *Problem {
 		return &Problem{Code: ProblemGameNotFound}
 	case e.logState == LogUnreadable:
 		return &Problem{Code: ProblemLogUnreadable}
+	case e.logUnknown:
+		return &Problem{Code: ProblemLogUnknown}
 	case e.tracker.Held() > 0:
 		return &Problem{Code: ProblemLogNotUnderstood}
 	case e.nameTaken != nil && (status.Pilot == nil || status.Pilot.Name == e.nameTakenPilot):
@@ -245,6 +245,8 @@ func (e *Engine) problem(status Status, restartNeeded bool) *Problem {
 		return &Problem{Code: ProblemRestartGame, Optional: true}
 	case e.telemetryState == telemetry.Locked:
 		return &Problem{Code: ProblemTelemetryLocked, Optional: true}
+	case status.Telemetry.Paused:
+		return &Problem{Code: ProblemTelemetryLost, Optional: true}
 	default:
 		return nil
 	}

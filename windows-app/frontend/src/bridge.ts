@@ -7,7 +7,15 @@ export interface State {
     account: { state: 'disconnected' | 'linking' | 'connected'; name: string; killsUrl: string; link: { code: string } | null };
     pilot: { name: string; verified: boolean } | null;
     gameLog: { state: 'searching' | 'not_found' | 'waiting' | 'reading' | 'unreadable'; path: string; automatic: boolean; channel: string };
-    telemetry: { state: 'off' | 'waiting' | 'live' | 'locked' | 'not_offered'; switchedOn: boolean; canSwitchOn: boolean; logOnly: boolean; logOnlyForAll: boolean };
+    telemetry: {
+        state: 'off' | 'waiting' | 'live' | 'locked' | 'not_offered';
+        switchedOn: boolean;
+        canSwitchOn: boolean;
+        logOnly: boolean;
+        logOnlyForAll: boolean;
+        /** It did not answer, so the app stopped asking until RetryTelemetry. */
+        paused: boolean;
+    };
     kills: Kill[];
     problem: Problem | null;
     update: Update | null;
@@ -53,6 +61,7 @@ export type Method =
     | 'ChooseGameLog'
     | 'FindGame'
     | 'EnableTelemetry'
+    | 'RetryTelemetry'
     | 'FinishSetup'
     | 'SetStartWithWindows'
     | 'SetNotifications'
