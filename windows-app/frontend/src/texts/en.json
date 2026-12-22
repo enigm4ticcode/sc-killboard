@@ -28,6 +28,7 @@
     "notify.update_required_text": "It sends no kills until then. Update after this game and it still finds them.",
     "notify.telemetry_lost": "No telemetry from Star Citizen",
     "notify.telemetry_lost_text": "Your kills are still recorded, from Game.log alone.",
+    "notify.problem_text": "Your kills don’t reach the board until this is fixed. Click here to see what to do.",
 
     "fatal.text": "SC Killboard can’t start. Restart your PC and try again. If that doesn’t help, download SC Killboard from the website again and install it over this one.",
 

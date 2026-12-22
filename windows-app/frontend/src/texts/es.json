@@ -27,6 +27,7 @@
     "notify.update_required_text": "Hasta entonces no envía derribos. Actualízalo cuando termines de jugar y los encontrará igualmente.",
     "notify.telemetry_lost": "Sin telemetría de Star Citizen",
     "notify.telemetry_lost_text": "Tus derribos se siguen registrando, solo con Game.log.",
+    "notify.problem_text": "Hasta que se resuelva, tus derribos no llegan al killboard. Haz clic aquí para ver qué hacer.",
 
     "fatal.text": "SC Killboard no puede iniciarse. Reinicia tu PC y vuelve a intentarlo. Si eso no ayuda, descarga SC Killboard otra vez desde el sitio web e instálalo encima de esta versión.",
 

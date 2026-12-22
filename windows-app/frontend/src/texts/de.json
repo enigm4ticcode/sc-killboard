@@ -27,6 +27,7 @@
     "notify.update_required_text": "Bis dahin sendet es keine Abschüsse. Aktualisiere es, wenn du fertig gespielt hast, dann findet es sie trotzdem.",
     "notify.telemetry_lost": "Keine Telemetrie von Star Citizen",
     "notify.telemetry_lost_text": "Deine Abschüsse werden weiter aufgezeichnet, nur aus Game.log.",
+    "notify.problem_text": "Bis das behoben ist, kommen deine Abschüsse nicht auf dem Killboard an. Klick hier, um zu sehen, was zu tun ist.",
 
     "fatal.text": "SC Killboard kann nicht starten. Starte deinen PC neu und versuch es noch einmal. Wenn das nicht hilft, lade SC Killboard noch einmal von der Website herunter und installiere es einfach darüber.",
 

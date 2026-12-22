@@ -27,6 +27,7 @@
     "notify.update_required_text": "更新之前不會傳送擊殺。等你玩完再更新，它還是找得到這些擊殺。",
     "notify.telemetry_lost": "沒有收到 Star Citizen 的遙測資料",
     "notify.telemetry_lost_text": "你的擊殺仍會記錄，只是僅依靠 Game.log。",
+    "notify.problem_text": "解決之前，你的擊殺不會出現在擊殺榜上。按一下這裡查看該怎麼做。",
 
     "fatal.text": "SC Killboard 無法啟動。請重新啟動電腦後再試一次。如果還是不行，請從網站重新下載 SC Killboard，直接覆蓋安裝。",
 

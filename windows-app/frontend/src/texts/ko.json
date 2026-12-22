@@ -27,6 +27,7 @@
     "notify.update_required_text": "그때까지는 격추를 보내지 않아요. 게임을 마친 뒤 업데이트해도 빠짐없이 찾아내요.",
     "notify.telemetry_lost": "Star Citizen 텔레메트리가 없어요",
     "notify.telemetry_lost_text": "격추는 Game.log만으로 계속 기록돼요.",
+    "notify.problem_text": "해결되기 전까지는 격추가 킬보드에 올라가지 않아요. 여기를 클릭하면 해결 방법을 볼 수 있어요.",
 
     "fatal.text": "SC Killboard를 시작할 수 없어요. PC를 다시 시작한 다음 다시 시도해 주세요. 그래도 안 되면 웹사이트에서 SC Killboard를 다시 다운로드해 그대로 덮어서 설치해 주세요.",
 
