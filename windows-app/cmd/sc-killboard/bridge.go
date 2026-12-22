@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io/fs"
 	"net/http"
 	"net/url"
 	"path/filepath"
@@ -100,13 +99,14 @@ func (b *Bridge) FinishSetup() error {
 	return b.shell.startWithWindows()
 }
 
-// SetStartWithWindows makes Windows start the app, or not.
+// SetStartWithWindows makes Windows start the app, or not. It does so at once, also during the first start: the person
+// has answered, and may close the window before the last step.
 func (b *Bridge) SetStartWithWindows(on bool) error {
 	if err := b.shell.engine.SetStartWithWindows(on); err != nil {
 		return err
 	}
 
-	return b.shell.startWithWindows()
+	return b.shell.register(on)
 }
 
 // SetLogOnly leaves the game's telemetry out, or uses it again.
@@ -165,7 +165,7 @@ func errorCode(err error) string {
 		return "not_the_game"
 	case errors.Is(err, engine.ErrNoGameFolder):
 		return "no_game_folder"
-	case errors.Is(err, fs.ErrPermission):
+	case errors.Is(err, engine.ErrFolderNotWritable):
 		return "not_allowed"
 	default:
 		return "other"

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"testing"
 
 	"github.com/enigm4ticcode/sc-killboard/windows-app/frontend"
@@ -21,8 +22,9 @@ func TestErrorCodesHaveTexts(t *testing.T) {
 		"busy":           &api.RateLimitedError{},
 		"not_the_game":   game.ErrNotTheGame,
 		"no_game_folder": engine.ErrNoGameFolder,
-		"not_allowed":    &fs.PathError{Op: "open", Path: "user.cfg", Err: fs.ErrPermission},
-		"other":          errors.New("anything"),
+		"not_allowed":    engine.ErrFolderNotWritable,
+		// The text for not_allowed is about the game's folder. This is one of the app's own files.
+		"other": &fs.PathError{Op: "open", Path: "settings.json", Err: fs.ErrPermission},
 	} {
 		if got := errorCode(fmt.Errorf("wrapped: %w", err)); got != want {
 			t.Errorf("%v is %q, want %q", err, got, want)
@@ -31,6 +33,46 @@ func TestErrorCodesHaveTexts(t *testing.T) {
 			t.Errorf("there is no text %s", key)
 		}
 	}
+}
+
+// Somebody may answer the question and close the window before the last step of the first start. The answer counts, and
+// without one nothing is registered.
+func TestTheStartWithWindowsIsRegisteredAsSoonAsThePersonAnswers(t *testing.T) {
+	core, err := engine.New(engine.Options{Version: "1.0.0", Folder: t.TempDir(), BaseURL: "https://killboard.invalid"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var registered []bool
+	s := &shell{engine: core, register: func(on bool) error { registered = append(registered, on); return nil }}
+	bridge := &Bridge{shell: s}
+	expect := func(want ...bool) {
+		t.Helper()
+		if !slices.Equal(registered, want) {
+			t.Fatalf("registered %v, want %v", registered, want)
+		}
+		registered = nil
+	}
+
+	if err := s.startWithWindows(); err != nil { // as each start of the app does
+		t.Fatal(err)
+	}
+	expect()
+
+	for _, answer := range []bool{true, false} {
+		if err := bridge.SetStartWithWindows(answer); err != nil {
+			t.Fatal(err)
+		}
+		expect(answer)
+	}
+
+	if err := bridge.FinishSetup(); err != nil {
+		t.Fatal(err)
+	}
+	expect(false)
+	if err := s.startWithWindows(); err != nil {
+		t.Fatal(err)
+	}
+	expect(false)
 }
 
 func TestThePageMayOnlyLoadItsOwnFiles(t *testing.T) {

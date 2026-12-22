@@ -39,6 +39,33 @@ func (s *shell) telemetryLost() {
 	s.tell(notice{"telemetry", frontend.Text("notify.telemetry_lost"), frontend.Text("notify.telemetry_lost_text")})
 }
 
+// problemNotice returns the notification about a problem that keeps kills from the board until the person does something,
+// and false for everything else. The tray icon alone is easy to miss, and nobody opens the window without a reason. The
+// first start happens in the window, and a forced update has a notification of its own.
+func problemNotice(status engine.Status) (notice, bool) {
+	if status.Problem == nil || !status.SetupDone || forced(status) {
+		return notice{}, false
+	}
+
+	switch code := status.Problem.Code; code {
+	case engine.ProblemReconnect, engine.ProblemNameTaken, engine.ProblemLogUnknown, engine.ProblemLogNotUnderstood, engine.ProblemLogUnreadable:
+		return notice{"problem", frontend.Text("problem." + code), frontend.Text("notify.problem_text")}, true
+	default:
+		// The rest is no loss, or passes by itself. The game may be missing only because its drive is slower than the
+		// start of Windows.
+		return notice{}, false
+	}
+}
+
+// tellAboutProblem says each such problem once while the app runs. One that comes back with every session of the game
+// would only be a nuisance.
+func (s *shell) tellAboutProblem(status engine.Status) {
+	if n, wanted := problemNotice(status); wanted && !s.told[status.Problem.Code] {
+		s.told[status.Problem.Code] = true
+		s.tell(n)
+	}
+}
+
 // notify shows notifications, one after the other. Windows ties them to the thread that sent the first one, so
 // they all come from this one.
 func (s *shell) notify(send func(notice) error) {

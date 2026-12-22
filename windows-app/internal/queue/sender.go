@@ -164,8 +164,11 @@ func (s *Sender) deliver(ctx context.Context, failures *int) (wait time.Duration
 			if errors.As(err, &broken) {
 				s.broken++
 				if limit == 1 && s.Queue.othersDue(batch[0], time.Now()) {
-					// Perhaps the site trips over this very kill, so the next try is for another one.
-					s.Queue.postpone(batch, time.Now().Add(lastRetry))
+					// Perhaps the site trips over this very kill, so the next try is for another one. This one is
+					// put off until every other had its turn: there may be more like it, and they would only take
+					// turns with each other.
+					turns := time.Duration(len(s.Queue.Waiting()) + 1)
+					s.Queue.postpone(batch, time.Now().Add(turns*lastRetry))
 				}
 			}
 			return retryDelay(*failures), false

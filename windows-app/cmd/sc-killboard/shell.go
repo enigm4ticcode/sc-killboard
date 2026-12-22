@@ -28,8 +28,12 @@ type shell struct {
 	log    *slog.Logger
 	hidden bool // start without the window
 
+	// register makes Windows start the app, or not. It is registerWithWindows, except in tests.
+	register func(on bool) error
+
 	changed chan struct{} // there is a new status to show
 	notices chan notice
+	told    map[string]bool // the problems a notification has named; only paint uses it
 
 	opening sync.Mutex // one window, however fast somebody clicks
 }
@@ -118,6 +122,7 @@ func (s *shell) paint() {
 		}
 		s.app.Event.Emit("state", state)
 		s.tellAboutUpdate(before, status)
+		s.tellAboutProblem(status)
 		before = status
 
 		select {
@@ -226,14 +231,23 @@ func (s *shell) openPage(address string) error {
 	return asUsual(func() error { return s.app.Browser.OpenURL(address) })
 }
 
-// startWithWindows registers the app with Windows, or removes it, as the person chose. It waits for the end of
-// the first start: until then the app could do nothing after the next one anyway.
+// startWithWindows registers the app with Windows, or removes it, as the settings say. It waits for the end of the
+// first start: until then the setting is only a suggestion, unless the person has answered, and an answer is registered
+// at once.
 func (s *shell) startWithWindows() error {
 	status := s.engine.Status()
-	if runtime.GOOS != "windows" || !status.SetupDone {
+	if !status.SetupDone {
 		return nil
 	}
-	if !status.StartWithWindows {
+
+	return s.register(status.StartWithWindows)
+}
+
+func (s *shell) registerWithWindows(on bool) error {
+	if runtime.GOOS != "windows" {
+		return nil
+	}
+	if !on {
 		return s.app.Autostart.Disable()
 	}
 

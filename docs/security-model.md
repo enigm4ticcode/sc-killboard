@@ -40,9 +40,10 @@ one is a security problem: [SECURITY.md](../SECURITY.md#what-counts) says how to
    A page it shows you, such as a kill, opens in your own browser, and only when the site named
    an `https://` address. On a PC without WebView2, the installer starts Microsoft's WebView2
    installer, which comes with it and downloads WebView2.
-3. **The telemetry passphrase stays on your PC.** The app reads it from the game's own options
-   each time it connects to the game, keeps it in memory only, sends it to the game at
-   `127.0.0.1` and nowhere else, and writes it into no file and no log.
+3. **The telemetry passphrase stays on your PC.** The app reads it from the game's own options,
+   or from the game's `user.cfg` when you have written it there, each time it connects to the
+   game. It keeps it in memory only, sends it to the game at `127.0.0.1` and nowhere else, and
+   writes it into no file and log of its own.
 4. **The app changes one setting of the game, and only when you ask.** It writes into the
    game's `user.cfg` only when you press the button that switches telemetry on, and then only
    that one setting. The rest of the file stays as it is, and the file as it was before is kept
@@ -148,7 +149,7 @@ on 19 December 2026.
 ### Where trust changes
 
 ```text
-  the game on this PC     (1)  Game.log, the game's options, telemetry at 127.0.0.1
+  the game on this PC     (1)  Game.log, options and user.cfg, telemetry at 127.0.0.1
           |                    read only; one setting written when the person asks
           v
   SC Killboard app  -----(2)-- HTTPS, token and PC signature --------->  the site
@@ -161,9 +162,11 @@ on 19 December 2026.
 ```
 
 1. **The player's PC and the game.** What the app reads from the game is data: it is matched
-   against narrow patterns and never run. It reads `Game.log` with the file opened for reading
-   and shared, the game's options file for two values, the RSI Launcher's log for the folders
-   the game is in, and the telemetry at `127.0.0.1` only. It makes one call to the telemetry,
+   against narrow patterns and never run. It reads `Game.log`, and the finished logs in
+   `logbackups` beside it, with the file opened for reading and shared; the game's options file
+   and `user.cfg` for two values, whether the telemetry is switched on and its passphrase; the
+   RSI Launcher's log for the folders the game is in; and the telemetry at `127.0.0.1` only. It
+   makes one call to the telemetry,
    the one that streams it. In the game's folder it writes only `user.cfg` and its backup, and only
    when the person asks ([`internal/game/`](../windows-app/internal/game/),
    [`internal/telemetry/client.go`](../windows-app/internal/telemetry/client.go)).
@@ -359,7 +362,7 @@ The machine:
 | The PC's key, Ed25519 | Signing every request of the PC | The secret half on the PC, beside the token; the public half on the site, beside the token's hash | It ends with its token. Connecting again makes a new key pair. |
 | Device code and short code | Connecting one PC | The device code in the app's memory, and as a SHA-256 hash on the site | 15 minutes. The link is deleted when the token is handed out; expired links are deleted every day. |
 | The code for verifying a pilot | Proving a pilot through the RSI profile | On the account, hidden from every page but the person's own | A new one after each verification. |
-| The telemetry passphrase | The game's own | In the game's options; in the app's memory only | Changed in the game. The app reads it again before every attempt to connect. |
+| The telemetry passphrase | The game's own | In the game's options, or in `user.cfg` and its backup when the player wrote it there; in the app's memory only | Changed in the game. The app reads it again before every attempt to connect. |
 | The site's secrets: `APP_KEY`, `DISCORD_CLIENT_SECRET`, `DATABASE_URL`, the R2 keys for backups and pictures, `NIGHTWATCH_TOKEN` | Encryption, sign-in, the database, the buckets, monitoring | In Fly.io's secret store; never in the repository or the image | `fly secrets set` or `fly secrets import`. The machine reads them when it starts, so a new value needs no new build. A new `APP_KEY` can be set with the old one in `APP_PREVIOUS_KEYS`, so cookies made with the old key can still be read ([`config/app.php`](../config/app.php)). |
 | `FLY_API_TOKEN` | Deploying | A secret of the GitHub repository | Replaced in the repository's settings. |
 
@@ -433,7 +436,7 @@ one promise: the claim, the argument why it holds, and the evidence in the code 
 | --- | --- | --- |
 | 1. Only finished kills leave the PC. | The app's client sends only reports, built from a few fields; the parser keeps only the lines it needs and drops the rest; the site stores only the fields it lists. | [`internal/api/client.go`](../windows-app/internal/api/client.go), [`internal/api/types.go`](../windows-app/internal/api/types.go), [`internal/gamelog/parser.go`](../windows-app/internal/gamelog/parser.go). Tests: `TestSendKillsSendsExactlyTheContract`, `TestParseNeverKeepsTheAccountID`, `TestTheWalletBalanceIsThrownAway`; [`KillReportTest`](../tests/Feature/Api/KillReportTest.php) "stores only the fields it knows". |
 | 2. The app connects only to the site, the game at `127.0.0.1` and GitHub's releases. | The site's address is built in and must be HTTPS; the telemetry address must be on this PC; downloads start only at the release address; pages open only for `https://` addresses. | `trustworthy` and `webAddress` in [`internal/api/client.go`](../windows-app/internal/api/client.go), `Run` in [`internal/telemetry/client.go`](../windows-app/internal/telemetry/client.go), `Origin` in [`internal/update/update.go`](../windows-app/internal/update/update.go). Tests: `TestOnlyEncryptedOrLocalAddresses`, `TestNewestNeedsNoTokenAndDropsAddressesWithoutEncryption`, `TestClientOnlyTalksToThisComputer`, `TestDownloadTakesInstallersFromTheOriginOnly`, `TestDownloadFollowsEncryptedRedirectsOnly`. |
-| 3. The passphrase stays on the PC. | It is read from the game's options before each attempt, held in memory, sent only with the call to the address on this PC, and no log line names it. | `TelemetryPassphrase` in [`internal/game/telemetry.go`](../windows-app/internal/game/telemetry.go), [`internal/telemetry/client.go`](../windows-app/internal/telemetry/client.go), [`internal/engine/engine.go`](../windows-app/internal/engine/engine.go). Tests: `TestClientOnlyTalksToThisComputer`, `TestClientAsksForThePassphraseAgainUntilItFits`, `TestTheGamesOwnOptions`. |
+| 3. The passphrase stays on the PC. | It is read from the game's `user.cfg` or options before each attempt, held in memory, sent only with the call to the address on this PC, and no log line names it. | `TelemetryPassphrase` in [`internal/game/telemetry.go`](../windows-app/internal/game/telemetry.go), [`internal/telemetry/client.go`](../windows-app/internal/telemetry/client.go), [`internal/engine/engine.go`](../windows-app/internal/engine/engine.go). Tests: `TestClientOnlyTalksToThisComputer`, `TestClientAsksForThePassphraseAgainUntilItFits`, `TestThePassphraseInUserCfg`, `TestTheGamesOwnOptions`. |
 | 4. One setting of the game, only when asked. | `EnableTelemetry` runs only when the person asks: from the window's button, or with the flag `-enable-telemetry` of the development tool `killboard-cli`. It rewrites one line and keeps the first copy of the file. Whether the game runs is read from program names. | [`internal/game/telemetry.go`](../windows-app/internal/game/telemetry.go), [`internal/engine/choices.go`](../windows-app/internal/engine/choices.go), `Running` in [`internal/game/system_windows.go`](../windows-app/internal/game/system_windows.go). Tests: `TestEnableTelemetry`, `TestTheFirstBackupOfTheSettingsStays`, `TestSwitchingTelemetryOn`. |
 | 5. A token is worth nothing without the PC. | Every request is signed over its method, path and body; the site checks the signature against the key stored with the token, before the request does anything. The token is kept per host and hashed on the site. | [`VerifyAppSignature`](../app/Http/Middleware/VerifyAppSignature.php), [`internal/api/sign.go`](../windows-app/internal/api/sign.go), [`internal/secret/secret_windows.go`](../windows-app/internal/secret/secret_windows.go). Tests: [`SignedRequestTest`](../tests/Feature/Api/SignedRequestTest.php), [`SessionTest`](../tests/Feature/Api/SessionTest.php) "does not take a browser session for a token", `TestRequestsAreSignedByTheConnectedPC`, `TestErrorsNeverContainTheToken`. |
 | 6. Nobody connects a PC to your account but you. | A link needs the secret device code and the approval of a signed-in person; the approval and the hand-out of the token are each one conditional change in the database. | [`AppLinkController`](../app/Http/Controllers/Api/AppLinkController.php), [`ConnectAppController`](../app/Http/Controllers/ConnectAppController.php). Tests: [`AppLinkTest`](../tests/Feature/Api/AppLinkTest.php) "hands out the token exactly once", "does not know other device codes", "protects everything but connecting and the newest version"; [`ConnectAppTest`](../tests/Feature/Account/ConnectAppTest.php) "never gives a PC to a second person", "does not approve an expired code", "needs a signed-in person". |

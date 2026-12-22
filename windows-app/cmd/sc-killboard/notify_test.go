@@ -1,8 +1,10 @@
 package main
 
 import (
+	"slices"
 	"testing"
 
+	"github.com/enigm4ticcode/sc-killboard/windows-app/frontend"
 	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/api"
 	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/engine"
 )
@@ -16,6 +18,58 @@ func TestKillNotice(t *testing.T) {
 	loss := killNotice(engine.Kill{Role: api.RoleVictim, ShipClass: "AEGS_Gladius", Killer: "Test-Maru"})
 	if loss.title != "Ship lost: AEGS Gladius" || loss.text != "Destroyed by Test-Maru." {
 		t.Errorf("a loss is announced as %+v", loss)
+	}
+}
+
+func TestAProblemThatKeepsKillsFromTheBoardIsSaidOnce(t *testing.T) {
+	s := &shell{notices: make(chan notice, 8), told: map[string]bool{}}
+	status := func(code string) engine.Status {
+		return engine.Status{SetupDone: true, Problem: &engine.Problem{Code: code}}
+	}
+	said := func(status engine.Status) (titles []string) {
+		s.tellAboutProblem(status)
+		for len(s.notices) > 0 {
+			n := <-s.notices
+			if n.text != frontend.Text("notify.problem_text") {
+				t.Errorf("%q says %q", n.title, n.text)
+			}
+			titles = append(titles, n.title)
+		}
+		return titles
+	}
+
+	setup, update := status(engine.ProblemNameTaken), status(engine.ProblemNameTaken)
+	setup.SetupDone = false
+	update.Update = &engine.Update{Forced: true}
+	for name, quiet := range map[string]engine.Status{
+		"no problem":           {SetupDone: true},
+		"the first start":      setup,
+		"a forced update":      update,
+		"the game not found":   status(engine.ProblemGameNotFound),
+		"not connected":        status(engine.ProblemNotConnected),
+		"offline":              status(engine.ProblemOffline),
+		"telemetry is not on":  status(engine.ProblemTelemetryOff),
+		"telemetry went quiet": status(engine.ProblemTelemetryLost),
+	} {
+		if got := said(quiet); got != nil {
+			t.Errorf("%s: said %q", name, got)
+		}
+	}
+
+	for code, title := range map[string]string{
+		engine.ProblemReconnect:        "Connect this PC again",
+		engine.ProblemNameTaken:        "Is this pilot yours?",
+		engine.ProblemLogUnknown:       "Game.log has changed",
+		engine.ProblemLogNotUnderstood: "Your kills are on hold",
+		engine.ProblemLogUnreadable:    "Windows blocks Game.log",
+	} {
+		if got := said(status(code)); !slices.Equal(got, []string{title}) {
+			t.Errorf("%s: said %q", code, got)
+		}
+		// The next session's log clears some of them, and they come back.
+		if got := slices.Concat(said(status(code)), said(engine.Status{SetupDone: true}), said(status(code))); got != nil {
+			t.Errorf("%s: said again %q", code, got)
+		}
 	}
 }
 

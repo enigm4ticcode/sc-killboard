@@ -4,14 +4,15 @@ name: App (Windows and Mac)
 # testing. Both are on the page of the run, under "Artifacts". A tag such as windows-v1.0.0 also publishes the
 # installer as a GitHub release. The site learns of it within ten minutes (App\Services\AppReleases): nothing in
 # fly.toml changes. Every installed app then offers it at its next check (at its start and every six hours). Each
-# release is one of two kinds, chosen with the tag:
+# release is one of two kinds, chosen with the tag. Both commands tag the newest commit of main, whatever branch is
+# checked out; a tag on any other commit publishes nothing.
 #
 #   An optional update, the usual: the app says once that it is ready, and the person updates when they like.
-#     git tag windows-v1.0.0 && git push origin windows-v1.0.0
+#     git fetch origin && git tag windows-v1.0.0 origin/main && git push origin windows-v1.0.0
 #
 #   A forced update, for a release the site absolutely needs: the message of the tag starts with "forced". Older
 #   apps stop sending kills (they keep them), show nothing but the update screen, and send the kills once updated.
-#     git tag -a windows-v1.0.0 -m forced && git push origin windows-v1.0.0
+#     git fetch origin && git tag -a windows-v1.0.0 -m forced origin/main && git push origin windows-v1.0.0
 #
 # A release signs the app and the installer with Microsoft Artifact Signing (the jobs sign-app and sign-installer),
 # and never packs, tests or publishes a file that is not signed.
@@ -49,6 +50,14 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
+      # A release is a state of main: reviewed, and with every fix before it. Its app is not built before this is sure.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: startsWith(github.ref, 'refs/tags/windows-v')
+        with:
+          fetch-depth: 0
+      - name: Check that the tag is on main
+        if: startsWith(github.ref, 'refs/tags/windows-v')
+        run: git merge-base --is-ancestor HEAD origin/main || { echo 'Tag a commit of main.'; exit 1; }
       # The site refuses apps older than KILLBOARD_APP_MINIMUM_VERSION, so a build without a tag needs a real number too.
       - id: version
         run: |

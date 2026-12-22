@@ -57,7 +57,8 @@ func main() {
 	frontend.Speak(languageOf(""))
 	logger := openLog()
 
-	s := &shell{log: logger, changed: make(chan struct{}, 1), notices: make(chan notice, 8)}
+	s := &shell{log: logger, changed: make(chan struct{}, 1), notices: make(chan notice, 8), told: map[string]bool{}}
+	s.register = s.registerWithWindows
 
 	// When the app is running already, New hands the arguments to that copy and ends this one.
 	s.app = application.New(application.Options{

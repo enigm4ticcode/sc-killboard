@@ -21,6 +21,7 @@ const (
 	key4 = "grpc.client.server.enabled"
 	key5 = "server.game.telemetry.enabled"
 
+	keyPassphrase = "server.game.telemetry.passphrase" // 5.x
 	// The player's choices in the game's own options.
 	optionEnabled    = "GameTelemetryEnabled"
 	optionPassphrase = "GameTelemetryPassphrase"
@@ -88,10 +89,17 @@ func keep(path string, content []byte) error {
 	return errors.Join(err, file.Close())
 }
 
-// TelemetryPassphrase reads the passphrase 5.x keeps in the player's profile, or "". Callers keep it in memory,
-// send it to the game on this PC and nowhere else, and never log it.
+// TelemetryPassphrase reads the passphrase of 5.x, or "". The game keeps it in the player's profile, and people who
+// switch the telemetry on in user.cfg write it there. Callers keep it in memory, send it to the game on this PC and
+// nowhere else, and never log it.
 func TelemetryPassphrase(folder string) string {
-	passphrase := options(folder)[optionPassphrase]
+	var passphrase string
+	if content, err := os.ReadFile(filepath.Join(folder, "user.cfg")); err == nil {
+		passphrase = readPassphrase(decodeConfig(content).text)
+	}
+	if passphrase == "" {
+		passphrase = options(folder)[optionPassphrase]
+	}
 	if len(passphrase) > 128 || strings.ContainsFunc(passphrase, func(r rune) bool { return r < ' ' || r > '~' }) {
 		return ""
 	}
@@ -191,6 +199,20 @@ func readConfig(text, key string) (value string, found bool) {
 	}
 
 	return matches[len(matches)-1][2], true
+}
+
+var passphraseLine = regexp.MustCompile(`(?im)^\x{FEFF}?[ \t]*` + regexp.QuoteMeta(keyPassphrase) + `[ \t]*=[ \t]*(?:"([^"\r\n]*)"|([^\r\n]*))`)
+
+// readPassphrase returns the passphrase in a user.cfg, or "". Unlike the other values it may hold spaces and semicolons:
+// it is all that stands between the quotes, or without them the rest of the line.
+func readPassphrase(text string) string {
+	matches := passphraseLine.FindAllStringSubmatch(text, -1)
+	if len(matches) == 0 {
+		return ""
+	}
+	last := matches[len(matches)-1]
+
+	return last[1] + strings.TrimSpace(last[2])
 }
 
 func writeConfig(text, key, value string) string {

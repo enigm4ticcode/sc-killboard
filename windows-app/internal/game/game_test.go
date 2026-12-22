@@ -207,6 +207,29 @@ func TestTheFirstBackupOfTheSettingsStays(t *testing.T) {
 	}
 }
 
+func TestThePassphraseInUserCfg(t *testing.T) {
+	for config, want := range map[string]string{
+		"server.game.telemetry.passphrase = MadeUp123":                                          "MadeUp123",
+		"Server.Game.Telemetry.Passphrase=MadeUp123\r\n":                                        "MadeUp123",
+		"\tserver.game.telemetry.passphrase = \"two words; and more \" ; a comment\r\n":         "two words; and more ",
+		"server.game.telemetry.passphrase = two words; and more  \r\nr_VSync = 1\r\n":           "two words; and more",
+		"server.game.telemetry.passphrase = old\nserver.game.telemetry.passphrase = new\n":      "new",
+		"server.game.telemetry.passphrase =\r\nserver.game.telemetry.enabled = 1\r\n":           "",
+		"server.game.telemetry.passphrase = \"\"\r\n":                                           "",
+		"; server.game.telemetry.passphrase = off\r\n-- server.game.telemetry.passphrase = off": "",
+		"server.game.telemetry.passphrases = another setting\r\n":                               "",
+		"server.game.telemetry.passphrase = " + strings.Repeat("x", 129):                        "",
+		"server.game.telemetry.passphrase = gr\u00fc\u00dfe":                                    "",
+		utf16le("\r\nserver.game.telemetry.passphrase = MadeUp123\r\n"):                         "MadeUp123",
+	} {
+		folder := t.TempDir()
+		put(t, config, folder, "user.cfg")
+		if got := TelemetryPassphrase(folder); got != want {
+			t.Errorf("%q: got %q, want %q", config, got, want)
+		}
+	}
+}
+
 func TestTheGamesOwnOptions(t *testing.T) {
 	folder := t.TempDir()
 	if TelemetryPassphrase(folder) != "" || TelemetryEnabled(folder, "5.0") {
@@ -226,6 +249,15 @@ func TestTheGamesOwnOptions(t *testing.T) {
 	put(t, "server.game.telemetry.enabled = 0\r\n", folder, "user.cfg")
 	if TelemetryEnabled(folder, "5.0") {
 		t.Fatal("user.cfg has the last word")
+	}
+
+	put(t, "server.game.telemetry.enabled = 1\r\nserver.game.telemetry.passphrase = made up\r\n", folder, "user.cfg")
+	if got := TelemetryPassphrase(folder); got != "made up" {
+		t.Fatalf("got %q, but user.cfg has the last word here too", got)
+	}
+	put(t, "server.game.telemetry.enabled = 1\r\n", folder, "user.cfg")
+	if got := TelemetryPassphrase(folder); got != `a&b "c"` {
+		t.Fatalf("got %q", got)
 	}
 
 	options(`<Attr name="GameTelemetryPassphrase" value="line&#10;break"/>`)

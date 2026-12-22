@@ -111,13 +111,20 @@ const timeLayout = "2006-01-02T15:04:05.000Z"
 // Stamped tells whether a line starts as the game starts its lines, with the time in angle brackets. A log with
 // many lines and not one like that is not the game's, or the game writes it in a way this version does not know.
 func Stamped(line []byte) bool {
+	_, ok := stamp(line)
+
+	return ok
+}
+
+// stamp reads the time a line starts with.
+func stamp(line []byte) (at time.Time, ok bool) {
 	const textStart = len("<" + timeLayout + "> ")
 	if len(line) < textStart-1 || line[0] != '<' || line[textStart-2] != '>' {
-		return false
+		return time.Time{}, false
 	}
-	_, err := time.Parse(timeLayout, string(line[1:textStart-2]))
+	at, err := time.Parse(timeLayout, string(line[1:textStart-2]))
 
-	return err == nil
+	return at, err == nil
 }
 
 // Parse reads one line without its line ending. ok is false for every line the killboard does not use, which

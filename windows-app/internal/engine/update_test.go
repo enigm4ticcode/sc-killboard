@@ -1,14 +1,18 @@
 package engine
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -169,12 +173,106 @@ func TestAForcedUpdateStopsTheOldVersionAndTheNewOneSendsTheKills(t *testing.T) 
 		t.Fatalf("%d requests with kills, want the one before the update was forced", got)
 	}
 
-	// The new version sends the kill that waited, and finds the other one in the log.
+	// The person plays on. The next session has its own log, which does not name the pilot again, and one more kill.
+	// Then they leave for the menu, which gets the last log.
+	for i, session := range []string{
+		fakegame.Line(time.Now(), fakegame.Mode("SC_Default")) + fakegame.Line(time.Now(), fakegame.Destroyed(victim("03"), fakegame.Maru.ID, "Combat", fakegame.Vex)),
+		fakegame.Line(time.Now(), fakegame.Mode("SC_Frontend")),
+	} {
+		finished, err := os.ReadFile(log)
+		if err != nil {
+			t.Fatal(err)
+		}
+		backUp(t, log, fmt.Sprintf("Game %d.log", 2-i), string(finished), time.Now().Add(time.Duration(i-2)*time.Second))
+		if err := os.WriteFile(log, []byte(session), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	time.Sleep(5 * pollEvery)
+	if got := p.Status(); len(got.Kills) != 1 {
+		t.Fatalf("a stopped version found %+v", got.Kills)
+	}
+
+	// The new version sends the kill that waited, and finds the others in the logs since the game's start.
 	p.Stop()
 	p.start(t, b, func(o *Options) { o.Version = "1.10.0" })
-	p.until(t, "both kills sent", func(s Status) bool { return allSent(s) && len(s.Kills) == 2 && s.Update == nil })
-	if got := len(b.recorded()); got != 2 {
-		t.Fatalf("%d kills on the board, want 2", got)
+	status = p.until(t, "all kills sent", func(s Status) bool { return allSent(s) && len(s.Kills) == 3 && s.Update == nil })
+	if got := len(b.recorded()); got != 3 || status.Pilot == nil || status.Problem != nil && !status.Problem.Optional {
+		t.Fatalf("%d kills on the board, want 3; pilot %+v, problem %+v", got, status.Pilot, status.Problem)
+	}
+}
+
+// What went wrong with one version says nothing about the next.
+func TestAFailedUpdateIsForgottenWhenThereIsANewerOne(t *testing.T) {
+	b := newBoard(t)
+	p := startPC(t, b, func(o *Options) {
+		o.Updates, _ = releases(t, b, "the installer of 1.10.0", "the installer of 1.10.0")
+		o.StartInstaller = func(string) (<-chan error, error) { return nil, errors.New("blocked") }
+	})
+	p.until(t, "an update is offered", func(s Status) bool { return s.Update != nil && s.Update.Automatic })
+	if err := p.Update(); err != nil {
+		t.Fatal(err)
+	}
+	p.until(t, "failed", func(s Status) bool { return s.Update.State == UpdateFailed })
+
+	// The app asks the site again right after a failure, and the answer is still the same version.
+	time.Sleep(10 * pollEvery)
+	if got := p.Status().Update; got.State != UpdateFailed || got.Failure != UpdateFailedInstall {
+		t.Fatalf("got %+v", got)
+	}
+
+	b.set(func() {
+		b.newest["version"], b.newest["url"] = "1.11.0", strings.ReplaceAll(b.newest["url"].(string), "1.10.0", "1.11.0")
+	})
+	signal(p.checkUpdate)
+	got := p.until(t, "the next version", func(s Status) bool { return s.Update.Version == "1.11.0" }).Update
+	if got.State != UpdateReady || got.Failure != "" || got.Progress != 0 || !got.Automatic {
+		t.Fatalf("got %+v", got)
+	}
+}
+
+func TestAWithdrawnInstallerIsReplacedAtOnce(t *testing.T) {
+	b := newBoard(t)
+	p := startPC(t, b, func(o *Options) {
+		o.Updates, _ = releases(t, b, "the installer of 1.10.0", "the installer of 1.10.0")
+		// GitHub does not have this one.
+		b.set(func() {
+			b.newest["version"], b.newest["url"] = "1.10.1", strings.ReplaceAll(b.newest["url"].(string), "1.10.0", "1.10.1")
+		})
+		o.StartInstaller = func(string) (<-chan error, error) {
+			t.Error("an installer that is gone was started")
+			return nil, errors.New("not allowed")
+		}
+	})
+	p.until(t, "an update is offered", func(s Status) bool { return s.Update != nil && s.Update.Version == "1.10.1" && s.Update.Automatic })
+
+	// The site knows by now, and the app asks it again only because the download fails.
+	b.set(func() {
+		b.newest["version"], b.newest["url"] = "1.10.0", strings.ReplaceAll(b.newest["url"].(string), "1.10.1", "1.10.0")
+	})
+	if err := p.Update(); err != nil {
+		t.Fatal(err)
+	}
+	p.until(t, "the version there is", func(s Status) bool { return s.Update.Version == "1.10.0" && s.Update.State == UpdateReady })
+}
+
+func TestWhichDownloadsAreWorthAnotherTry(t *testing.T) {
+	for want, failures := range map[string][]error{
+		UpdateFailedOffline: {
+			context.Canceled, errors.New("connection reset"), &update.StatusError{Status: 408}, &update.StatusError{Status: 429},
+			&update.StatusError{Status: 500}, &update.StatusError{Status: 503},
+		},
+		UpdateFailedInstall: {
+			&update.StatusError{Status: 403}, &update.StatusError{Status: 404}, &update.StatusError{Status: 451},
+			update.ErrNotOffered, &fs.PathError{Op: "open", Path: "x", Err: fs.ErrPermission},
+		},
+		UpdateFailedDamaged: {update.ErrDamaged},
+	} {
+		for _, failure := range failures {
+			if got := downloadFailure(fmt.Errorf("wrapped: %w", failure)); got != want {
+				t.Errorf("%v is %q, want %q", failure, got, want)
+			}
+		}
 	}
 }
 

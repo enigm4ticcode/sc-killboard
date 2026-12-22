@@ -61,8 +61,13 @@ are kept in Cloudflare R2.
    unless the person picked a file or folder by hand.
 2. **It reads `Game.log` as the game writes it.** Twice a second it opens the file, reads what
    is new and closes it again
-   ([`internal/gamelog/tailer.go`](../windows-app/internal/gamelog/tailer.go)). It starts at the
-   beginning of the file, because the app may start in the middle of a session. The parser
+   ([`internal/gamelog/tailer.go`](../windows-app/internal/gamelog/tailer.go)). The game starts a
+   new `Game.log` for each session and moves the finished one into `logbackups`, but it names the
+   pilot and the channel only when it starts. An app that starts later therefore reads first the
+   finished logs since the game's start, oldest first, and then `Game.log` from its beginning. It
+   looks through 60 of them at most, and leaves them all alone when it cannot tell where this run
+   of the game began: another run may have had another pilot. For the same reason it waits, for ten
+   minutes at most, while the game is still starting and has not named the pilot yet. The parser
    ([`internal/gamelog/parser.go`](../windows-app/internal/gamelog/parser.go)) keeps the few
    lines the board needs: who plays, the game's version and channel, the game mode, destroyed
    vehicles, lines about the place, and leaving the pilot seat. Every other line is dropped
@@ -70,8 +75,11 @@ are kept in Cloudflare R2.
 3. **It reads the telemetry while the game runs.** The app connects to the game at
    `127.0.0.1:2942`, on this PC only, and reads one frame every half second at most
    ([`internal/telemetry/client.go`](../windows-app/internal/telemetry/client.go)). Telemetry
-   adds the ship the pilot flew and a more exact place. Kills always come from `Game.log`. The
-   person can choose to use `Game.log` alone, and so can the site for every app at once, with
+   adds the ship the pilot flew and a more exact place. Kills always come from `Game.log`. When
+   the telemetry does not answer for two minutes, the app stops asking: until the game ends when
+   it is not switched on, and until the person asks again when it is. A game that refuses the
+   passphrase does answer, and the app says that a restart of the game helps. The person can
+   choose to use `Game.log` alone, and so can the site for every app at once, with
    `KILLBOARD_LOG_ONLY` (README, "Without telemetry").
 4. **The tracker makes reports.** [`internal/tracker/tracker.go`](../windows-app/internal/tracker/tracker.go)
    joins the log and the telemetry by time. A destroyed ship becomes a report when it was
@@ -160,9 +168,9 @@ delete the token (`DELETE /api/app/v1/session`).
 ## How the app stays up to date
 
 1. A tag such as `windows-v1.2.3` starts [`.github/workflows/windows-app.yml`](../.github/workflows/windows-app.yml).
-   It builds the installer, installs, starts and uninstalls it on Windows, and publishes that
-   very file as a GitHub release, with its `.sha256` file. The release's notes say
-   `Update: optional` or `Update: forced`.
+   It takes only a tag on a commit of `main`. It builds the installer, installs, starts and
+   uninstalls it on Windows, and publishes that very file as a GitHub release, with its
+   `.sha256` file. The release's notes say `Update: optional` or `Update: forced`.
 2. Every ten minutes the site asks GitHub for the newest releases
    ([`AppReleases`](../app/Services/AppReleases.php)). It takes a release only when it is
    published, is not a pre-release, has a tag `windows-v` and three numbers, and has the
@@ -174,15 +182,18 @@ delete the token (`DELETE /api/app/v1/session`).
    kills. That minimum is `KILLBOARD_APP_MINIMUM_VERSION` in [`fly.toml`](../fly.toml), or the
    newest forced release when that is higher, and never above the newest release.
 4. The app asks 15 seconds after it starts, then every 6 hours, and at once when the site
-   refuses its version ([`internal/engine/update.go`](../windows-app/internal/engine/update.go)).
+   refuses its version or an update fails
+   ([`internal/engine/update.go`](../windows-app/internal/engine/update.go)).
    When the person presses Update, it downloads the installer only from this repository's
    releases on GitHub, checks the SHA-256 as the file arrives, and deletes a file that does not
-   match ([`internal/update/`](../windows-app/internal/update/)). It then starts the installer
+   match ([`internal/update/`](../windows-app/internal/update/)). A download that brings nothing
+   for 30 seconds is given up, and the person can try again. It then starts the installer
    without questions. The installer needs no administrator rights: it closes the app, puts the
-   new version in place and starts it.
+   new version in place and starts it. When Windows does not let it replace the program, it
+   starts the old version again and says that it failed.
 5. An app below the minimum version sends nothing and stops following the game. It keeps its
-   kills on disk and shows only the update. The new version reads the log from the beginning
-   and sends the kills.
+   kills on disk and shows only the update. The new version reads the logs since the game's
+   start, as in step 2 of "How a kill travels", and sends the kills.
 
 ## Pictures of ships and pilots
 

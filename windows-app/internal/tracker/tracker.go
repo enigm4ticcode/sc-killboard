@@ -102,10 +102,12 @@ type kill struct {
 }
 
 // Reset forgets everything from the log, because another one is followed now. Kills that only waited for a line
-// about their place or about the controls stay and are ready now: that line was in the old log, if anywhere.
+// about their place or about the controls stay and are ready now: that line was in the old log, if anywhere. The old
+// log may also have said who is playing only after them, and no Flush has seen that yet.
 func (t *Tracker) Reset() {
 	var ready []*kill
 	for _, k := range t.waiting {
+		t.fillIn(k)
 		if k.complete() {
 			k.reads = releaseReads
 			ready = append(ready, k)
@@ -349,8 +351,8 @@ func (t *Tracker) destroyed(at time.Time, event gamelog.Destroyed) {
 
 // makeRoom gives up the kill that has been held the longest when as many are held as the app keeps. Nothing is lost
 // by that which is not lost anyway: held kills go when the game starts a new log, and a version of the app that
-// understands the log reads it from its first line. Kills that lack nothing are never given up, however many of
-// them one read brings.
+// understands the logs reads those since the game's start again. Kills that lack nothing are never given up, however
+// many of them one read brings.
 func (t *Tracker) makeRoom() {
 	held, longest := 0, 0
 	for i, k := range t.waiting {

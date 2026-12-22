@@ -35,6 +35,9 @@ const (
 	filePrefix = "SC-Killboard-Setup-"
 )
 
+// A download that has brought nothing for this long has stopped, and the person can try again.
+var stalledAfter = 30 * time.Second
+
 var (
 	// ErrDamaged means that the download did not match its checksum. It was not kept.
 	ErrDamaged = errors.New("the download does not match its checksum")
@@ -99,7 +102,8 @@ func (d Downloader) Offers(installer Installer) bool {
 
 // Download fetches the installer into the folder and returns its path. The file is checked against its SHA-256 as
 // it arrives; one that does not match is deleted and the answer is ErrDamaged. progress hears the percentage each
-// time it grows, when the size is known. A download that stops leaves nothing that Clean does not remove.
+// time it grows, when the size is known. A download that stops leaves nothing that Clean does not remove; one that
+// stands still is given up.
 func (d Downloader) Download(ctx context.Context, installer Installer, progress func(percent int)) (string, error) {
 	if !d.Offers(installer) {
 		return "", ErrNotOffered
@@ -111,6 +115,8 @@ func (d Downloader) Download(ctx context.Context, installer Installer, progress 
 
 	ctx, cancel := context.WithTimeout(ctx, downloadTimeout)
 	defer cancel()
+	stalled := time.AfterFunc(stalledAfter, cancel)
+	defer stalled.Stop()
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, installer.URL, nil)
 	if err != nil {
 		return "", err
@@ -135,7 +141,7 @@ func (d Downloader) Download(ctx context.Context, installer Installer, progress 
 		return "", err
 	}
 	hash := sha256.New()
-	counted := &counter{total: response.ContentLength, progress: progress}
+	counted := &counter{total: response.ContentLength, progress: progress, stalled: stalled}
 	// One small buffer: the app's memory does not grow with the size of the file.
 	_, err = io.CopyBuffer(io.MultiWriter(file, hash, counted), io.LimitReader(response.Body, maxSize+1), make([]byte, 64<<10))
 	err = errors.Join(err, file.Close())
@@ -193,14 +199,16 @@ func (d Downloader) client() *http.Client {
 	return &client
 }
 
-// counter tells progress how much of the file has arrived.
+// counter tells progress how much of the file has arrived, and puts off stalled each time.
 type counter struct {
 	total, done int64
 	shown       int
 	progress    func(percent int)
+	stalled     *time.Timer
 }
 
 func (c *counter) Write(p []byte) (int, error) {
+	c.stalled.Reset(stalledAfter)
 	c.done += int64(len(p))
 	if c.progress != nil && c.total > 0 {
 		if percent := int(min(c.done*100/c.total, 100)); percent > c.shown {

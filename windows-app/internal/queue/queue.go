@@ -31,7 +31,7 @@ type Queue struct {
 func Open(path string) (*Queue, error) {
 	q := &Queue{path: path, postponed: map[string]time.Time{}}
 
-	content, err := os.ReadFile(path)
+	content, err := files.Read(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return q, nil
 	}

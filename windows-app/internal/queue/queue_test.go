@@ -294,6 +294,33 @@ func TestAKillTheSiteTripsOverDoesNotHoldUpTheOthers(t *testing.T) {
 		if got := len(requests()); got > 400 {
 			t.Fatalf("%d requests in a day", got)
 		}
+
+		// By now the app waits as long as it ever does before it tries again.
+		add(t, s, kill("a", 5))
+		time.Sleep(lastRetry + time.Minute)
+		if got := keys(s.Queue.Waiting()); !reflect.DeepEqual(got, []string{"a-1"}) {
+			t.Fatalf("waiting: %v", got)
+		}
+	})
+}
+
+// Kills that have the same thing in common can trip the site one like the other. They must not take all the turns.
+func TestSeveralKillsTheSiteTripsOverDoNotHoldUpTheOthers(t *testing.T) {
+	trips := func(reports []api.Report) ([]api.Result, error) {
+		if slices.ContainsFunc(keys(reports), func(key string) bool { return key != "a-9" }) {
+			return nil, &api.StatusError{Status: 500}
+		}
+
+		return status("recorded")(reports)
+	}
+	deliver(t, slices.Repeat([]func([]api.Report) ([]api.Result, error){trips}, 1000), func(s *Sender, requests func() []string) {
+		add(t, s, kill("a", 1), kill("a", 2), kill("a", 3))
+		time.Sleep(6 * time.Hour)
+		add(t, s, kill("a", 9))
+		time.Sleep(5 * lastRetry)
+		if got := keys(s.Queue.Waiting()); !reflect.DeepEqual(got, []string{"a-1", "a-2", "a-3"}) {
+			t.Fatalf("waiting: %v after %q", got, requests())
+		}
 	})
 }
 

@@ -42,17 +42,13 @@ const (
 	NotOffered State = "not_offered"
 )
 
-// Snapshot is one moment of the game. On 4.x only Ship, ShipID and Health are ever filled in.
+// Snapshot is one moment of the game. On 4.x only ShipClass is ever filled in, besides the time.
 type Snapshot struct {
 	Time         time.Time // when it arrived, by this PC's clock, like the times in Game.log
-	GameTime     time.Time
 	PilotName    string
 	ShipClass    string // empty while the player is not in a ship
-	ShipName     string // class and entity id, as in Game.log
-	Health       float32
 	Path         []Spot
 	Jurisdiction string
-	Armistice    bool
 	Mode         string
 }
 
@@ -82,7 +78,7 @@ type Client struct {
 	Address string
 
 	// Passphrase is asked before every attempt, because the game can make a new one at any time. It may return
-	// "". The answer is only ever sent to Address.
+	// "". The answer is only ever sent to Address, and one the game refused is not sent again.
 	Passphrase func() string
 
 	// Every is the shortest time between two frames that are read; the frames in between are dropped before they
@@ -101,14 +97,28 @@ func (c *Client) Run(ctx context.Context) error {
 		return fmt.Errorf("telemetry is only read from this computer, not from %q", c.Address)
 	}
 
-	retry := firstRetry
+	retry, refused := firstRetry, ""
 	for ctx.Err() == nil {
-		received, err := c.stream(ctx)
+		passphrase := c.Passphrase()
+		if passphrase != "" && passphrase == refused {
+			// The game refuses it again until it is another one, so it is not asked. After a restart of the game, which
+			// may know this one, there is a new Client.
+			select {
+			case <-ctx.Done():
+			case <-time.After(lastRetry):
+			}
+			continue
+		}
+		received, err := c.stream(ctx, passphrase)
 		if ctx.Err() != nil {
 			break
 		}
 
-		c.OnState(stateAfter(err))
+		state := stateAfter(err)
+		c.OnState(state)
+		if refused = ""; state == Locked {
+			refused = passphrase
+		}
 		if received {
 			retry = firstRetry
 		}
@@ -135,7 +145,7 @@ func stateAfter(err error) State {
 }
 
 // stream opens the stream once and reads it to its end.
-func (c *Client) stream(ctx context.Context) (received bool, err error) {
+func (c *Client) stream(ctx context.Context, passphrase string) (received bool, err error) {
 	connection, err := grpc.NewClient(
 		"passthrough:///"+c.Address,
 		grpc.WithTransportCredentials(insecure.NewCredentials()), // the game speaks plain HTTP/2, on this computer
@@ -149,7 +159,7 @@ func (c *Client) stream(ctx context.Context) (received bool, err error) {
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	if passphrase := c.Passphrase(); passphrase != "" {
+	if passphrase != "" {
 		ctx = metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer "+passphrase)
 	}
 
@@ -228,14 +238,8 @@ func snapshot(tick *wire.Tick, now time.Time) Snapshot {
 		Time:         now,
 		PilotName:    player.GetPilotName(),
 		ShipClass:    ship.GetClass(),
-		ShipName:     ship.GetFullName(),
-		Health:       tick.GetPlayer().GetBody().GetHealth().GetNow(),
 		Jurisdiction: player.GetWhereabouts().GetJurisdiction().GetLabel(),
-		Armistice:    player.GetWhereabouts().GetArmistice(),
 		Mode:         tick.GetSession().GetMode(),
-	}
-	if ms := tick.GetClock().GetGameTimeMs(); ms > 0 {
-		result.GameTime = time.UnixMilli(ms)
 	}
 	for _, spot := range player.GetWhereabouts().GetPath() {
 		result.Path = append(result.Path, Spot{ID: spot.GetId(), Name: spot.GetLabel()})

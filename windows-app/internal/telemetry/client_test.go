@@ -3,6 +3,7 @@ package telemetry
 import (
 	"bytes"
 	"context"
+	"errors"
 	"reflect"
 	"sync"
 	"testing"
@@ -112,12 +113,12 @@ func TestClientReadsEverythingA5xGameSends(t *testing.T) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	got := w.last
-	if time.Since(got.Time) > time.Minute || time.Since(got.GameTime) > time.Minute {
-		t.Fatalf("times are %v and %v", got.Time, got.GameTime)
+	if time.Since(got.Time) > time.Minute {
+		t.Fatalf("the time is %v", got.Time)
 	}
-	got.Time, got.GameTime = time.Time{}, time.Time{}
+	got.Time = time.Time{}
 	want := Snapshot{
-		PilotName: "Sample_Vex", ShipClass: "AEGS_Gladius", ShipName: "AEGS_Gladius_900000000201", Health: 100,
+		PilotName: "Sample_Vex", ShipClass: "AEGS_Gladius",
 		Path:         []Spot{{"example_Nyx", "Nyx"}, {"example_Example Reach", "Example Reach"}},
 		Jurisdiction: "UEE", Mode: "SC_Default",
 	}
@@ -143,6 +144,31 @@ func TestClientAsksForThePassphraseAgainUntilItFits(t *testing.T) {
 	passphrase = "new"
 	mu.Unlock()
 	w.expect(t, Locked, Live)
+}
+
+// The game refuses a wrong passphrase every time. Asking again and again would only cost it time.
+func TestClientSendsARefusedPassphraseOnce(t *testing.T) {
+	defer func(first, last time.Duration) { firstRetry, lastRetry = first, last }(firstRetry, lastRetry)
+	firstRetry, lastRetry = time.Millisecond, 5*time.Millisecond
+	game := &fakegame.Telemetry{Passphrase: "new"}
+	address, err := game.Start("127.0.0.1:0", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer game.Stop()
+
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	refused, looks := 0, 0
+	client := &Client{Address: address, OnSnapshot: func(Snapshot) {}, OnState: func(State) { refused++ }, Passphrase: func() string {
+		if looks++; looks == 20 {
+			cancel()
+		}
+		return "old"
+	}}
+	if err := client.Run(ctx); !errors.Is(err, context.Canceled) || refused != 1 {
+		t.Fatalf("%v; asked the game %d times", err, refused)
+	}
 }
 
 func TestClientNoticesABuildWithoutTelemetry(t *testing.T) {

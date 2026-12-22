@@ -20,8 +20,8 @@ type Settings struct {
 	// LogOnlyForAll is the same, decided by the site for everybody. It is kept for the next start, when the site may
 	// not answer at once.
 	LogOnlyForAll bool `json:"log_only_for_all"`
-	// TelemetryPaused means that the game's telemetry did not answer, so the app stopped asking until the person
-	// asks it to try again. Game.log is the only source meanwhile.
+	// TelemetryPaused means that the game's telemetry is switched on and did not answer, so the app stopped asking until
+	// the person asks it to try again. Game.log is the only source meanwhile.
 	TelemetryPaused  bool `json:"telemetry_paused,omitempty"`
 	StartWithWindows bool `json:"start_with_windows"`
 	Notifications    bool `json:"notifications"`
@@ -53,7 +53,7 @@ func Folder() (string, error) {
 // Load reads the settings. A missing or broken file means the defaults: a person must never be locked out of
 // the app by it. Only a file that exists and cannot be opened is an error.
 func Load(path string) (Settings, error) {
-	content, err := os.ReadFile(path)
+	content, err := files.Read(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return defaults(), nil
 	}
