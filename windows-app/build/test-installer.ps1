@@ -80,6 +80,7 @@ Assert ((Invoke-Program (Resolve-Path $Installer) '/S' 300) -eq 0) 'the installe
 Assert (Test-Path "$folder\$name.exe") 'the app is installed'
 Assert (Test-Path "$([Environment]::GetFolderPath('Programs'))\$name.lnk") 'the start menu has an entry'
 Assert (Test-Path $uninstallKey) 'Windows lists the app'
+Assert ((Get-ItemProperty $uninstallKey).Publisher -eq 'ENIGM4') 'Windows names who made it'
 $size = [int] ((Get-ChildItem $folder -File | Measure-Object Length -Sum).Sum / 1KB)
 $listed = (Get-ItemProperty $uninstallKey).EstimatedSize
 Assert ([math]::Abs($listed - $size) -le 2) "Windows lists its size ($listed KB of $size KB)"

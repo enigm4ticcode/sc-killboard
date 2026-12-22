@@ -17,6 +17,7 @@ RequestExecutionLevel user
 
 # The names the app uses for its files and its entries in the registry, see cmd/sc-killboard/main.go.
 !define NAME "SC Killboard"
+!define PUBLISHER "ENIGM4" # as in the Microsoft Store, which wants another name here than the app's
 !define EXE "${NAME}.exe"
 !define RUN_VALUE "SC-Killboard"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${NAME}"
@@ -115,9 +116,10 @@ VIAddVersionKey "LegalCopyright" ""
 !macroend
 
 Function .onInit
-    SetRegView 64
-    # The processor Windows was installed for; "x86" is a 32-bit Windows.
+    # The processor Windows was installed for; "x86" is a 32-bit Windows. Read before SetRegView 64: with it, every
+    # read fails on a 32-bit Windows, which has no such view.
     ReadRegStr $0 HKLM "SYSTEM\CurrentControlSet\Control\Session Manager\Environment" "PROCESSOR_ARCHITECTURE"
+    SetRegView 64
     ${IfNot} ${AtLeastWin10}
     ${OrIf} $0 == "x86"
         MessageBox MB_OK|MB_ICONEXCLAMATION "$(needs_windows)" /SD IDOK
@@ -164,7 +166,7 @@ Section
     WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "${NAME}"
     WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "${VERSION}"
     WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\${EXE}"
-    WriteRegStr HKCU "${UNINSTALL_KEY}" "Publisher" "${NAME}"
+    WriteRegStr HKCU "${UNINSTALL_KEY}" "Publisher" "${PUBLISHER}"
     WriteRegStr HKCU "${UNINSTALL_KEY}" "InstallLocation" "$INSTDIR"
     WriteRegStr HKCU "${UNINSTALL_KEY}" "UninstallString" '"$INSTDIR\uninstall.exe"'
     WriteRegStr HKCU "${UNINSTALL_KEY}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
