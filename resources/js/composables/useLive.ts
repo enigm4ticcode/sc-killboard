@@ -5,10 +5,11 @@ import { onMounted, onUnmounted } from 'vue';
 const EVERY = 30_000;
 
 /**
- * Shows new kills without a reload. /live answers with nothing but the newest kill's id (a few bytes from a
- * cache); only when that changed are the listed props fetched again. Pauses while the tab is hidden.
+ * Shows new kills, and kills that became confirmed, without a reload. /live answers with nothing but a version of the
+ * board's first page (a few bytes from a cache); only when that changed are the listed props fetched again. Pauses
+ * while the tab is hidden.
  */
-export function useLive(latestId: () => number, props: string[], enabled: () => boolean = () => true): void {
+export function useLive(boardVersion: () => string, props: string[], enabled: () => boolean = () => true): void {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
 
@@ -18,10 +19,11 @@ export function useLive(latestId: () => number, props: string[], enabled: () => 
                 const answer = await fetch('/live', { headers: { Accept: 'application/json' } });
 
                 if (answer.ok) {
-                    const { latestId: latest } = (await answer.json()) as { latestId: number };
+                    const { version } = (await answer.json()) as { version: string };
 
-                    if (!stopped && latest !== latestId()) {
-                        router.reload({ only: [...props, 'latestId'] });
+                    if (!stopped && version !== boardVersion()) {
+                        // Nobody asked for this, so nobody is told when it fails: the next round tries again.
+                        router.reload({ only: [...props, 'boardVersion'], onHttpException: () => false, onNetworkError: () => false });
                     }
                 }
             } catch {

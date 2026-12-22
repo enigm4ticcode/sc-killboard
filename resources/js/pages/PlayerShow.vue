@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import EntityPage from '@/components/EntityPage.vue';
 import PageHead from '@/components/PageHead.vue';
 import Portrait from '@/components/Portrait.vue';
@@ -20,13 +21,20 @@ const props = defineProps<{
     isViewer: boolean;
 }>();
 const { t, n } = useText();
+// For search engines and link previews.
+const scores = computed(() => ({
+    kills: n('kills', props.tally.kills.total),
+    confirmed_kills: n('confirmed.kills', props.tally.kills.confirmed),
+    losses: n('losses', props.tally.losses.total),
+    confirmed_losses: n('confirmed.losses', props.tally.losses.confirmed),
+}));
 const sideOf = (kill: Kill) => (kill.killer?.name === props.pilot.name ? 'kill' : 'loss');
 </script>
 
 <template>
     <PageHead
         :title="t('head.pilot.title', { pilot: pilot.name })"
-        :description="t('head.pilot.description', { pilot: pilot.name, kills: n('kills', tally.kills), losses: n('losses', tally.losses) })"
+        :description="t('head.pilot.description', { pilot: pilot.name, ...scores })"
     />
     <!-- Outside the window: the ship this pilot flies most, of those that have a picture. -->
     <EntityPage
@@ -45,11 +53,7 @@ const sideOf = (kill: Kill) => (kill.killer?.name === props.pilot.name ? 'kill' 
             <span v-if="pilot.verified" class="font-semibold">{{ t('pilot.verified') }}</span>
             <Link v-else-if="isViewer" :href="`/verify?pilot=${pilot.name}`" class="link">{{ t('pilot.verify') }}</Link>
         </template>
-        <template #numbers><ScoreLine
-                :tally="tally"
-                :kills="n('kills', tally.kills)"
-                :losses="n('losses', tally.losses)"
-                :note="tally.waiting ? t('pilot.waiting', { count: tally.waiting }) : undefined" /></template>
+        <template #numbers><ScoreLine :tally="tally" :kills="n('total.kills', tally.kills.total)" :losses="n('total.losses', tally.losses.total)" /></template>
         <template #side>
             <RankList :title="t('pilot.marks')" :rows="shipRanks(marks)" :max="8" />
             <RankList :title="t('pilot.flown')" :rows="shipRanks(flown)" />

@@ -21,6 +21,7 @@ const MIN_LENGTH = 2;
 /** Long enough to skip the letters in the middle of a word, short enough to feel immediate. */
 const PAUSE = 180;
 
+const box = ref<HTMLInputElement | null>(null);
 const results = ref<Results | null>(null);
 const listedFor = ref('');
 const open = ref(false);
@@ -40,7 +41,7 @@ interface Option extends Found {
 const groups = computed(() => {
     let index = 0;
 
-    return (results.value ? foundGroups(results.value) : [])
+    return (results.value ? foundGroups(results.value, t) : [])
         .map(([kind, found]): [FoundKind, Option[]] => [kind, found.filter((item) => item.href).map((item) => ({ ...item, href: item.href!, index: index++ }))])
         .filter(([, found]) => found.length);
 });
@@ -60,6 +61,12 @@ function forget(): void {
 function close(): void {
     open.value = false;
     chosen.value = -1;
+}
+
+/** On the way to another page. The box is in the layout and stays: with the cursor in it, a phone keeps its keyboard open. */
+function leave(): void {
+    close();
+    box.value?.blur();
 }
 
 function show(text: string, found: Results): void {
@@ -133,11 +140,12 @@ function move(step: number): void {
 function submit(): void {
     const href = open.value ? hrefs.value[chosen.value] : undefined;
     forget();
-    close();
 
     if (href) {
+        leave();
         router.visit(href);
     } else if (query.value.trim()) {
+        leave();
         router.get('/search', { q: query.value.trim() });
     }
 }
@@ -172,6 +180,7 @@ onBeforeUnmount(forget);
 <template>
     <form action="/search" method="get" role="search" class="relative" @submit.prevent="submit" @focusout="left">
         <input
+            ref="box"
             v-model="query"
             name="q"
             type="search"
@@ -212,7 +221,7 @@ onBeforeUnmount(forget);
                         :aria-selected="chosen === item.index"
                         class="suggestion"
                         @mousemove="chosen = item.index"
-                        @click="close"
+                        @click="leave"
                     >
                         <ShipPicture v-if="item.ship" :ship="item.ship" empty class="cut h-9 w-15 shrink-0 [--cut:0.375rem]" />
                         <Portrait v-else-if="item.portrait !== undefined" :name="item.name" :image="item.portrait" class="size-9 shrink-0 text-lg [--cut:0.375rem]" />
@@ -230,7 +239,7 @@ onBeforeUnmount(forget);
                     :aria-selected="chosen === count"
                     class="suggestion border-t border-seam font-semibold text-arc-2"
                     @mousemove="chosen = count"
-                    @click="close"
+                    @click="leave"
                     >{{ t('search.all', { query: listedFor }) }}</Link
                 >
             </template>

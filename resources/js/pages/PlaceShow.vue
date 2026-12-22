@@ -24,11 +24,11 @@ const here = computed(() => props.place ?? props.system);
 const PERIODS: (keyof PlaceTally)[] = ['day', 'week', 'all'];
 // A place and a whole star system are told about in different words.
 const head = computed(() => (props.place ? 'head.place' : 'head.system'));
-const names = computed(() => ({ place: props.place?.name ?? '', system: props.system.name }));
+const names = computed(() => ({ place: props.place?.name ?? '', system: props.system.name, confirmed: n('confirmed.kills', props.tally.all.confirmed) }));
 </script>
 
 <template>
-    <PageHead :title="t(`${head}.title`, names)" :description="n(`${head}.description`, tally.all, names)" />
+    <PageHead :title="t(`${head}.title`, names)" :description="n(`${head}.description`, tally.all.total, names)" />
     <EntityPage :name="here.name" :url="here.url" :feed="feed" :label="t('home.feed')">
         <template #facts>
             <span v-if="place"
@@ -43,10 +43,14 @@ const names = computed(() => ({ place: props.place?.name ?? '', system: props.sy
         <template #numbers>
             <dl class="flex flex-wrap gap-x-9 gap-y-3">
                 <div v-for="period in PERIODS" :key="period" class="flex flex-col-reverse">
-                    <dt>{{ t(`place.${period}`) }}</dt>
-                    <dd class="display text-[clamp(1.625rem,3vw,2.25rem)] leading-tight text-kill">{{ n('kills', tally[period]) }}</dd>
+                    <dt class="text-ink-2">{{ t(`place.${period}`) }}</dt>
+                    <dd>
+                        <span class="score text-kill">{{ n('total.kills', tally[period].total) }}</span>
+                        <span class="block">{{ n('confirmed.kills', tally[period].confirmed) }}</span>
+                    </dd>
                 </div>
             </dl>
+            <p class="mt-3 text-ink-2">{{ t('confirmed.note') }}</p>
         </template>
         <template #side>
             <RankList :title="t('place.places')" :rows="placeRanks(places, false)" />

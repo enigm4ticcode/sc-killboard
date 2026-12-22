@@ -8,12 +8,19 @@ const { t } = useText();
 
 /**
  * The language reaches every text on the page, so the page is loaded afresh. The address of this page goes along:
- * the answer returns to it, and a browser can be set not to say where a request comes from.
+ * the answer returns to it, and a browser can be set not to say where a request comes from. The pages seen so far
+ * are forgotten, so that "Back" asks for them again and does not bring back the old language.
  */
 function speak(event: Event): void {
     const choice = { locale: (event.target as HTMLSelectElement).value, from: window.location.pathname + window.location.search };
 
-    router.post('/preferences', choice, { preserveScroll: true, onSuccess: () => window.location.reload() });
+    router.post('/preferences', choice, {
+        preserveScroll: true,
+        onSuccess: () => {
+            router.clearHistory();
+            window.location.reload();
+        },
+    });
 }
 </script>
 
