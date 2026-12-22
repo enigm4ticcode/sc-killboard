@@ -67,7 +67,8 @@ are kept in Cloudflare R2.
    finished logs since the game's start, oldest first, and then `Game.log` from its beginning. It
    looks through 60 of them at most, and leaves them all alone when it cannot tell where this run
    of the game began: another run may have had another pilot. For the same reason it waits, for ten
-   minutes at most, while the game is still starting and has not named the pilot yet. The parser
+   minutes at most, while a running game is still starting and has not named the pilot yet. The
+   parser
    ([`internal/gamelog/parser.go`](../windows-app/internal/gamelog/parser.go)) keeps the few
    lines the board needs: who plays, the game's version and channel, the game mode, destroyed
    vehicles, lines about the place, and leaving the pilot seat. Every other line is dropped
@@ -78,7 +79,8 @@ are kept in Cloudflare R2.
    adds the ship the pilot flew and a more exact place. Kills always come from `Game.log`. When
    the telemetry does not answer for two minutes, the app stops asking: until the game ends when
    it is not switched on, and until the person asks again when it is. A game that refuses the
-   passphrase does answer, and the app says that a restart of the game helps. The person can
+   passphrase does answer, and the app says that a restart of the game helps. When `user.cfg` and
+   the game's options hold different ones, the app tries both, each once. The person can
    choose to use `Game.log` alone, and so can the site for every app at once, with
    `KILLBOARD_LOG_ONLY` (README, "Without telemetry").
 4. **The tracker makes reports.** [`internal/tracker/tracker.go`](../windows-app/internal/tracker/tracker.go)
@@ -135,8 +137,8 @@ Everything the pages count comes from the servers `LIVE` and `HOTFIX`
 ([`Kill`](../app/Models/Kill.php)):
 
 - **Total**: every kill on the board, confirmed or not, suspicious or not. **Confirmed**: those
-  that are confirmed and not suspicious. Pilots, organizations, ships and places show both, for
-  kills and for losses. Their lists count the total.
+  that are confirmed and not suspicious. Pilots, organizations and ships show both, for kills and
+  for losses, and places show both for the kills there. Their lists count the total.
 - **Two leaderboards**: one for unconfirmed kills and one for confirmed ones. Each kill is on one
   of them at most, and a suspicious one is on neither. An unconfirmed kill is what one side alone
   has reported, and the page says so.

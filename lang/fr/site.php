@@ -157,7 +157,7 @@ return [
     'kill.unconfirmed' => 'Non confirmé',
     'kill.suspicious' => 'Suspect',
     'kill.unconfirmed_note' => 'Ce kill n’est pas confirmé : pour l’instant, il n’a été signalé que d’un seul côté. Un kill est confirmé dès que les applis des deux pilotes l’ont signalé : celle du pilote à qui il est attribué comme un kill, celle du propriétaire du vaisseau comme une perte. Ça se fait tout seul. Si l’un des deux n’utilise pas l’appli, le kill reste non confirmé.',
-    'kill.suspicious_note' => 'Ce kill a été marqué « Suspect » automatiquement. Il compte dans les totaux, mais n’apparaît dans aucun des deux classements. Si tu penses que c’est une erreur, écris à {contact}.',
+    'kill.suspicious_note' => 'Ce kill a été marqué « Suspect » automatiquement. Il compte dans les totaux, mais pas parmi les kills confirmés, et n’apparaît dans aucun des deux classements. Si tu penses que c’est une erreur, écris à {contact}.',
     'kill.killer' => 'Kill attribué à',
     'kill.victim' => 'Vaisseau de',
     'kill.flying' => 'à bord d’un {ship}',

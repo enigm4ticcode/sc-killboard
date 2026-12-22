@@ -751,6 +751,7 @@
 
     /* A ship without a picture: an unlit screen. */
     .plate {
+        font-size: 0.875rem;
         display: grid;
         width: 100%;
         height: 100%;
@@ -952,6 +953,7 @@
         padding-inline: 0.3125rem;
         font-size: 0.8125rem;
         line-height: 1.4;
+        white-space: nowrap;
     }
     .kill-tag.is-suspicious {
         border-color: var(--ink);

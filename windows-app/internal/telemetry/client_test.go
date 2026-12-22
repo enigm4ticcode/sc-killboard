@@ -3,8 +3,8 @@ package telemetry
 import (
 	"bytes"
 	"context"
-	"errors"
 	"reflect"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -34,8 +34,14 @@ func watch(t *testing.T, address string, passphrase func() string) *watcher {
 	t.Helper()
 	w := &watcher{}
 	client := &Client{
-		Address:    address,
-		Passphrase: passphrase,
+		Address: address,
+		Passphrases: func() []string {
+			if one := passphrase(); one != "" {
+				return []string{one}
+			}
+
+			return nil
+		},
 		OnState: func(s State) {
 			w.mu.Lock()
 			defer w.mu.Unlock()
@@ -148,26 +154,72 @@ func TestClientAsksForThePassphraseAgainUntilItFits(t *testing.T) {
 
 // The game refuses a wrong passphrase every time. Asking again and again would only cost it time.
 func TestClientSendsARefusedPassphraseOnce(t *testing.T) {
-	defer func(first, last time.Duration) { firstRetry, lastRetry = first, last }(firstRetry, lastRetry)
-	firstRetry, lastRetry = time.Millisecond, 5*time.Millisecond
 	game := &fakegame.Telemetry{Passphrase: "new"}
+	address, err := game.Start("127.0.0.1:0", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var mu sync.Mutex
+	var states []State
+	looks := 0
+	client := &Client{
+		Address: address, OnSnapshot: func(Snapshot) {},
+		OnState:     func(s State) { mu.Lock(); defer mu.Unlock(); states = append(states, s) },
+		Passphrases: func() []string { mu.Lock(); defer mu.Unlock(); looks++; return []string{"old", "older"} },
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { defer close(done); _ = client.Run(ctx) }()
+	defer func() { cancel(); <-done }()
+	until := func(what string, reached func() bool) {
+		t.Helper()
+		for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+			mu.Lock()
+			ok := reached()
+			mu.Unlock()
+			if ok {
+				return
+			}
+		}
+		t.Fatalf("never: %s; %v after %d looks", what, states, looks)
+	}
+
+	until("ten looks", func() bool { return looks >= 10 })
+	mu.Lock()
+	if !slices.Equal(states, []State{Locked}) {
+		t.Errorf("got %v, want one refusal for both together", states)
+	}
+	mu.Unlock()
+
+	// The game goes away, and that is no refusal any more.
+	game.Stop()
+	until("off", func() bool { return states[len(states)-1] == Off })
+}
+
+// A player made a new passphrase in the game, and an older one is still in user.cfg.
+func TestClientTriesTheOtherPassphraseWhenTheGameRefusesOne(t *testing.T) {
+	game := &fakegame.Telemetry{Passphrase: "new"}
+	game.Show(fakegame.Frame40(gladius))
 	address, err := game.Start("127.0.0.1:0", true)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer game.Stop()
 
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-	defer cancel()
-	refused, looks := 0, 0
-	client := &Client{Address: address, OnSnapshot: func(Snapshot) {}, OnState: func(State) { refused++ }, Passphrase: func() string {
-		if looks++; looks == 20 {
-			cancel()
+	states := make(chan State, 100)
+	client := &Client{Address: address, OnSnapshot: func(Snapshot) {}, OnState: func(s State) { states <- s }, Passphrases: func() []string { return []string{"old", "new"} }}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { defer close(done); _ = client.Run(ctx) }()
+	defer func() { cancel(); <-done }()
+	select {
+	case state := <-states:
+		if state != Live && state != Waiting {
+			t.Fatalf("got %v first", state)
 		}
-		return "old"
-	}}
-	if err := client.Run(ctx); !errors.Is(err, context.Canceled) || refused != 1 {
-		t.Fatalf("%v; asked the game %d times", err, refused)
+	case <-time.After(10 * time.Second):
+		t.Fatal("no answer")
 	}
 }
 

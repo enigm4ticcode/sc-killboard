@@ -324,6 +324,34 @@ func TestSeveralKillsTheSiteTripsOverDoNotHoldUpTheOthers(t *testing.T) {
 	})
 }
 
+// While the site is down, every kill looks like one it trips over. Once it is back, none of them waits for long.
+func TestGoodKillsAreSentSoonAfterTheSiteWasDown(t *testing.T) {
+	for _, outage := range []time.Duration{2 * time.Minute, time.Hour} {
+		var began time.Time
+		down := func(reports []api.Report) ([]api.Result, error) {
+			if began.IsZero() {
+				began = time.Now()
+			}
+			if time.Since(began) < outage {
+				return nil, &api.StatusError{Status: 503}
+			}
+
+			return status("recorded")(reports)
+		}
+		deliver(t, slices.Repeat([]func([]api.Report) ([]api.Result, error){down}, 1000), func(s *Sender, requests func() []string) {
+			var kills []api.Report
+			for n := range 20 {
+				kills = append(kills, kill("a", n+1))
+			}
+			add(t, s, kills...)
+			time.Sleep(outage + 2*lastRetry + time.Minute)
+			if left := keys(s.Queue.Waiting()); len(left) != 0 {
+				t.Fatalf("after %v: %q still wait after %d requests", outage, left, len(requests()))
+			}
+		})
+	}
+}
+
 func TestKillsTooOldForTheSiteAreGivenUp(t *testing.T) {
 	deliver(t, []func([]api.Report) ([]api.Result, error){failing(api.ErrUnauthorized)}, func(s *Sender, requests func() []string) {
 		var givenUp []string

@@ -157,7 +157,7 @@ return [
     'kill.unconfirmed' => 'Sin confirmar',
     'kill.suspicious' => 'Sospechoso',
     'kill.unconfirmed_note' => 'Este derribo está sin confirmar: por ahora solo lo ha notificado una de las partes. Un derribo queda confirmado cuando las apps de los dos pilotos lo han notificado: la de quien derriba como derribo y la del dueño de la nave como pérdida. Ocurre automáticamente. Si uno de los dos no usa la app, el derribo se queda sin confirmar.',
-    'kill.suspicious_note' => 'Este derribo se marcó automáticamente como «Sospechoso». Cuenta en los totales, pero no aparece en ninguna de las dos clasificaciones. Si crees que es un error, escribe a {contact}.',
+    'kill.suspicious_note' => 'Este derribo se marcó automáticamente como «Sospechoso». Cuenta en los totales, pero no entre los derribos confirmados, y no aparece en ninguna de las dos clasificaciones. Si crees que es un error, escribe a {contact}.',
     'kill.killer' => 'Atribuido a',
     'kill.victim' => 'Nave de',
     'kill.flying' => 'a bordo de su {ship}',

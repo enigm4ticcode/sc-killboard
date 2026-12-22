@@ -343,10 +343,17 @@ func (e *Engine) followGame() {
 			path := e.findLog(installs)
 			if tailer == nil || tailer.Path() != path {
 				tailer, failures, searchedFor = gamelog.NewTailer(path), 0, ""
+				// The first start of the app offers the telemetry, and for that it needs the version.
+				tailer.OnHeader = func(entry gamelog.Entry) {
+					e.mu.Lock()
+					e.tracker.Log(entry)
+					e.mu.Unlock()
+				}
 				e.newLog(path)
 			}
 
 			running := e.options.GameRunning()
+			tailer.GameRuns = running
 			e.mu.Lock()
 			e.gameRunning = running
 			if !running {
@@ -437,7 +444,8 @@ func (e *Engine) telemetryGoneTooLong() bool {
 // telemetry, or was never asked, and may switch it on later.
 func (e *Engine) giveUpTelemetry() {
 	e.mu.Lock()
-	e.telemetryQuiet = !e.telemetryOn
+	// The person may have switched it on in this very moment. Then it answers from the game's next start.
+	e.telemetryQuiet = !e.telemetryOn || e.restartNeeded()
 	quiet := e.telemetryQuiet
 	e.mu.Unlock()
 	if quiet {
@@ -628,15 +636,15 @@ func (e *Engine) startTelemetry() context.CancelFunc {
 	client := &telemetry.Client{
 		Address: e.options.TelemetryAddress,
 		Every:   frameEvery,
-		Passphrase: func() string {
+		Passphrases: func() []string {
 			e.mu.Lock()
 			folder := e.gameFolder
 			e.mu.Unlock()
 			if folder == "" {
-				return ""
+				return nil
 			}
 
-			return game.TelemetryPassphrase(folder)
+			return game.TelemetryPassphrases(folder)
 		},
 		OnState: setState,
 		OnSnapshot: func(s telemetry.Snapshot) {

@@ -506,6 +506,16 @@ it('takes nothing a stranger reported in the name of a pilot for the pilot\'s ow
     expect(suspicions())->toBe([false, false, true, false]);
 });
 
+it('gives a pilot no fresh start for deleting the account', function (): void {
+    config(['killboard.counting.most_in_a_day' => 1]);
+    [$before, $after] = User::factory(2)->create()->all();
+    reportKills($before, VEX, destroyed(['vehicle_id' => '900000000201', 'destroyed_at' => '2026-12-03T06:00:00.000Z']))->assertOk();
+    $before->delete();
+    reportKills($after, VEX, destroyed(['vehicle_id' => '900000000202', 'destroyed_at' => '2026-12-03T07:00:00.000Z']))->assertOk();
+
+    expect(suspicions())->toBe([false, true]);
+});
+
 it('judges the kills of a pilot again when an earlier one turns out to be another pilot\'s', function (): void {
     config(['killboard.counting.most_in_a_day' => 1]);
     $users = usersOfThePilots();
@@ -991,8 +1001,9 @@ it('follows a pilot who changed the name, with the kills and the losses', functi
     expect(Kill::query()->where('vehicle_id', '900000000201')->sole())->standing->toBe(KillStanding::Counted)->killer->name->toBe('Vex_Renamed');
 });
 
-it('leaves the kills of a removed pilot without a name when the pilot comes back with a new one', function (): void {
-    $vex = User::factory()->create();
+it('leaves the kills and losses of a removed pilot without a name when the pilot comes back with a new one', function (): void {
+    [$vex, $maru] = User::factory(2)->create()->all();
+    reportKills($maru, MARU, destroyed(['vehicle_id' => '900000000204', 'owner_id' => VEX['game_id'], 'killer' => MARU]))->assertOk();
     reportKills($vex, VEX, destroyed(['vehicle_id' => '900000000201']))->assertOk();
     app(Moderation::class)->anonymize(Player::findByName('Sample_Vex'));
     // The app is still running, and what it says goes on being about a pilot without a name.
@@ -1000,7 +1011,8 @@ it('leaves the kills of a removed pilot without a name when the pilot comes back
     reportKills($vex, ['name' => 'Vex_Renamed', 'game_id' => VEX['game_id']], destroyed(['vehicle_id' => '900000000203', 'owner_id' => '0']))->assertOk();
 
     expect(Kill::query()->with('killer')->whereIn('vehicle_id', ['900000000201', '900000000202'])->get()->pluck('killer.name')->unique()->all())
-        ->toBe([Player::query()->whereNotNull('removed_key')->sole()->name]);
+        ->toBe([Player::query()->whereNotNull('removed_key')->sole()->name])
+        ->and(Kill::query()->with('victim')->where('vehicle_id', '900000000204')->sole()->victim->removed_key)->not->toBeNull();
 });
 
 it('treats names the same in upper and lower case', function (): void {

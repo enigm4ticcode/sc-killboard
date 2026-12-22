@@ -6,13 +6,16 @@ use App\Models\Player;
 use App\Models\User;
 use App\Providers\AppServiceProvider;
 use App\Services\Board;
+use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Database\LazyLoadingViolationException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
+use Illuminate\Http\Request as HttpRequest;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
 
 /*
@@ -109,6 +112,16 @@ it('gives an error page its texts even when the request never reached the page',
         ->where('again', null)
         ->where('messages', fn ($messages) => ($messages['error.404_title'] ?? null) === trans('site', locale: 'de')['error.404_title']));
 })->with(['/no-such-page', '/kills/1']);
+
+it('sends nobody to another site to try again', function () {
+    config(['inertia.ssr.enabled' => false, 'app.debug' => false]);
+    Route::fallback(fn () => abort(503))->middleware('web');
+    $request = HttpRequest::create('/');
+    $request->server->set('REQUEST_URI', '//example.com/made-up-error');
+
+    TestResponse::fromBaseResponse($this->app->make(Kernel::class)->handle($request))->assertStatus(503)
+        ->assertInertia(fn (AssertableInertia $page) => $page->where('again', '/example.com/made-up-error'));
+});
 
 it('says where to try again only when that can help', function (int $status, ?string $again) {
     config(['inertia.ssr.enabled' => false, 'app.debug' => false]);

@@ -159,7 +159,9 @@ class Pilots
                 $query->whereNull('victim_id');
 
                 if ($confirmed) {
-                    $query->orWhere('victim_id', '!=', $player->id);
+                    // What a pilot lost who was taken off the board stays without a name, too.
+                    $query->orWhere(fn (Builder $query) => $query->where('victim_id', '!=', $player->id)
+                        ->whereHas('victim', fn (Builder $victim) => $victim->whereNull('removed_key')));
                 }
             });
 

@@ -980,7 +980,7 @@ class Board
      * board, one that was made before that is not shown for longer than a minute. Otherwise the first visitor in ten
      * minutes would be led to a kill that is gone. No answer is made more than once a minute for it, however often
      * kills come and go. The old one stays until the new one is there, so whoever comes meanwhile gets the old one
-     * instead of making a new one too.
+     * instead of making a new one too. The old one is also what a visitor gets when making the new one fails.
      *
      * @template T of array
      *
@@ -994,10 +994,10 @@ class Board
 
         if ($kept['madeAt'] <= min((int) $this->cache()->get(self::KILL_LEFT_KEY), now()->getTimestamp() - self::cacheSeconds()[0])) {
             // Stored the way flexible() does it, which has no way to replace what is still good for it.
-            $made = $this->cache()->lock("{$key}.lock", 30)->get(fn (): array => tap($make(), fn (array $made): bool => $this->cache()->putMany([
+            $made = rescue(fn (): mixed => $this->cache()->lock("{$key}.lock", 30)->get(fn (): array => tap($make(), fn (array $made): bool => $this->cache()->putMany([
                 $key => $made,
                 CacheRepository::FLEXIBLE_CREATED_KEY_PREFIX.$key => now()->getTimestamp(),
-            ], self::cacheSeconds()[1])));
+            ], self::cacheSeconds()[1]))));
             $kept = is_array($made) ? $made : $kept;
         }
 

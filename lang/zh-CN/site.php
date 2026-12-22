@@ -143,7 +143,7 @@ return [
     'kill.unconfirmed' => '未确认',
     'kill.suspicious' => '可疑',
     'kill.unconfirmed_note' => '这次击杀尚未确认：目前只有一方上报。双方飞行员的应用都上报后，击杀才算确认：击杀方的应用上报为击杀，飞船所有者的应用上报为损失。这会自动完成。如果其中一方没有使用应用，这次击杀会一直显示为未确认。',
-    'kill.suspicious_note' => '这次击杀被自动标记为“可疑”。它计入总数，但不会出现在任何一个排行榜上。如果你认为标记有误，请写信至 {contact}。',
+    'kill.suspicious_note' => '这次击杀被自动标记为“可疑”。它计入总数，但不计入已确认的击杀，也不会出现在任何一个排行榜上。如果你认为标记有误，请写信至 {contact}。',
     'kill.killer' => '击杀归属',
     'kill.victim' => '飞船所有者',
     'kill.flying' => '驾驶 {ship}',

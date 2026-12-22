@@ -15,7 +15,7 @@ const ROWS: (keyof Activity)[] = ['kills', 'pilots', 'organizations', 'ships', '
             <div v-for="row in ROWS" :key="row" class="flex items-baseline justify-between gap-4 border-t border-seam py-2 first:border-t-0 last:pb-0">
                 <dt>{{ t(`activity.${row}`) }}</dt>
                 <dd class="text-right">
-                    <span class="display text-xl" :class="{ 'text-kill': row === 'kills' }">{{ number(activity[row]) }}</span>
+                    <span class="display text-xl whitespace-nowrap" :class="{ 'text-kill': row === 'kills' }">{{ number(activity[row]) }}</span>
                     <span v-if="row === 'kills'" class="block text-[0.9063rem] leading-tight text-ink-2">{{ n('confirmed.kills', activity.confirmed) }}</span>
                 </dd>
             </div>

@@ -909,6 +909,54 @@ func TestARefusedPassphraseIsNoSilence(t *testing.T) {
 	p.until(t, "telemetry after the restart", func(s Status) bool { return s.Telemetry.State == telemetry.Waiting && s.Problem == nil })
 }
 
+// The app may be opened while the game loads. Then the logs before this one can be those of another pilot.
+func TestTheAppIsOpenedWhileTheGameLoads(t *testing.T) {
+	b := newBoard(t)
+	p := startPC(t, b, func(o *Options) { o.GameRunning = func() bool { return true } })
+	p.connect(t, b)
+	log := install(t, p, "LIVE")
+	backUp(t, log, "Game 1.log", eveningOf(fakegame.Maru, 3*time.Hour), time.Now().Add(-2*time.Hour))
+	now := time.Now()
+	write(t, log, fakegame.Header(now, "LIVE", fakegame.Version4, "sc-alpha-4.10.0")+fakegame.Line(now, fakegame.Mode("SC_Frontend")))
+	signal(p.look)
+
+	// Known at once, because the first start of the app offers the telemetry by it.
+	status := p.until(t, "the version is known", func(s Status) bool { return s.GameLog.Version != "" && s.Telemetry.CanSwitchOn })
+	if status.Pilot != nil || len(status.Kills) != 0 {
+		t.Fatalf("got %+v and %+v", status.Pilot, status.Kills)
+	}
+	write(t, log, fakegame.Line(now, fakegame.Login(fakegame.Vex))+fakegame.Line(now, fakegame.Mode("SC_Default")))
+	status = p.until(t, "the pilot is known", func(s Status) bool { return s.Pilot != nil })
+	if status.Pilot.Name != "Sample_Vex" || len(status.Kills) != 0 || len(b.recorded()) != 0 {
+		t.Fatalf("got %+v, %+v and %+v", status.Pilot, status.Kills, b.recorded())
+	}
+}
+
+// A person leaves for the menu, closes the game and updates the app. The last log is that of the menu, and it may name
+// the program again. Nothing is starting then, so the evening's kills are read at once.
+func TestTheAppIsUpdatedRightAfterTheGame(t *testing.T) {
+	b := newBoard(t)
+	p := startPC(t, b, func(o *Options) { o.GameRunning = func() bool { return false } })
+	p.connect(t, b)
+	log := install(t, p, "LIVE")
+	now := time.Now()
+	backUp(t, log, "Game 1.log", eveningOf(fakegame.Vex, time.Hour), now.Add(-time.Minute))
+	write(t, log, fakegame.Header(now, "LIVE", fakegame.Version4, "sc-alpha-4.10.0")+fakegame.Line(now, fakegame.Mode("SC_Frontend")))
+	signal(p.look)
+	status := p.until(t, "the kill is sent", func(s Status) bool { return len(s.Kills) == 1 && allSent(s) })
+	if status.Pilot == nil || status.Pilot.Name != "Sample_Vex" {
+		t.Fatalf("got %+v", status.Pilot)
+	}
+}
+
+// eveningOf is the finished log of a pilot who started the game some time ago and destroyed one ship.
+func eveningOf(pilot fakegame.Pilot, ago time.Duration) string {
+	began := time.Now().Add(-ago)
+
+	return fakegame.Header(began, "LIVE", fakegame.Version4, "sc-alpha-4.10.0") + fakegame.Line(began, fakegame.Login(pilot)) +
+		fakegame.Line(began, fakegame.Mode("SC_Default")) + fakegame.Line(began.Add(time.Minute), fakegame.Destroyed(fakegame.OrrinCutty, fakegame.Orrin.ID, "Combat", pilot))
+}
+
 func TestAFolderOfTheGameTheAppMayNotWriteInto(t *testing.T) {
 	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
 		t.Skip("there the mode of a folder does not keep anybody from writing into it")

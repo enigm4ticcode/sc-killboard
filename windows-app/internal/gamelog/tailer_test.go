@@ -233,8 +233,10 @@ func TestTailerWaitsUntilTheGameHasStarted(t *testing.T) {
 		path = filepath.Join(t.TempDir(), "Game.log")
 		moved(t, path, "before.log", stamped(now.Add(-2*time.Hour), program, login, "a kill"), now.Add(-time.Hour))
 		write(t, path, stamped(began, program, menu), 0)
+		tailer = NewTailer(path)
+		tailer.GameRuns = true
 
-		return path, NewTailer(path)
+		return path, tailer
 	}
 
 	t.Run("the pilot logs in", func(t *testing.T) {
@@ -255,6 +257,21 @@ func TestTailerWaitsUntilTheGameHasStarted(t *testing.T) {
 	t.Run("a menu for a long time", func(t *testing.T) {
 		_, tailer := start(t, now.Add(-stillStarting-time.Second))
 		expect(t, texts(poll(t, tailer)), program, login, "a kill", "NEW", program, menu)
+	})
+	t.Run("the game is closed", func(t *testing.T) {
+		_, tailer := start(t, now)
+		tailer.GameRuns = false
+		expect(t, texts(poll(t, tailer)), program, login, "a kill", "NEW", program, menu)
+	})
+	t.Run("what the log says about the game", func(t *testing.T) {
+		_, tailer := start(t, now)
+		var told []any
+		tailer.OnHeader = func(entry Entry) { told = append(told, entry.Event) }
+		expect(t, poll(t, tailer))
+		expect(t, poll(t, tailer))
+		if !reflect.DeepEqual(told, []any{Installation{"LIVE"}}) {
+			t.Fatalf("got %+v", told)
+		}
 	})
 	t.Run("a line in two parts", func(t *testing.T) {
 		path, tailer := start(t, now)

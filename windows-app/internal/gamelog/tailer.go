@@ -49,6 +49,12 @@ type Tailer struct {
 	chunk    []byte
 	started  bool   // the logs before this one have been read
 	start    looker // what is known about this one until then
+
+	// GameRuns says whether the game is running. Only then it can still be starting.
+	GameRuns bool
+	// OnHeader gets what a log says about the game itself while Poll waits for the game to start. The lines come again
+	// once it reads them. It may be nil.
+	OnHeader func(Entry)
 }
 
 // NewTailer starts at the beginning of the game's current run, which can be several logs back: the app may be started,
@@ -88,7 +94,14 @@ func (t *Tailer) Poll(ctx context.Context, onNewLog func(), onLine func(line []b
 		if err := t.start.look(ctx, file); err != nil {
 			return err
 		}
-		if t.start.mayBeStarting() {
+		if t.GameRuns && t.start.mayBeStarting() {
+			for _, entry := range t.start.header {
+				if t.OnHeader != nil {
+					t.OnHeader(entry)
+				}
+			}
+			t.start.header = nil
+
 			return nil
 		}
 		t.readEarlier(ctx, t.start.glimpse, onNewLog, onLine)
@@ -208,6 +221,7 @@ func (g glimpse) mayBeStarting() bool {
 // looker gets a glimpse of a log. When the log grows, it goes on where it stopped.
 type looker struct {
 	glimpse
+	header []Entry // the channel and the version of the game
 	reader *Tailer // for its lines only; it has no file
 	offset int64
 }
@@ -231,8 +245,12 @@ func (seen *looker) look(ctx context.Context, log io.ReadSeeker) (err error) {
 		seen.login = seen.login || bytes.Contains(line, []byte("<AccountLoginCharacterStatus_Character>"))
 		seen.program = seen.program || bytes.Contains(line, []byte("> Executable: "))
 		if entry, ok := Parse(line); ok {
-			mode, isMode := entry.Event.(Mode)
-			seen.playing = seen.playing || isMode && mode.Rules != "SC_Frontend"
+			switch event := entry.Event.(type) {
+			case Installation, FileVersion, Branch:
+				seen.header = append(seen.header, entry)
+			case Mode:
+				seen.playing = seen.playing || event.Rules != "SC_Frontend"
+			}
 		}
 		if seen.login && seen.program {
 			enough()

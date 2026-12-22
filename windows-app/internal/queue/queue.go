@@ -178,6 +178,18 @@ func (q *Queue) postpone(reports []api.Report, until time.Time) {
 	}
 }
 
+// hasten makes postponed kills due at a time, unless they are before it.
+func (q *Queue) hasten(reports []api.Report, latest time.Time) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+
+	for _, report := range reports {
+		if q.postponed[report.Kill.Key].After(latest) {
+			q.postponed[report.Kill.Key] = latest
+		}
+	}
+}
+
 // clearPostponed makes every kill due.
 func (q *Queue) clearPostponed() {
 	q.mu.Lock()

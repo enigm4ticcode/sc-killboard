@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -224,7 +225,7 @@ func TestThePassphraseInUserCfg(t *testing.T) {
 	} {
 		folder := t.TempDir()
 		put(t, config, folder, "user.cfg")
-		if got := TelemetryPassphrase(folder); got != want {
+		if got := strings.Join(TelemetryPassphrases(folder), " or "); got != want {
 			t.Errorf("%q: got %q, want %q", config, got, want)
 		}
 	}
@@ -232,7 +233,7 @@ func TestThePassphraseInUserCfg(t *testing.T) {
 
 func TestTheGamesOwnOptions(t *testing.T) {
 	folder := t.TempDir()
-	if TelemetryPassphrase(folder) != "" || TelemetryEnabled(folder, "5.0") {
+	if len(TelemetryPassphrases(folder)) != 0 || TelemetryEnabled(folder, "5.0") {
 		t.Fatal("found options in an empty folder")
 	}
 
@@ -240,7 +241,7 @@ func TestTheGamesOwnOptions(t *testing.T) {
 		put(t, `<Attributes Version="55"><Attr name="Other" value="1"/>`+attributes+`</Attributes>`, folder, "USER", "Client", "0", "Profiles", "default", "attributes.xml")
 	}
 	options(`<Attr name="GameTelemetryEnabled" value="1"/><Attr name="GameTelemetryPassphrase" value="a&amp;b &quot;c&quot;"/>`)
-	if got := TelemetryPassphrase(folder); got != `a&b "c"` {
+	if got := TelemetryPassphrases(folder); !slices.Equal(got, []string{`a&b "c"`}) {
 		t.Fatalf("got %q", got)
 	}
 	if !TelemetryEnabled(folder, "sc-alpha-5.0.0") || TelemetryEnabled(folder, "sc-alpha-4.10.0") {
@@ -252,16 +253,20 @@ func TestTheGamesOwnOptions(t *testing.T) {
 	}
 
 	put(t, "server.game.telemetry.enabled = 1\r\nserver.game.telemetry.passphrase = made up\r\n", folder, "user.cfg")
-	if got := TelemetryPassphrase(folder); got != "made up" {
-		t.Fatalf("got %q, but user.cfg has the last word here too", got)
+	if got := TelemetryPassphrases(folder); !slices.Equal(got, []string{"made up", `a&b "c"`}) {
+		t.Fatalf("got %q, want that of user.cfg first and then the game's own", got)
+	}
+	put(t, "server.game.telemetry.passphrase = a&b \"c\"\r\n", folder, "user.cfg")
+	if got := TelemetryPassphrases(folder); !slices.Equal(got, []string{`a&b "c"`}) {
+		t.Fatalf("got %q, but it is the same one twice", got)
 	}
 	put(t, "server.game.telemetry.enabled = 1\r\n", folder, "user.cfg")
-	if got := TelemetryPassphrase(folder); got != `a&b "c"` {
+	if got := TelemetryPassphrases(folder); !slices.Equal(got, []string{`a&b "c"`}) {
 		t.Fatalf("got %q", got)
 	}
 
 	options(`<Attr name="GameTelemetryPassphrase" value="line&#10;break"/>`)
-	if got := TelemetryPassphrase(folder); got != "" {
+	if got := TelemetryPassphrases(folder); len(got) != 0 {
 		t.Fatalf("%q cannot go into a header", got)
 	}
 }

@@ -153,7 +153,7 @@ return [
     'kill.unconfirmed' => 'Unconfirmed',
     'kill.suspicious' => 'Suspicious',
     'kill.unconfirmed_note' => 'This kill is unconfirmed: so far only one side has reported it. A kill is confirmed once both pilots’ apps have reported it: the killer’s as a kill, the victim’s as a loss. That happens by itself. If one of them doesn’t use the app, the kill stays unconfirmed.',
-    'kill.suspicious_note' => 'This kill was marked “Suspicious” automatically. It counts in the totals, but on neither leaderboard. If you think that is a mistake, write to {contact}.',
+    'kill.suspicious_note' => 'This kill was marked “Suspicious” automatically. It counts in the totals, but not among the confirmed kills, and is on neither leaderboard. If you think that is a mistake, write to {contact}.',
     'kill.killer' => 'Credited to',
     'kill.victim' => 'Ship owned by',
     'kill.flying' => 'in their {ship}',

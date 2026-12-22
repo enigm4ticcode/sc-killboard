@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"slices"
 	"time"
 
 	"google.golang.org/grpc"
@@ -77,9 +78,10 @@ type Client struct {
 	// Address of the game's server. Only addresses on this computer are accepted.
 	Address string
 
-	// Passphrase is asked before every attempt, because the game can make a new one at any time. It may return
-	// "". The answer is only ever sent to Address, and one the game refused is not sent again.
-	Passphrase func() string
+	// Passphrases is asked before every attempt, because the game can make a new one at any time. It returns those that
+	// may be right, the likeliest first, or none. They are only ever sent to Address, and one the game refused is not
+	// sent again while the game answers.
+	Passphrases func() []string
 
 	// Every is the shortest time between two frames that are read; the frames in between are dropped before they
 	// are decoded. Zero means SampleEvery.
@@ -97,17 +99,24 @@ func (c *Client) Run(ctx context.Context) error {
 		return fmt.Errorf("telemetry is only read from this computer, not from %q", c.Address)
 	}
 
-	retry, refused := firstRetry, ""
+	retry, refused := firstRetry, map[string]bool{}
 	for ctx.Err() == nil {
-		passphrase := c.Passphrase()
-		if passphrase != "" && passphrase == refused {
-			// The game refuses it again until it is another one, so it is not asked. After a restart of the game, which
-			// may know this one, there is a new Client.
-			select {
-			case <-ctx.Done():
-			case <-time.After(lastRetry):
+		passphrase, isLast := "", true
+		if known := c.Passphrases(); len(known) > 0 {
+			left := slices.DeleteFunc(slices.Clone(known), func(one string) bool { return refused[one] })
+			if len(left) == 0 {
+				// The game refuses them again until there is another one, so it is only asked whether it is still there.
+				if !c.isThere(ctx) && ctx.Err() == nil {
+					clear(refused)
+					c.OnState(Off)
+				}
+				select {
+				case <-ctx.Done():
+				case <-time.After(lastRetry):
+				}
+				continue
 			}
-			continue
+			passphrase, isLast = left[0], len(left) == 1
 		}
 		received, err := c.stream(ctx, passphrase)
 		if ctx.Err() != nil {
@@ -115,10 +124,13 @@ func (c *Client) Run(ctx context.Context) error {
 		}
 
 		state := stateAfter(err)
-		c.OnState(state)
-		if refused = ""; state == Locked {
-			refused = passphrase
+		if state == Locked && passphrase != "" {
+			refused[passphrase] = true
+			if !isLast {
+				continue
+			}
 		}
+		c.OnState(state)
 		if received {
 			retry = firstRetry
 		}
@@ -131,6 +143,17 @@ func (c *Client) Run(ctx context.Context) error {
 	}
 
 	return ctx.Err()
+}
+
+// isThere tells whether the game still listens. It is told nothing.
+func (c *Client) isThere(ctx context.Context) bool {
+	connection, err := (&net.Dialer{Timeout: time.Second}).DialContext(ctx, "tcp", c.Address)
+	if err != nil {
+		return false
+	}
+	_ = connection.Close()
+
+	return true
 }
 
 func stateAfter(err error) State {

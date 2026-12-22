@@ -34,7 +34,7 @@ onMounted(() => {
             @error="failed = true"
         />
         <span v-else :aria-hidden="alt ? undefined : true" class="plate">
-            <span v-if="plain && !empty" class="text-sm text-ink-2">{{ t('ship.no_picture') }}</span>
+            <span v-if="plain && !empty" class="text-ink-2">{{ t('ship.no_picture') }}</span>
             <span v-else-if="!empty" class="display line-clamp-3">{{ ship.name }}</span>
         </span>
     </span>

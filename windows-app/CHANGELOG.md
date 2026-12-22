@@ -36,7 +36,8 @@ numbers keep to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - When the game refuses the saved passphrase, the app keeps saying that a restart of the game
   helps, instead of giving up on the telemetry after two minutes. It doesn't send the refused
   passphrase again and again.
-- A telemetry passphrase written into the game's `user.cfg` is found too.
+- A telemetry passphrase written into the game's `user.cfg` is found too. When the game's
+  options hold another one, the app tries both.
 - If you say yes to "Start with Windows" and close the window before the last step, the app
   does start with Windows now.
 - Kills the website can't take no longer hold up the kills after them.

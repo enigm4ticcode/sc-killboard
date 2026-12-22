@@ -10,6 +10,7 @@ use App\Services\Kills\KillIngestor;
 use App\Services\Kills\Moderation;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Queue;
 
 /*
@@ -301,7 +302,12 @@ it('takes a ship off the pages at once when the app that reported it as a kill s
 
 it('takes such a ship out of the places and the numbers of the front page within a minute, or at once when it was confirmed', function (bool $isConfirmed) {
     [$vex, $maru] = User::factory()->count(2)->create();
-    $shown = fn (): array => [$this->get('/')->inertiaProps('places'), $this->get('/')->inertiaProps('activity.kills')];
+    // Both from one visit: it has a second one's lists built, and the numbers would be right only then.
+    $shown = function (): array {
+        $page = $this->get('/');
+
+        return [$page->inertiaProps('places'), $page->inertiaProps('activity.kills')];
+    };
 
     // The only ship that was destroyed near Daymar.
     appTellsOfKill($maru, 'Test-Maru', '900000000101');
@@ -348,6 +354,20 @@ it('takes such a ship out of the numbers and the places of its star system and i
     $this->get('/systems/Stanton/Daymar')->assertNotFound();
     $this->travel(61)->seconds();
     expect($shown())->toBe([[1, 1, 1], ['/systems/Stanton/Cellin' => 1], 1]);
+});
+
+it('takes such a ship out of the numbers of its star system and its place at once when it was confirmed', function () {
+    [$vex, $maru, $orrin] = User::factory()->count(3)->create();
+    appTellsOfKill($orrin, 'Example_Orrin', '900000000102');
+    appTellsOfKill($maru, 'Test-Maru', '900000000101');
+    appTellsOfKill($vex, 'Sample_Vex', '900000000101');
+    $shown = fn (): array => [$this->get('/systems/Stanton')->inertiaProps('tally.all'), $this->get('/systems/Stanton/Daymar')->inertiaProps('tally.all')];
+
+    expect($shown())->toBe([['total' => 2, 'confirmed' => 1], ['total' => 2, 'confirmed' => 1]]);
+
+    appTellsOfKill($vex, 'Sample_Vex', '900000000101', atControls: true);
+
+    expect($shown())->toBe([['total' => 1, 'confirmed' => 0], ['total' => 1, 'confirmed' => 0]]);
 });
 
 it('takes such a ship out of the ships of the week and the leaderboard of confirmed kills at once when it was confirmed', function () {
@@ -417,6 +437,41 @@ it('makes a list once when several visitors come while it is being made, and sho
     });
 
     expect($kills())->toBe([])->and($meanwhile)->toBe([[1], 0]);
+});
+
+it('goes on showing a list when a new one cannot be made', function () {
+    $forged = appTellsOfKill(User::factory()->create(), 'Sample_Vex', '900000000101');
+    $kills = fn (): array => array_column($this->app->make(Board::class)->rankings('unconfirmed', 'week')['pilots'], 'kills');
+    expect($kills())->toBe([1]);
+    app(Moderation::class)->removeReports($forged->reports()->sole());
+    $this->travel(61)->seconds();
+    Exceptions::fake();
+    $isDown = true;
+    DB::beforeExecuting(function () use (&$isDown): void {
+        throw_if($isDown, RuntimeException::class, 'The database is away.');
+    });
+
+    expect($kills())->toBe([1]);
+    Exceptions::assertReported(RuntimeException::class);
+
+    $isDown = false;
+    expect($kills())->toBe([]);
+});
+
+it('leads nobody to a ship that is off the board because a false report was removed', function () {
+    [$forger, $vex] = User::factory()->count(2)->create();
+    Ship::factory()->create(['class_name' => 'RSI_Mantis']);
+    $kill = appTellsOfKill($forger, 'Test-Maru', '900000000101', killer: 'Example_Orrin');
+    // Vex had been at its controls, but the kill is listed as another pilot's.
+    appTellsOfKill($vex, 'Sample_Vex', '900000000101', atControls: true);
+    $links = fn (): array => array_column($this->get('/leaderboards')->inertiaProps('biggest'), 'url');
+    expect($links())->toBe(["/kills/{$kill->id}"]);
+
+    app(Moderation::class)->removeReports($kill->reports()->where('user_id', $forger->id)->sole());
+    expect($kill->fresh()->standing)->toBe(KillStanding::AtControls);
+    $this->travel(61)->seconds();
+
+    expect($links())->toBe([]);
 });
 
 it('leads nobody to a kill that was removed for longer than a minute', function () {

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf16"
@@ -89,22 +90,20 @@ func keep(path string, content []byte) error {
 	return errors.Join(err, file.Close())
 }
 
-// TelemetryPassphrase reads the passphrase of 5.x, or "". The game keeps it in the player's profile, and people who
-// switch the telemetry on in user.cfg write it there. Callers keep it in memory, send it to the game on this PC and
-// nowhere else, and never log it.
-func TelemetryPassphrase(folder string) string {
-	var passphrase string
+// TelemetryPassphrases reads the passphrases of 5.x that the game may want, the likeliest first. People who switch the
+// telemetry on in user.cfg write one there, and the game keeps the one it makes in the player's profile. When both are
+// there and differ, only the game knows which one it took. Callers keep them in memory, send them to the game on this PC
+// and nowhere else, and never log them.
+func TelemetryPassphrases(folder string) []string {
+	var found []string
 	if content, err := os.ReadFile(filepath.Join(folder, "user.cfg")); err == nil {
-		passphrase = readPassphrase(decodeConfig(content).text)
+		found = append(found, readPassphrase(decodeConfig(content).text))
 	}
-	if passphrase == "" {
-		passphrase = options(folder)[optionPassphrase]
-	}
-	if len(passphrase) > 128 || strings.ContainsFunc(passphrase, func(r rune) bool { return r < ' ' || r > '~' }) {
-		return ""
-	}
+	found = append(found, options(folder)[optionPassphrase])
 
-	return passphrase
+	return slices.DeleteFunc(slices.Compact(found), func(passphrase string) bool {
+		return passphrase == "" || len(passphrase) > 128 || strings.ContainsFunc(passphrase, func(r rune) bool { return r < ' ' || r > '~' })
+	})
 }
 
 // options reads the telemetry choices from the game's options file.

@@ -2,6 +2,7 @@
 
 namespace App\Services\Kills;
 
+use App\Enums\KillStanding;
 use App\Models\AppLink;
 use App\Models\Kill;
 use App\Models\KillReport;
@@ -47,9 +48,9 @@ class Moderation
     /**
      * Takes back everything the account behind this report has reported. Kills nobody else reported disappear; the
      * others become what the remaining reports say, and are confirmed only while the killer's app and the victim's app
-     * both still say so. Kills of the same pilots that were suspicious because of these are judged again. A ship that is off the board because the pilot credited with it had been at its controls
-     * (KillStanding::AtControls) stays off it while a remaining report says so, and is a kill again when the report
-     * that said it is among the removed ones.
+     * both still say so. Kills of the same pilots that were suspicious because of these are judged again. A ship that
+     * is off the board because the pilot credited with it had been at its controls (KillStanding::AtControls) stays off
+     * it while a remaining report says so, and is a kill again when the report that said it is among the removed ones.
      *
      * @return int how many kills disappeared
      */
@@ -62,8 +63,10 @@ class Moderation
         $pilots = collect();
         $places = collect();
 
-        [$removed, $players, $copies] = DB::transaction(function () use ($report, $pilots, $places): array {
+        [$removed, $hasLeft, $players, $copies] = DB::transaction(function () use ($report, $pilots, $places): array {
             $removed = 0;
+            // Whether a ship that stays is off the board now.
+            $hasLeft = false;
             $players = collect();
             $ships = collect();
             // From when to when each pilot lost kills on each server. What depends on them is judged once at the end.
@@ -75,7 +78,7 @@ class Moderation
             };
 
             $this->reportsOfTheSameAccount($report)->with('kill')->lazyById()->each(
-                function (KillReport $report) use (&$removed, &$gone, $players, $ships, $places, $note): void {
+                function (KillReport $report) use (&$removed, &$gone, &$hasLeft, $players, $ships, $places, $note): void {
                     $kill = $report->kill;
                     $players->push($report->killer_id, $kill->killer_id, $kill->victim_id);
                     $ships->push($kill->ship_id, $kill->killer_ship_id);
@@ -84,7 +87,9 @@ class Moderation
                     $report->delete();
 
                     if ($kill->reports()->exists()) {
+                        $wasOnTheBoard = $kill->standing !== KillStanding::AtControls;
                         array_map($note, [$kill, ...$this->merger->merge($kill)]);
+                        $hasLeft = $hasLeft || ($wasOnTheBoard && $kill->standing === KillStanding::AtControls);
 
                         return;
                     }
@@ -110,13 +115,13 @@ class Moderation
 
             PlaceSighting::query()->where('user_id', $report->user_id)->delete();
 
-            return [$removed, $players, $this->deleteUnused($players, $ships)];
+            return [$removed, $hasLeft, $players, $this->deleteUnused($players, $ships)];
         });
 
         // After everything is stored: had that failed, the pilots would still be there and their pictures gone.
         $copies->each(fn (string $hash) => $this->pictures->discard(Pictures::PILOTS, $hash));
 
-        $this->board->refresh(pilots: $players->concat($pilots)->unique(), places: $places, killsAreGone: $removed > 0);
+        $this->board->refresh(pilots: $players->concat($pilots)->unique(), places: $places, killsAreGone: $removed > 0 || $hasLeft);
 
         return $removed;
     }

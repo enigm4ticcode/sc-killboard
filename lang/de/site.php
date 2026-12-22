@@ -153,7 +153,7 @@ return [
     'kill.unconfirmed' => 'Unbestätigt',
     'kill.suspicious' => 'Verdächtig',
     'kill.unconfirmed_note' => 'Dieser Abschuss ist unbestätigt: Bisher hat ihn nur eine Seite gemeldet. Bestätigt ist ein Abschuss, sobald die Apps beider Piloten ihn gemeldet haben: die des Piloten, dem er gutgeschrieben wird, als Abschuss, die des Schiffsbesitzers als Verlust. Das passiert von selbst. Nutzt einer von beiden die App nicht, bleibt der Abschuss unbestätigt.',
-    'kill.suspicious_note' => 'Dieser Abschuss wurde automatisch als „Verdächtig“ markiert. Er zählt zu den Gesamtzahlen, steht aber in keiner der beiden Ranglisten. Wenn du das für einen Fehler hältst, schreib an {contact}.',
+    'kill.suspicious_note' => 'Dieser Abschuss wurde automatisch als „Verdächtig“ markiert. Er zählt zu den Gesamtzahlen, aber nicht zu den bestätigten Abschüssen, und steht in keiner der beiden Ranglisten. Wenn du das für einen Fehler hältst, schreib an {contact}.',
     'kill.killer' => 'Abschuss geht an',
     'kill.victim' => 'Schiff von',
     'kill.flying' => 'in einer {ship}',
