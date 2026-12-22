@@ -16,14 +16,15 @@ use Illuminate\Support\Carbon;
 
 /**
  * Updates a pilot's picture and organization from their public RSI profile. When RSI cannot be reached the
- * job is tried again and nothing that is stored changes.
+ * job is tried again, every hour for about ten hours, and nothing that is stored changes. Nothing else asks for a
+ * pilot who is named only once, so giving up early would leave them without a picture for good.
  *
  * RSI is asked at a pace (App\Services\Rsi\Pace). A job whose turn it is not yet goes back to the queue and
  * waits. That is no failure, so it has no limit of tries; only real failures are counted, by the attribute. It
  * is an attribute and no property because the release that still runs during a deploy has to be able to read
  * this job as well.
  */
-#[MaxExceptions(3)]
+#[MaxExceptions(12)]
 class RefreshPlayerProfile implements ShouldBeUnique, ShouldQueue
 {
     use Queueable;
@@ -31,7 +32,7 @@ class RefreshPlayerProfile implements ShouldBeUnique, ShouldQueue
     public int $tries = 0;
 
     /** @var list<int> */
-    public array $backoff = [60, 600];
+    public array $backoff = [60, 600, 3600];
 
     /** A day: the wait for a turn can be long, and until then no second job for the same pilot is needed. */
     public int $uniqueFor = 86400;

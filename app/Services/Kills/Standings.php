@@ -3,21 +3,28 @@
 namespace App\Services\Kills;
 
 use App\Enums\KillStanding;
+use App\Enums\ReporterRole;
 use App\Models\Kill;
 use Carbon\CarbonInterface;
-use Illuminate\Database\Eloquent\Collection;
+use DateTimeImmutable;
+use DateTimeZone;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
- * Decides which confirmed kills count. A kill is confirmed when the killer's app and the victim's app both sent it
- * (KillMerger). It still does not count when it is one too many: more ships than a pilot plausibly destroys within
- * ten minutes or a day, or one more ship of a victim whose ships the pilot destroyed again and again that day. That is
- * what invented kills look like, and kills two people, or one person with two accounts, arrange between them.
+ * Decides which leaderboard a kill is on. A kill is confirmed when the killer's app and the victim's app both sent it
+ * (KillMerger). Either way it is on no leaderboard, and called suspicious, when it is one too many: more ships than a
+ * pilot plausibly destroys in a while, or one more ship of a victim whose ships the pilot destroyed again and again.
+ * That is what invented kills look like, and kills two people, or one person with two accounts, arrange between them.
+ * The limits are in config/killboard.php and are told to nobody outside.
  *
- * A kill is judged by the confirmed kills of the same pilot in the 24 hours before it and by nothing else, so the
- * result can be made again at any time. A kill that arrives late, or changes, can change the ones up to a day after
- * it, which is why those are judged again. (A confirmed kill never just disappears: it has the reports of two
- * accounts, and loses its confirmation first.) Two reports at the very same moment can leave one of them a
- * step behind; the pilot's next kill within the day puts that right.
+ * A kill is only as good as who told it: both sides, or else the app of the pilot it is credited to, or else others
+ * alone. It is judged by the kills of the same pilot in the time before it that are told at least as well, and by
+ * nothing else. So nobody can make a pilot's own kills suspicious by crediting that pilot with invented ones, and the
+ * invented ones are caught all the same, whoever they name.
+ *
+ * The result can be made again at any time. A kill that arrives late, changes or disappears can change the ones after
+ * it, which is why those are judged again. Two reports at the very same moment can leave one of them a step behind;
+ * the pilot's next kill soon after puts that right.
  *
  * A ship the credited pilot blew up or crashed from its own controls (KillStanding::AtControls) is no kill, for as
  * long as the stored reports say so (KillMerger). Meanwhile it is never compared with anything: it is not one of the
@@ -30,6 +37,13 @@ class Standings
 
     private const int DAY = 86400;
 
+    /** How well a kill is told, from others alone to both sides. */
+    private const int BY_OTHERS = 1;
+
+    private const int BY_THE_KILLER = 2;
+
+    private const int BY_BOTH_SIDES = 3;
+
     /**
      * Gives a kill its standing after its reports were merged, and judges again the kills that depend on it.
      *
@@ -39,112 +53,156 @@ class Standings
      * @param  bool  $killerWasAtControls  whether the app of the pilot the kill is credited to says that this pilot
      *                                     had just let go of the ship's controls. Such a ship is no kill, confirmed
      *                                     or not
-     * @return list<Kill> the other kills that count or no longer count because of this one. The pages of their victims
-     *                    and places show them too, so whoever keeps pages has to hear of them: each knows its killer,
-     *                    its victim and its place, and little else
+     * @return list<Kill> the other kills that are suspicious or no longer suspicious because of this one. The pages of
+     *                    their victims and places show them too, so whoever keeps pages has to hear of them: each knows
+     *                    its killer, its victim and its place, and little else
      */
     public function settle(Kill $kill, bool $isConfirmed, array $before, bool $killerWasAtControls = false): array
     {
-        $standing = $before['standing'] ?? KillStanding::Unconfirmed;
-        $wasAtControls = $standing === KillStanding::AtControls;
-        $wasConfirmed = ! $wasAtControls && $standing !== KillStanding::Unconfirmed;
-        $isConfirmed = $isConfirmed && ! $killerWasAtControls;
-        $isSameStory = $before['killer_id'] === $kill->killer_id && $before['victim_game_id'] === $kill->victim_game_id;
-
-        if ($killerWasAtControls === $wasAtControls && $isConfirmed === $wasConfirmed && ($isSameStory || ! $isConfirmed)) {
-            return [];
-        }
-
-        // A kill that is not confirmed is not compared with anything, and neither is what its pilot did from the
-        // ship's own controls; a confirmed one counts until it is judged.
-        $kill->update(['standing' => match (true) {
+        $standing = match (true) {
             $killerWasAtControls => KillStanding::AtControls,
             $isConfirmed => KillStanding::Counted,
             default => KillStanding::Unconfirmed,
-        }]);
+        };
+        $previous = $before['standing'] ?? KillStanding::Unconfirmed;
+        $wasAtControls = $previous === KillStanding::AtControls;
+        $isSameStory = $before['killer_id'] === $kill->killer_id && $before['victim_game_id'] === $kill->victim_game_id;
 
-        $killers = [$isConfirmed ? $kill->killer_id : null, $wasConfirmed ? $before['killer_id'] : null];
-        $withNewStanding = [];
-
-        foreach (array_unique(array_filter($killers)) as $killerId) {
-            array_push($withNewStanding, ...$this->judgeFrom($kill->environment, $killerId, $kill->destroyed_at, $kill));
+        // Another report changes nothing about a kill that both sides had told before, nor about a ship that is no
+        // kill. It can about an unconfirmed kill: the killer's own app may have told it only now.
+        if (($killerWasAtControls && $wasAtControls) || ($standing->isConfirmed() && $previous->isConfirmed() && $isSameStory)) {
+            return [];
         }
 
-        return $withNewStanding;
+        // Clear of suspicion until it is judged, except that one that stays unconfirmed keeps what was found before.
+        $kill->update(['standing' => $standing, 'suspicion' => $standing === $previous ? $kill->suspicion : null]);
+
+        $killers = [$killerWasAtControls ? null : $kill->killer_id, $wasAtControls ? null : $before['killer_id']];
+        $changedWithIt = [];
+
+        foreach (array_unique(array_filter($killers)) as $killerId) {
+            array_push($changedWithIt, ...$this->judgeAgain($kill->environment, $killerId, $kill->destroyed_at, $kill->destroyed_at, $kill));
+        }
+
+        return $changedWithIt;
     }
 
     /**
-     * @param  Kill  $changed  told its new standing, because it is not read again from the database
-     * @return list<Kill> the other kills whose standing changed
+     * Judges the kills of a pilot that depend on what arrived, changed or disappeared between two moments: from the
+     * first one on, and as long after the second as the limits look back.
+     *
+     * An app brings up to 50 kills at a time and each of them comes here, so the kills are read as plain rows.
+     *
+     * @param  Kill|null  $changed  told its new standing, because it is not read again from the database
+     * @return list<Kill> the other kills that are suspicious or no longer suspicious now
      */
-    private function judgeFrom(string $environment, int $killerId, CarbonInterface $from, Kill $changed): array
+    public function judgeAgain(string $environment, int $killerId, CarbonInterface $from, CarbonInterface $to, ?Kill $changed = null): array
     {
         // A second more on both sides, because the database compares these without their milliseconds.
-        $kills = Kill::query()
-            ->where('environment', $environment)
+        $rows = Kill::query()->onTheBoard()
+            ->whereIn('environment', in_array($environment, Kill::REAL_SERVERS, true) ? Kill::REAL_SERVERS : [$environment])
             ->where('killer_id', $killerId)
-            ->whereNotIn('standing', [KillStanding::Unconfirmed, KillStanding::AtControls])
-            ->whereBetween('destroyed_at', [$from->copy()->subSeconds(self::DAY + 1), $from->copy()->addSeconds(self::DAY + 1)])
+            ->whereBetween('destroyed_at', [$from->copy()->subSeconds(self::DAY + 1), $to->copy()->addSeconds(self::DAY + 1)])
             ->orderBy('destroyed_at')
             ->orderBy('id')
-            ->get(['id', 'destroyed_at', 'killer_id', 'victim_id', 'victim_game_id', 'system', 'place', 'standing']);
-        $withNewStanding = [];
+            ->select(['id', 'destroyed_at', 'killer_id', 'victim_id', 'victim_game_id', 'system', 'place', 'standing', 'suspicion'])
+            // The app of the account the pilot belongs to. Somebody else may have used the name before its owner came.
+            // Of a deleted account nobody knows whose it was, and deleting one must not give its pilot a fresh start.
+            ->withExists(['reports as is_told_by_killer' => fn (Builder $reports) => $reports
+                ->where('role', ReporterRole::Killer)->whereColumn('kill_reports.killer_id', 'kills.killer_id')
+                ->whereRaw('(kill_reports.user_id is null or kill_reports.user_id = (select players.user_id from players where players.id = kills.killer_id))')])
+            ->toBase()->get()->keyBy('id');
 
-        foreach ($kills as $position => $kill) {
-            if ($kill->destroyed_at->lessThan($from)) {
+        $judged = self::judge($rows->map(self::told(...))->values()->all());
+        $changedWithIt = [];
+
+        foreach ($rows as $id => $row) {
+            if (self::milliseconds($row->destroyed_at) < $from->getTimestampMs()) {
                 continue;
             }
 
-            $standing = self::judge($kills, $position);
-            $hasNewStanding = $kill->standing !== $standing;
+            $kill = $id === $changed?->id ? $changed : (new Kill)->newFromBuilder($row);
 
-            if ($hasNewStanding) {
-                $kill->update(['standing' => $standing]);
-            }
+            // Of an unconfirmed kill the standing says just that, and what was found stands beside it.
+            $kill->fill($kill->standing->isConfirmed()
+                ? ['standing' => $judged[$id]]
+                : ['suspicion' => $judged[$id] === KillStanding::Counted ? null : $judged[$id]]);
 
-            if ($kill->is($changed)) {
-                $changed->setAttribute('standing', $standing)->syncOriginalAttribute('standing');
-            } elseif ($hasNewStanding) {
-                $withNewStanding[] = $kill;
+            if ($kill->isDirty()) {
+                $kill->save();
+
+                if ($kill !== $changed) {
+                    $changedWithIt[] = $kill;
+                }
             }
         }
 
-        return $withNewStanding;
+        return $changedWithIt;
     }
 
     /**
-     * @param  Collection<int, Kill>  $kills  the confirmed kills of one pilot, the earliest first
+     * Each kill among those that are told at least as well.
+     *
+     * @param  list<array{id: int, time: int, victim: string, strength: int}>  $kills  of one pilot, the earliest first
+     * @return array<int, KillStanding> what each would be if it were confirmed, by its id
      */
-    private static function judge(Collection $kills, int $position): KillStanding
+    private static function judge(array $kills): array
     {
-        $kill = $kills[$position];
-        $inTenMinutes = $inADay = $ofThisVictim = 0;
+        $judged = [];
 
-        for ($earlier = $position; $earlier >= 0; $earlier--) {
-            $seconds = $kills[$earlier]->destroyed_at->diffInSeconds($kill->destroyed_at);
+        foreach ([self::BY_OTHERS, self::BY_THE_KILLER, self::BY_BOTH_SIDES] as $strength) {
+            $compared = array_values(array_filter($kills, fn (array $kill): bool => $kill['strength'] >= $strength));
+            $ofVictim = [];
+            // The first kills that are still within the time before the one that is looked at.
+            $inADay = $inTenMinutes = 0;
 
-            if ($seconds >= self::DAY) {
-                break;
+            foreach ($compared as $position => $kill) {
+                $ofVictim[$kill['victim']] = ($ofVictim[$kill['victim']] ?? 0) + 1;
+
+                for (; self::DAY * 1000 <= $kill['time'] - $compared[$inADay]['time']; $inADay++) {
+                    $ofVictim[$compared[$inADay]['victim']]--;
+                }
+
+                while (self::TEN_MINUTES * 1000 <= $kill['time'] - $compared[$inTenMinutes]['time']) {
+                    $inTenMinutes++;
+                }
+
+                if ($kill['strength'] === $strength) {
+                    $judged[$kill['id']] = match (true) {
+                        $ofVictim[$kill['victim']] > (int) config('killboard.counting.most_of_one_victim_in_a_day') => KillStanding::SameVictim,
+                        $position - $inTenMinutes + 1 > (int) config('killboard.counting.most_in_ten_minutes'),
+                        $position - $inADay + 1 > (int) config('killboard.counting.most_in_a_day') => KillStanding::TooMany,
+                        default => KillStanding::Counted,
+                    };
+                }
             }
-
-            $inADay++;
-            $inTenMinutes += $seconds < self::TEN_MINUTES ? 1 : 0;
-            $ofThisVictim += self::victim($kills[$earlier]) === self::victim($kill) ? 1 : 0;
         }
 
-        return match (true) {
-            $ofThisVictim > (int) config('killboard.counting.most_of_one_victim_in_a_day') => KillStanding::SameVictim,
-            $inTenMinutes > (int) config('killboard.counting.most_in_ten_minutes'),
-            $inADay > (int) config('killboard.counting.most_in_a_day') => KillStanding::TooMany,
-            default => KillStanding::Counted,
-        };
+        return $judged;
     }
 
     /**
-     * Whose ship it was: the pilot, so that a new number in the game does not make a new victim of the same one.
+     * What a stored kill is judged by. Whose ship it was is the pilot, so that a new number in the game does not make
+     * a new victim of the same one.
+     *
+     * @return array{id: int, time: int, victim: string, strength: int}
      */
-    private static function victim(Kill $kill): string
+    private static function told(object $row): array
     {
-        return $kill->victim_id === null ? "number {$kill->victim_game_id}" : "pilot {$kill->victim_id}";
+        return [
+            'id' => (int) $row->id,
+            'time' => self::milliseconds($row->destroyed_at),
+            'victim' => $row->victim_id === null ? "number {$row->victim_game_id}" : "pilot {$row->victim_id}",
+            'strength' => match (true) {
+                KillStanding::from($row->standing)->isConfirmed() => self::BY_BOTH_SIDES,
+                (bool) $row->is_told_by_killer => self::BY_THE_KILLER,
+                default => self::BY_OTHERS,
+            },
+        ];
+    }
+
+    private static function milliseconds(string $time): int
+    {
+        return (int) (new DateTimeImmutable($time, new DateTimeZone('UTC')))->format('Uv');
     }
 }

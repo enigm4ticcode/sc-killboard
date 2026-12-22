@@ -103,7 +103,7 @@ else
 fi
 get /build/assets/no-such-file.js
 expect_status "a missing build file is a 404" 404
-expect_no_header "the 404 is not kept by browsers" '^cache-control:.*immutable'
+expect_header "the 404 is kept by nobody" '^cache-control:.*no-store'
 
 for path in /.env /.git/config /index.php /frankenphp-worker.php /build/manifest.json; do
     get "$path"

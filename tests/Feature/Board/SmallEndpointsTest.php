@@ -9,10 +9,11 @@ use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
-it('tells open pages about the newest kill without a session', function () {
-    $kill = Kill::factory()->create();
+it('tells open pages without a session which version of the board is the latest', function () {
+    $this->withoutVite();
+    Kill::factory()->create();
 
-    $response = $this->get('/live')->assertOk()->assertExactJson(['latestId' => $kill->id]);
+    $response = $this->get('/live')->assertOk()->assertExactJson(['version' => $this->get('/kills')->inertiaProps('boardVersion')]);
 
     expect($response->headers->get('Cache-Control'))->toContain('public')->toContain('max-age=5')
         ->and($response->headers->getCookies())->toBe([]);

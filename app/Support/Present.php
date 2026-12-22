@@ -81,16 +81,20 @@ final class Present
             'placeUrl' => $kill->place === null ? null : self::placeUrl($kill->system, $kill->place),
             'testServer' => in_array($kill->environment, Kill::REAL_SERVERS, true) ? null : $kill->environment,
             'reports' => $kill->reports_count,
-            'standing' => $kill->standing->value,
+            // Pages say that a kill is suspicious and never why: whoever knows the limits stays just below them.
+            'standing' => $kill->isSuspicious() ? 'suspicious' : $kill->standing->value,
+            'confirmed' => $kill->standing->isConfirmed(),
         ];
     }
 
     /**
+     * A star system by itself, without a place, is told by having its own name as the place.
+     *
      * @return array{system: string|null, place: string, url: string|null, kills: int}
      */
-    public static function rankedPlace(?string $system, string $place, int $kills): array
+    public static function rankedPlace(?string $system, ?string $place, int $kills): array
     {
-        return ['system' => $system, 'place' => $place, 'url' => self::placeUrl($system, $place), 'kills' => $kills];
+        return ['system' => $system, 'place' => $place ?? (string) $system, 'url' => self::placeUrl($system, $place), 'kills' => $kills];
     }
 
     /**

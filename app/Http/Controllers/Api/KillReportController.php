@@ -15,8 +15,8 @@ class KillReportController extends Controller
     public function __invoke(KillReportRequest $request, KillIngestor $ingestor, DailyLimit $limit): JsonResponse
     {
         if ($limit->isReached($request->user())) {
-            // The app keeps the kills.
-            throw new TooManyRequestsHttpException(3600, 'This account has reported very many kills today. The app sends the rest later.');
+            // The app keeps the kills. Nothing here says that there is a limit, or which.
+            throw new TooManyRequestsHttpException(3600, 'The app sends the rest later.');
         }
 
         try {

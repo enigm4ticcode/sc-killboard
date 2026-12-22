@@ -1,15 +1,23 @@
 <?php
 
 use App\Console\Commands\BackUpDatabase;
+use App\Models\Kill;
 use App\Services\Backups\BackupStore;
+use App\Services\Backups\DatabaseDump;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Client\Request;
 use Illuminate\Process\PendingProcess;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Sleep;
+use Symfony\Component\Process\ExecutableFinder;
 
 beforeEach(function (): void {
     $this->travelTo('2026-12-24 18:15:00');
@@ -95,8 +103,60 @@ it('restores a copy after it has saved the present state', function (): void {
 
     $requests = Http::recorded(fn (Request $request): bool => str_contains($request->url(), 'r2.example.com'))->map(fn (array $pair): string => $pair[0]->method().' '.basename($pair[0]->url()));
     expect($requests->values()->all())->toBe(['PUT killboard-2026-12-24-181500.dump', 'GET killboard-2026-12-24-180000.dump']);
-    Process::assertRan(fn (PendingProcess $process): bool => $process->command[0] === 'pg_restore' && in_array('--single-transaction', $process->command, true));
+    Process::assertRan(fn (PendingProcess $process): bool => $process->command[0] === 'psql' && in_array('--single-transaction', $process->command, true));
+
+    // The script holds the whole database in plain text.
+    Process::assertRan(function (PendingProcess $process): bool {
+        $script = Arr::first($process->command, fn (string $argument): bool => str_starts_with($argument, '--file='));
+
+        return $process->command[0] === 'pg_restore' && $script !== null && ! file_exists(substr($script, 7));
+    });
 });
+
+it('brings a real copy back, also when a later release has added a table', function (): void {
+    $here = DB::connection()->getConfig();
+    $name = 'restore_'.getmypid();
+    config(['database.connections' => [
+        ...config('database.connections'),
+        // A connection of its own, because the one of the tests is inside a transaction.
+        'outside' => [...$here, 'name' => 'outside'],
+        'restored' => [...$here, 'name' => 'restored', 'database' => $name],
+    ]]);
+    $path = (string) tempnam(sys_get_temp_dir(), 'copy');
+    DB::connection('outside')->statement("create database {$name}");
+
+    try {
+        DB::setDefaultConnection('restored');
+        $this->artisan('migrate', ['--force' => true])->assertSuccessful();
+        $kill = Kill::factory()->create();
+        app(DatabaseDump::class)->write($path);
+
+        Schema::create('made_up_badges', function (Blueprint $table): void {
+            $table->id();
+            $table->foreignId('user_id')->constrained();
+        });
+        Kill::factory()->create();
+        app(DatabaseDump::class)->restore($path);
+
+        expect(Kill::query()->sole()->id)->toBe($kill->id)
+            ->and(Schema::hasTable('made_up_badges'))->toBeFalse()
+            ->and(DB::table('pg_extension')->where('extname', 'pg_trgm')->exists())->toBeTrue()
+            ->and(Schema::hasIndex('player_game_ids', ['player_id', 'environment']))->toBeTrue();
+
+        // The numbers of new rows go on where they were, and there is nothing left to migrate.
+        expect(Kill::factory()->create()->id)->toBeGreaterThan($kill->id);
+        $this->artisan('migrate', ['--force' => true])->expectsOutputToContain('Nothing to migrate')->assertSuccessful();
+    } finally {
+        DB::setDefaultConnection($here['name']);
+        DB::purge('restored');
+        DB::connection('outside')->statement("drop database {$name}");
+        DB::purge('outside');
+        File::delete($path);
+    }
+})->skip(
+    fn (): bool => DB::connection()->getDriverName() !== 'pgsql' || (new ExecutableFinder)->find('pg_dump') === null,
+    'Needs Postgres and its client programs.',
+);
 
 it('changes nothing without a yes, without a way back, or with a wrong name', function (): void {
     fakePostgres();
@@ -107,5 +167,5 @@ it('changes nothing without a yes, without a way back, or with a wrong name', fu
     $this->artisan('database:restore', ['name' => 'killboard-2026-12-24-180000.dump'])->expectsConfirmation($question, 'no')->assertFailed();
     $this->artisan('database:restore', ['name' => 'killboard-2026-12-24-180000.dump'])->expectsConfirmation($question, 'yes')->assertFailed();
 
-    Process::assertNotRan(fn (PendingProcess $process): bool => in_array('--clean', $process->command, true));
+    Process::assertNotRan(fn (PendingProcess $process): bool => $process->command[0] === 'psql');
 });

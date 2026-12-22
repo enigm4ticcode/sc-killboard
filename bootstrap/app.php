@@ -97,7 +97,13 @@ return Application::configure(basePath: dirname(__DIR__))
 
             if (in_array($status, [403, 404, 429], true) || (! config('app.debug') && in_array($status, [500, 503], true))) {
                 $shared = Inertia::getShared('messages') === null ? HandleInertiaRequests::shareForErrorPage() : [];
-                $page = Inertia::render('ErrorPage', [...$shared, 'status' => $status])->toResponse($request)->setStatusCode($status);
+                $page = Inertia::render('ErrorPage', [
+                    ...$shared,
+                    'status' => $status,
+                    // Where "try again" leads. Only what was asked for with GET can be asked for again with a link.
+                    // With two slashes in front it would be the address of another site.
+                    'again' => $request->isMethod('GET') && in_array($status, [429, 500, 503], true) ? '/'.ltrim($request->getRequestUri(), '/') : null,
+                ])->toResponse($request)->setStatusCode($status);
 
                 // How long to wait, as the rate limiter said it.
                 if ($status === 429 && $exception instanceof HttpExceptionInterface) {

@@ -87,8 +87,11 @@ http://:8080 {
 			file_server
 		}
 
-		# Nothing else in /build is for browsers, and a missing file there is no page.
+		# Nothing else in /build is for browsers, and a missing file there is no page. During a deploy the old machine
+		# is asked for files only the new one has. Without the header Cloudflare gives that answer to everybody for
+		# minutes and has browsers keep it for hours; with it, loading the page again is enough.
 		handle /build/* {
+			header Cache-Control "no-store"
 			respond 404
 		}
 

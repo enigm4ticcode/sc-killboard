@@ -2,12 +2,15 @@
 
 namespace App\Services\Kills;
 
+use App\Enums\ReporterRole;
 use App\Models\Kill;
+use App\Models\KillReport;
 use App\Models\Player;
 use App\Models\PlayerGameId;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Who is who: pilots by name, the account a pilot belongs to, and the numbers the game uses for pilots.
@@ -16,6 +19,8 @@ class Pilots
 {
     /** Pilots an account can have without showing that they are its own, so that nobody claims them all. */
     private const int UNPROVEN_PILOTS = 5;
+
+    public function __construct(private readonly Standings $standings) {}
 
     public function find(string $name): ?Player
     {
@@ -114,8 +119,10 @@ class Pilots
      * What the pilot's own app says is confirmed and replaces what was learned from somebody else's log;
      * what was learned never replaces anything. A pilot has one confirmed number on each server, the latest.
      *
-     * @return list<int> the pilots whose lost ships changed by this: the pilot, and whoever a ship was listed under
-     *                   before. Nobody when no kill got its victim's name
+     * An account that moves its number to a new name has renamed its pilot, and the kills go along with the losses.
+     *
+     * @return list<int> the pilots whose kills or lost ships changed by this: the pilot, and whoever a ship was listed
+     *                   under before. Nobody when no kill got another name
      */
     public function learn(string $environment, string $gameId, Player $player, bool $confirmed): array
     {
@@ -124,7 +131,15 @@ class Pilots
             ['player_id' => $player->id, 'confirmed_at' => $confirmed ? now() : null],
         );
 
+        $changed = [];
+
         if ($confirmed && $this->mayReplace($known, $player)) {
+            // The kills of a pilot who was taken off the board stay without a name.
+            if ($known->player_id !== $player->id && $known->player->user_id !== null && $known->player->user_id === $player->user_id
+                && $known->player->removed_key === null) {
+                $changed = $this->moveKills($environment, $known->player, $player);
+            }
+
             $isNew = $known->confirmed_at === null || $known->player_id !== $player->id;
             $known->update(['player_id' => $player->id, 'confirmed_at' => $isNew ? now() : $known->confirmed_at]);
         }
@@ -152,12 +167,50 @@ class Pilots
         $victims = (clone $kills)->distinct()->pluck('victim_id');
 
         if ($victims->isEmpty()) {
-            return [];
+            return $changed;
         }
 
         $kills->update(['victim_id' => $player->id]);
 
-        return [$player->id, ...$victims->filter()->values()->all()];
+        return array_values(array_unique([$player->id, ...$victims->filter()->all(), ...$changed]));
+    }
+
+    /**
+     * Gives the kills of a renamed pilot to the new name, on this server and only those that this account's own app
+     * reported as the killer: somebody who claims a name nobody has claimed must not carry its kills away. Every
+     * report of these kills that named the old pilot names the new one from now on. Otherwise the two sides would tell
+     * different stories, and the kill would lose its confirmation with the next report.
+     *
+     * @return list<int> the pilots whose pages changed
+     */
+    private function moveKills(string $environment, Player $old, Player $new): array
+    {
+        return DB::transaction(function () use ($environment, $old, $new): array {
+            $kills = Kill::query()->where('environment', $environment)->where('killer_id', $old->id)
+                ->whereHas('reports', fn (Builder $reports) => $reports
+                    ->where('user_id', $new->user_id)->where('role', ReporterRole::Killer)->where('killer_id', $old->id))
+                ->oldest('destroyed_at')
+                ->get(['id', 'destroyed_at']);
+
+            if ($kills->isEmpty()) {
+                return [];
+            }
+
+            foreach (array_chunk($kills->modelKeys(), 500) as $ids) {
+                Kill::query()->whereKey($ids)->update(['killer_id' => $new->id]);
+                KillReport::query()->whereIn('kill_id', $ids)->where('killer_id', $old->id)->update(['killer_id' => $new->id]);
+            }
+
+            $changed = [$old->id, $new->id];
+
+            foreach ([$old->id, $new->id] as $killerId) {
+                foreach ($this->standings->judgeAgain($environment, $killerId, $kills->first()->destroyed_at, $kills->last()->destroyed_at) as $kill) {
+                    $changed[] = $kill->victim_id;
+                }
+            }
+
+            return array_values(array_unique(array_filter($changed)));
+        });
     }
 
     /**

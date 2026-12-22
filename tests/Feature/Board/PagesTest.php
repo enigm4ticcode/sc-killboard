@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\KillStanding;
 use App\Enums\ReporterRole;
 use App\Enums\ShipKind;
 use App\Models\Kill;
@@ -12,6 +13,7 @@ use App\Services\Board;
 use App\Support\ClientIp;
 use Illuminate\Database\Eloquent\Factories\Sequence;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
@@ -33,16 +35,25 @@ function kills(int $count, array $attributes = []): void
     }
 }
 
+/**
+ * @return array{total: int, confirmed: int}
+ */
+function score(int $total, int $confirmed): array
+{
+    return ['total' => $total, 'confirmed' => $confirmed];
+}
+
 it('shows the home page without any kills', function () {
     $this->get('/')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
         ->component('Home', false)
         ->where('latest', null)
-        ->where('feed', ['data' => [], 'older' => null])
-        ->where('top', [])
+        ->where('feed', ['data' => [], 'older' => null, 'newest' => null])
+        ->where('top', ['unconfirmed' => [], 'confirmed' => []])
+        ->where('organizations', ['unconfirmed' => [], 'confirmed' => []])
         ->where('places', [])
         ->where('biggest', [])
-        ->where('activity', ['kills' => 0, 'pilots' => 0, 'organizations' => 0, 'ships' => 0, 'places' => 0])
-        ->where('latestId', 0)
+        ->where('activity', ['kills' => 0, 'confirmed' => 0, 'pilots' => 0, 'organizations' => 0, 'ships' => 0, 'places' => 0])
+        ->whereType('boardVersion', 'string')
         ->where('fleet', [])
         ->where('servers', 'unknown')
         ->where('release', ['version' => null, 'url' => null]));
@@ -82,7 +93,6 @@ it('sends a kill in the agreed shape and nothing private', function () {
     ]);
 
     $response = $this->get('/')->assertInertia(fn (AssertableInertia $page) => $page
-        ->where('latestId', $kill->id)
         ->where('latest', [
             'id' => $kill->id,
             'url' => "/kills/{$kill->id}",
@@ -108,12 +118,32 @@ it('sends a kill in the agreed shape and nothing private', function () {
             'testServer' => 'PTU',
             'reports' => 2,
             'standing' => 'counted',
+            'confirmed' => true,
         ]));
 
     expect($response->getContent())->not->toContain('100000000002')
         ->not->toContain($kill->vehicle_id)
         ->not->toContain($killer->user->discord_id);
 });
+
+it('says of a kill whether it is confirmed and whether it is suspicious, and never why', function (array $stored, string $standing, bool $confirmed) {
+    $kill = Kill::factory()->create($stored);
+
+    $page = $this->get("/kills/{$kill->id}")->assertOk();
+
+    expect($page->inertiaProps('kill.standing'))->toBe($standing)
+        ->and($page->inertiaProps('kill.confirmed'))->toBe($confirmed)
+        ->and($this->get('/')->inertiaProps('latest.standing'))->toBe($standing)
+        ->and(json_encode(Arr::except($page->inertiaProps(), 'messages')))->not->toContain('too_many')->not->toContain('same_victim')->not->toContain('limits');
+})->with([
+    'both apps reported it' => [['standing' => KillStanding::Counted], 'counted', true],
+    'one side alone' => [['standing' => KillStanding::Unconfirmed], 'unconfirmed', false],
+    'confirmed and over a limit' => [['standing' => KillStanding::TooMany], 'suspicious', true],
+    'confirmed and over another' => [['standing' => KillStanding::SameVictim], 'suspicious', true],
+    'unconfirmed and over a limit' => [['standing' => KillStanding::Unconfirmed, 'suspicion' => KillStanding::SameVictim], 'suspicious', false],
+    // The release that runs until the end of a deploy confirms a kill without touching the column it does not know.
+    'confirmed by the release before this one' => [['standing' => KillStanding::Counted, 'suspicion' => KillStanding::TooMany], 'counted', true],
+]);
 
 it('labels test servers but not the live and hotfix servers', function (string $environment, ?string $label) {
     Kill::factory()->create(['environment' => $environment]);
@@ -135,7 +165,7 @@ it('runs the same number of queries however many kills there are', function (str
     $few = $count();
     kills(20);
 
-    expect($count())->toBe($few)->and($few)->toBeLessThan(40);
+    expect($count())->toBe($few)->and($few)->toBeLessThan(65);
 })->with(['/', '/kills', '/leaderboards', '/kills?system=Stanton', '/systems/Stanton', '/systems/Stanton/Daymar']);
 
 it('does not ask the database again for a cached home page', function () {
@@ -162,7 +192,9 @@ it('pages through every kill exactly once, newest first', function (string $star
     while ($url !== null) {
         $feed = $this->get($url)->assertOk()->inertiaProps('feed');
         $seen = [...$seen, ...array_column($feed['data'], 'id')];
-        expect($feed['older'] ?? $start)->toStartWith($start);
+        expect($feed['older'] ?? $start)->toStartWith($start)
+            // An older page leads back to the first one, which stays what it was: the same list.
+            ->and($feed['newest'])->toBe($url === $start ? null : $start);
         $url = $feed['older'];
     }
 
@@ -228,7 +260,7 @@ it('shows one kill with others of the same pilot from around that time', functio
         ->component('KillShow', false)
         ->where('kill.id', $kill->id)
         ->where('kill.standing', 'counted')
-        ->where('limits', ['tenMinutes' => 15, 'day' => 60, 'sameVictim' => 5])
+        ->missing('limits')
         ->has('alsoToday', 1)
         ->where('alsoToday.0.id', $near->id));
 });
@@ -247,20 +279,20 @@ it('shows a pilot', function () {
     Kill::factory()->testServer()->create(['killer_id' => $pilot->id]);
     Kill::factory()->create(['victim_id' => $pilot->id]);
     $latestLoss = Kill::factory()->create(['victim_id' => $pilot->id, 'destroyed_at' => now()]);
-    // Listed, but in no number: only one of the two apps has sent these.
-    Kill::factory()->unconfirmed()->create(['killer_id' => $pilot->id, 'destroyed_at' => now()->subDays(6)]);
+    // Only one of the two apps has sent these.
+    Kill::factory()->unconfirmed()->create(['killer_id' => $pilot->id, 'place' => 'Yela', 'destroyed_at' => now()->subDays(6)]);
     Kill::factory()->unconfirmed()->create(['victim_id' => $pilot->id, 'destroyed_at' => now()->subDays(6)]);
 
     $this->get('/players/Sample_Vex')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
         ->component('PlayerShow', false)
         ->where('pilot.name', 'Sample_Vex')
-        ->where('tally', ['kills' => 3, 'losses' => 2, 'waiting' => 2])
-        ->has('marks', 2)
+        ->where('tally', ['kills' => score(4, 3), 'losses' => score(3, 2)])
+        ->has('marks', 3)
         ->where('marks.0.ship.name', 'Gladius')
         ->where('marks.0.count', 2)
         ->where('flown', fn ($flown) => count($flown) === 1 && $flown[0]['ship']['name'] === 'Arrow' && $flown[0]['count'] === 2)
         ->where('places', [
-            ['system' => 'Stanton', 'place' => 'Yela', 'url' => '/systems/Stanton/Yela', 'kills' => 2],
+            ['system' => 'Stanton', 'place' => 'Yela', 'url' => '/systems/Stanton/Yela', 'kills' => 3],
             ['system' => 'Stanton', 'place' => 'Daymar', 'url' => '/systems/Stanton/Daymar', 'kills' => 1],
         ])
         ->where('show', 'all')
@@ -306,10 +338,11 @@ it('shows an organization with the kills of its members', function () {
     $this->get('/organizations/TESTORG')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
         ->component('OrganizationShow', false)
         ->where('organization.sid', 'TESTORG')
-        ->where('tally', ['kills' => 2, 'losses' => 1])
+        ->where('tally', ['kills' => score(2, 2), 'losses' => score(1, 1)])
         ->has('pilots', 1)
         ->where('pilots.0.pilot.name', $member->name)
         ->where('pilots.0.kills', 2)
+        ->where('pilots.0.confirmed', 2)
         ->has('marks', 2)
         ->where('places.0.kills', 2)
         ->where('show', 'all')
@@ -370,10 +403,17 @@ it('shows how far somebody got with the app', function () {
         ->where('progress', ['connected' => false, 'firstKillUrl' => null]));
 
     $user->createToken('Test PC', ['report-kills']);
+    $reports = fn (Kill $kill, ReporterRole $role) => KillReport::query()->create(['kill_id' => $kill->id, 'user_id' => $user->id, 'role' => $role, 'key' => hash('sha256', (string) $kill->id), 'payload' => []]);
+    // A ship they lost, and one they saw somebody else destroy: no kills of theirs.
+    $reports(Kill::factory()->create(), ReporterRole::Victim);
+    $reports(Kill::factory()->create(), ReporterRole::Witness);
+
+    $this->actingAs($user)->get('/app')->assertInertia(fn (AssertableInertia $page) => $page
+        ->where('progress', ['connected' => true, 'firstKillUrl' => null]));
+
     [$older, $newer] = Kill::factory()->count(2)->create();
-    foreach ([$older, $newer] as $kill) {
-        KillReport::query()->create(['kill_id' => $kill->id, 'user_id' => $user->id, 'role' => ReporterRole::Killer, 'key' => hash('sha256', (string) $kill->id), 'payload' => []]);
-    }
+    $reports($older, ReporterRole::Killer);
+    $reports($newer, ReporterRole::Killer);
 
     $this->actingAs($user)->get('/app')->assertInertia(fn (AssertableInertia $page) => $page
         ->where('progress', ['connected' => true, 'firstKillUrl' => "/kills/{$newer->id}"]));
@@ -411,24 +451,22 @@ it('shows a ship its credited pilot blew up from its own controls nowhere', func
     $this->get("/kills/{$boarded->id}")->assertNotFound();
     $this->get('/systems/Pyro')->assertNotFound();
     $this->get('/systems/Pyro/Bloom')->assertNotFound();
-    $this->get('/live')->assertExactJson(['latestId' => $older->id]);
     $this->get('/')->assertInertia(fn (AssertableInertia $page) => $page
         ->where('latest.id', $newer->id)
-        ->where('latestId', $older->id)
         ->where('places', $daymar)
-        ->where('activity', ['kills' => 2, 'pilots' => 3, 'organizations' => 1, 'ships' => 2, 'places' => 1])
+        ->where('activity', ['kills' => 2, 'confirmed' => 2, 'pilots' => 1, 'organizations' => 1, 'ships' => 2, 'places' => 1])
         ->etc());
     $this->get('/kills')->assertInertia(fn (AssertableInertia $page) => $page->where('systems', ['Stanton'])->etc());
     // The organization of both pilots has the two kills of Vex and lost no ship: the two Maru lost are no kills.
-    $this->get('/leaderboards')->assertInertia(fn (AssertableInertia $page) => $page
+    $this->get('/leaderboards?kills=confirmed')->assertInertia(fn (AssertableInertia $page) => $page
         ->where('places', $daymar)->where('pilots.0.kills', 2)->where('organizations.0.kills', 2)->where('organizationLosses', [])->etc());
     $this->get("/kills/{$newer->id}")->assertInertia(fn (AssertableInertia $page) => $page->where('alsoToday', fn (Collection $kills): bool => $kills->pluck('id')->all() === [$older->id])->etc());
 
     expect($this->get('/search?q=bloom')->inertiaProps('places'))->toBe([])
-        ->and($this->get('/players/Sample_Vex')->inertiaProps('tally'))->toBe(['kills' => 2, 'losses' => 0, 'waiting' => 0])
-        ->and($this->get('/players/Test-Maru')->inertiaProps('tally'))->toBe(['kills' => 0, 'losses' => 0, 'waiting' => 0])
-        ->and($this->get('/organizations/TESTORG')->inertiaProps('tally'))->toBe(['kills' => 2, 'losses' => 0])
-        ->and($this->get('/ships/AEGS_Reclaimer')->inertiaProps('tally'))->toBe(['kills' => 0, 'losses' => 0]);
+        ->and($this->get('/players/Sample_Vex')->inertiaProps('tally'))->toBe(['kills' => score(2, 2), 'losses' => score(0, 0)])
+        ->and($this->get('/players/Test-Maru')->inertiaProps('tally'))->toBe(['kills' => score(0, 0), 'losses' => score(0, 0)])
+        ->and($this->get('/organizations/TESTORG')->inertiaProps('tally'))->toBe(['kills' => score(2, 2), 'losses' => score(0, 0)])
+        ->and($this->get('/ships/AEGS_Reclaimer')->inertiaProps('tally'))->toBe(['kills' => score(0, 0), 'losses' => score(0, 0)]);
 
     foreach (['/', '/kills', '/players/Sample_Vex', '/players/Sample_Vex?show=kills', '/organizations/TESTORG', '/organizations/TESTORG?show=kills'] as $url) {
         expect($listed($url))->toBe([$newer->id, $older->id]);
@@ -460,7 +498,7 @@ it('shows a ship with what it destroyed and how often it was lost', function () 
     $this->get('/ships/AEGS_Gladius')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
         ->component('ShipShow', false)
         ->where('ship.name', 'Gladius')
-        ->where('tally', ['kills' => 1, 'losses' => 2])
+        ->where('tally', ['kills' => score(1, 1), 'losses' => score(2, 2)])
         ->has('pilots', 1)
         ->where('pilots.0.pilot.name', 'Sample_Vex')
         ->where('places', [['system' => 'Stanton', 'place' => 'Yela', 'url' => '/systems/Stanton/Yela', 'kills' => 2]])
@@ -485,7 +523,7 @@ it('shows class names that go by one name on one page', function () {
 
     $this->get('/ships/ANVL_Carrack')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
         ->where('ship.url', '/ships/ANVL_Carrack')
-        ->where('tally', ['kills' => 1, 'losses' => 2])
+        ->where('tally', ['kills' => score(1, 1), 'losses' => score(2, 2)])
         ->where('pilots.0.kills', 2)
         ->where('places.0.kills', 2)
         ->has('feed.data', 3));
@@ -510,7 +548,7 @@ it('counts class names that go by one name as one ship in every list', function 
 
     $this->get('/')->assertInertia(fn (AssertableInertia $page) => $page
         ->where('ships', fn (Collection $ships): bool => $counts($ships->all()) === [$carracks, ['/ships/AEGS_Gladius', 2]])
-        ->where('top.0.marks', fn (Collection $marks): bool => $counts($marks->all()) === [$carracks, ['/ships/AEGS_Gladius', 2]])
+        ->where('top.confirmed.0.marks', fn (Collection $marks): bool => $counts($marks->all()) === [$carracks, ['/ships/AEGS_Gladius', 2]])
         ->where('biggest', fn (Collection $kills): bool => $kills->pluck('id')->all() === [$newest->id, Kill::query()->where('ship_id', $gladius->id)->max('id')])
         ->where('activity.ships', 2));
 
@@ -526,14 +564,19 @@ it('finds a ship in any spelling and no other', function () {
     $this->get('/ships/%00')->assertNotFound();
 });
 
-it('keeps the list in the link to older kills', function (string $url) {
+it('keeps the list in the links to older and to the newest kills', function (string $url) {
     config(['killboard.feed.per_page' => 1]);
     $organization = Organization::factory()->create(['spectrum_id' => 'TESTORG']);
     $pilot = Player::factory()->for($organization)->create(['name' => 'Sample_Vex']);
     $ship = Ship::factory()->create(['class_name' => 'AEGS_Gladius']);
     Kill::factory()->count(2)->create(['killer_id' => $pilot->id, 'killer_ship_id' => $ship->id]);
 
-    expect($this->get("{$url}?show=kills")->inertiaProps('feed.older'))->toStartWith("{$url}?show=kills&cursor=")
+    $older = $this->get("{$url}?show=kills")->inertiaProps('feed.older');
+
+    expect($older)->toStartWith("{$url}?show=kills&cursor=")
+        // And in the link back to the newest ones.
+        ->and($this->get($older)->inertiaProps('feed.newest'))->toBe("{$url}?show=kills")
+        ->and($this->get("{$url}?show=kills")->inertiaProps('feed.newest'))->toBeNull()
         ->and($this->get($url)->inertiaProps('feed.older'))->toStartWith("{$url}?cursor=");
 })->with(['/players/Sample_Vex', '/organizations/TESTORG', '/ships/AEGS_Gladius']);
 
@@ -548,7 +591,7 @@ it('shows a star system and a place in it, however new they are', function () {
         ->component('PlaceShow', false)
         ->where('system', ['name' => 'Castra', 'url' => '/systems/Castra'])
         ->where('place', null)
-        ->where('tally', ['day' => 1, 'week' => 2, 'all' => 3])
+        ->where('tally', ['day' => score(1, 1), 'week' => score(2, 2), 'all' => score(3, 3)])
         ->has('places', 2)
         ->where('places.0.kills', 2)
         ->has('pilots', 3)
@@ -559,10 +602,35 @@ it('shows a star system and a place in it, however new they are', function () {
     $this->get($this->get('/systems/Castra')->inertiaProps('places.0.url'))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
         ->where('place.name', 'Cascade & Sons Outpost #9')
         ->where('places', [])
-        ->where('tally', ['day' => 1, 'week' => 2, 'all' => 2])
+        ->where('tally', ['day' => score(1, 1), 'week' => score(2, 2), 'all' => score(2, 2)])
         ->has('feed.data', 2));
 
     expect($this->get('/systems/Pyro/Stanton%20Gateway')->inertiaProps('feed.data'))->toHaveCount(1);
+});
+
+it('sends other spellings of a star system and a place to the right one', function (string $path, ?string $right) {
+    Kill::factory()->unconfirmed()->create(['system' => 'Pyro', 'place' => 'Ruin Station']);
+
+    $answer = $this->get($path);
+
+    $right === null ? $answer->assertNotFound() : $answer->assertRedirect($right);
+})->with([
+    ['/systems/pyro', '/systems/Pyro'],
+    ['/systems/PYRO?cursor=5-5', '/systems/Pyro?cursor=5-5'],
+    ['/systems/pyro/ruin%20station', '/systems/Pyro/Ruin%20Station'],
+    ['/systems/Pyro/RUIN%20STATION', '/systems/Pyro/Ruin%20Station'],
+    ['/systems/pyr', null],
+    ['/systems/stanton/ruin%20station', null],
+]);
+
+it('sends nobody in a circle to a place whose last kill has just left the board', function () {
+    $kill = Kill::factory()->unconfirmed()->create(['system' => 'Pyro', 'place' => 'Ruin Station']);
+    // From now on both names are in lists that are kept for a while.
+    $this->get('/search?q=pyro')->assertOk();
+    $kill->update(['standing' => KillStanding::AtControls]);
+
+    $this->get('/systems/Pyro')->assertNotFound();
+    $this->get('/systems/Pyro/Ruin%20Station')->assertNotFound();
 });
 
 it('answers 404 for places without kills', function (string $path) {

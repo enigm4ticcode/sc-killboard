@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\KillStanding;
 use App\Models\AppLink;
 use App\Models\Kill;
 use App\Models\Player;
@@ -18,6 +19,9 @@ it('lists the pilots and the connected apps of this person only', function (): v
     Kill::factory()->count(2)->for($vex, 'killer')->create();
     Kill::factory()->for($vex, 'killer')->testServer()->create();
     Kill::factory()->for($vex, 'victim')->create();
+    Kill::factory()->unconfirmed()->for($vex, 'killer')->create();
+    Kill::factory()->for($vex, 'killer')->create(['standing' => KillStanding::TooMany]);
+    Kill::factory()->atControls()->for($vex, 'killer')->create();
 
     $token = $user->createToken('Test-PC', ['report-kills'])->accessToken;
     User::factory()->create()->createToken('Other-PC', ['report-kills']);
@@ -25,8 +29,8 @@ it('lists the pilots and the connected apps of this person only', function (): v
     $this->actingAs($user)->get('/account')->assertOk()->assertInertia(fn (Page $page) => $page
         ->component('Account', false)
         ->where('pilots', [
-            ['name' => 'Sample_Vex', 'url' => '/players/Sample_Vex', 'verified' => true, 'kills' => 2],
-            ['name' => 'Test-Maru', 'url' => '/players/Test-Maru', 'verified' => false, 'kills' => 0],
+            ['name' => 'Sample_Vex', 'url' => '/players/Sample_Vex', 'verified' => true, 'kills' => ['total' => 4, 'confirmed' => 2]],
+            ['name' => 'Test-Maru', 'url' => '/players/Test-Maru', 'verified' => false, 'kills' => ['total' => 0, 'confirmed' => 0]],
         ])
         ->where('apps', [[
             'id' => $token->id, 'name' => 'Test-PC', 'connectedAt' => $token->created_at->toJSON(), 'lastUsedAt' => null,
@@ -58,10 +62,21 @@ it('disconnects an app', function (): void {
     $this->withToken($token->plainTextToken)->getJson('/api/app/v1/session')->assertUnauthorized();
 });
 
+it('says that an app is disconnected when it was already', function (): void {
+    $user = User::factory()->create();
+    $token = $user->createToken('Test-PC', ['report-kills'])->accessToken;
+
+    foreach (['the first click', 'the second'] as $click) {
+        $this->actingAs($user)->delete("/account/apps/{$token->id}")
+            ->assertRedirect(route('account'))
+            ->assertSessionHas('status', 'app.disconnected');
+    }
+});
+
 it('does not disconnect an app of somebody else', function (): void {
     $token = User::factory()->create()->createToken('Other-PC', ['report-kills'])->accessToken;
 
-    $this->actingAs(User::factory()->create())->delete("/account/apps/{$token->id}")->assertNotFound();
+    $this->actingAs(User::factory()->create())->delete("/account/apps/{$token->id}")->assertRedirect(route('account'));
 
     expect(PersonalAccessToken::query()->count())->toBe(1);
 });

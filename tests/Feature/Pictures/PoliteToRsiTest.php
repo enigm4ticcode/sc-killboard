@@ -374,7 +374,7 @@ it('lets a look-up wait for its turn as often as it takes, and then does it', fu
         ->and(DB::table('failed_jobs')->count())->toBe(0);
 });
 
-it('gives up on a look-up that RSI failed three times, however often it waited before', function (): void {
+it('tries a look-up that fails again for hours, gives up in the end, and does not count the waiting as failures', function (): void {
     config()->set('queue.default', 'database');
     config()->set('killboard.rsi.requests_per_minute', 0);
     [$vex] = unknownPilots('Sample_Vex');
@@ -389,15 +389,15 @@ it('gives up on a look-up that RSI failed three times, however often it waited b
 
     config()->set('killboard.rsi.requests_per_minute', 10);
 
-    foreach ([1, 1, 0] as $stillQueued) {
+    foreach (range(1, 12) as $failure) {
         workOnce();
-        $this->travel(2)->hours();
+        $this->travel(61)->minutes();
 
-        expect(DB::table('jobs')->count())->toBe($stillQueued);
+        expect(DB::table('jobs')->count())->toBe($failure < 12 ? 1 : 0);
     }
 
     expect(DB::table('failed_jobs')->count())->toBe(1)
-        ->and(askedOfRsi())->toHaveCount(3);
+        ->and(askedOfRsi())->toHaveCount(12);
 });
 
 it('asks RSI nothing when the profile was looked up while the job was waiting in the queue', function (): void {

@@ -35,6 +35,7 @@
         <env name="DB_DATABASE" value=":memory:"/>
         <env name="DB_URL" value=""/>
         <env name="INERTIA_SSR_ENABLED" value="false"/>
+        <env name="INERTIA_ENCRYPT_HISTORY" value="true"/>
         <env name="LOG_CHANNEL" value="null"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
