@@ -308,9 +308,9 @@ A visitor is counted by network address, IPv6 addresses by their `/64`.
 | `verify` | account | 6 | Verifying a pilot |
 
 Other limits, from [`config/killboard.php`](../config/killboard.php) and the code: 50 kills in a
-report; 100 RSI profile look-ups a day because of one account's reports; 50 look-ups a day of ships nobody has heard of, for all reports together;
-10 requests a minute to RSI from all machines together, and as many again only for people who
-verify a pilot.
+report; 100 RSI profile look-ups a day because of one account's reports; 50 look-ups a day of
+ships nobody has heard of, for all reports together; 10 requests a minute to RSI from all
+machines together, and as many again only for people who verify a pilot.
 
 The machine:
 
