@@ -6,7 +6,8 @@
 # writes dist/SC-Killboard-Setup-1.0.0.exe. A release builds it in two steps, so that the app can be signed before
 # the installer packs it:
 #
-#   build/build.sh app 1.0.0 https://killboard.example    writes the files the installer packs into dist/app/
+#   build/build.sh app 1.0.0 https://killboard.example    writes the files the installer packs into dist/app/:
+#                                                         the app and its uninstaller, which a release signs
 #   build/build.sh pack 1.0.0                             packs dist/app/ into dist/SC-Killboard-Setup-1.0.0.exe
 set -eu
 
@@ -36,7 +37,7 @@ case "$step" in
         exit 0
         ;;
     pack)
-        [ -f "dist/app/SC Killboard.exe" ] || { echo "dist/app/ has no app: run $0 app first" >&2; exit 1; }
+        [ -f "dist/app/SC Killboard.exe" ] && [ -f dist/app/uninstall.exe ] || { echo "dist/app/ has no app or no uninstaller: run $0 app first" >&2; exit 1; }
         docker build --file build/Dockerfile --build-context given=dist/app --build-arg APP_FILES=given-files --build-arg "VERSION=$version" --output type=local,dest=dist .
         ;;
 esac

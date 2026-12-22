@@ -84,6 +84,7 @@ const states: Record<string, State> = {
     'setup-searching': { ...first, account: ready.account, gameLog: { ...missing, state: 'searching' }, problem: null },
     'setup-find': { ...first, account: ready.account, gameLog: missing, problem: { code: 'game_not_found', url: '', optional: false } },
     'setup-telemetry': { ...first, account: ready.account, problem: { code: 'telemetry_off', url: '', optional: true } },
+    // The question whether to start with Windows comes first; answering it leads to the last step.
     'setup-ready': { ...first, account: ready.account, telemetry: ready.telemetry, problem: null },
     'setup-update': { ...first, problem: { code: 'update_required', url: 'https://killboard.invalid/app', optional: false }, update: offered({ forced: true }) },
     recording: { ...ready, mood: 'recording', telemetry: { state: 'live', switchedOn: true, canSwitchOn: false, ...both } },

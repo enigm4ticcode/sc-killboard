@@ -105,6 +105,7 @@ jobs:
     timeout-minutes: 20
     outputs:
       exe-sha256: ${{ steps.checksum.outputs.exe }}
+      uninstaller-sha256: ${{ steps.checksum.outputs.uninstaller }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build them
@@ -112,9 +113,11 @@ jobs:
           VERSION: ${{ needs.version.outputs.version }}
         run: windows-app/build/build.sh app "$VERSION" "$SITE"
       # The release's notes give it, so that anyone can build the app and compare (SECURITY.md).
-      - name: Note the app's checksum before signing
+      - name: Note the checksums of the app and its uninstaller before signing
         id: checksum
-        run: echo "exe=$(sha256sum 'windows-app/dist/app/SC Killboard.exe' | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "exe=$(sha256sum 'windows-app/dist/app/SC Killboard.exe' | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+          echo "uninstaller=$(sha256sum windows-app/dist/app/uninstall.exe | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app
@@ -122,12 +125,13 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # A release signs the app and the installer with Microsoft Artifact Signing, so that Windows names the publisher.
+  # A release signs the app, its uninstaller and the installer with Microsoft Artifact Signing, so that Windows names
+  # the publisher. The Microsoft Store also wants every program in an installer signed.
   # Only these two jobs use the environment "release": only tags windows-v* may use it, and its variables name the
   # Azure account. They sign in with a token that GitHub makes for the job, which Azure trusts through a federated
   # credential for this repository and this environment, so no secret is stored anywhere.
   sign-app:
-    name: Sign the app
+    name: Sign the app and its uninstaller
     if: startsWith(github.ref, 'refs/tags/windows-v')
     needs: app
     runs-on: windows-latest
@@ -148,13 +152,15 @@ jobs:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           # The app registration may only sign: it has no role on the subscription, so Azure lists none for it.
           allow-no-subscriptions: true
-      - name: Sign the app
+      - name: Sign the app and its uninstaller
         uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
         with:
           endpoint: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
           signing-account-name: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
           certificate-profile-name: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
-          files: ${{ github.workspace }}\app\SC Killboard.exe
+          files: |
+            ${{ github.workspace }}\app\SC Killboard.exe
+            ${{ github.workspace }}\app\uninstall.exe
           file-digest: SHA256
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
@@ -174,7 +180,7 @@ jobs:
       - name: Check the signature
         shell: pwsh
         run: |
-          foreach ($file in Get-Item 'app\SC Killboard.exe') {
+          foreach ($file in Get-Item 'app\SC Killboard.exe', 'app\uninstall.exe') {
             $signature = Get-AuthenticodeSignature $file.FullName
             if ($signature.Status -ne 'Valid') { throw "$($file.Name): the signature is $($signature.Status)" }
             "$($file.Name) has a valid signature." | Tee-Object -Append $env:GITHUB_STEP_SUMMARY
@@ -348,9 +354,10 @@ jobs:
           $site = ([uri]$env:SITE).Host
           Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" "`n0.0.0.0 $site`n0.0.0.0 www.$site"
           Clear-DnsClientCache
+      # A release's installer is signed, and so must be the programs it installs.
       - name: Install, start and uninstall it
         shell: pwsh
-        run: windows-app/build/test-installer.ps1 (Get-Item dist/*.exe).FullName
+        run: windows-app/build/test-installer.ps1 (Get-Item dist/*.exe).FullName -Signed:$${{ needs.sign-installer.result == 'success' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: SC-Killboard-Setup
@@ -414,6 +421,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           APP_SHA256: ${{ needs.app.outputs.exe-sha256 }}
+          UNINSTALLER_SHA256: ${{ needs.app.outputs.uninstaller-sha256 }}
         run: |
           for file in *.exe; do sha256sum "$file" > "$file.sha256"; done
           version=${GITHUB_REF_NAME#windows-v}
@@ -428,5 +436,5 @@ jobs:
           esac
           gh release create "$GITHUB_REF_NAME" ./*.exe ./*.sha256 --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "SC Killboard for Windows $version" \
-            --notes "$(printf 'Download SC-Killboard-Setup-%s.exe and open it. The .sha256 file is its checksum.\n\nUpdate: %s\n\n%s\n\nWhat changed: https://github.com/%s/blob/%s/windows-app/CHANGELOG.md\n\nBefore it was signed, SC Killboard.exe had the SHA-256 %s. To build it yourself and compare, see https://github.com/%s/blob/%s/SECURITY.md#check-the-installer\n' "$version" "$kind" "$about" "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" "$APP_SHA256" "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME")"
+            --notes "$(printf 'Download SC-Killboard-Setup-%s.exe and open it. The .sha256 file is its checksum.\n\nUpdate: %s\n\n%s\n\nWhat changed: https://github.com/%s/blob/%s/windows-app/CHANGELOG.md\n\nBefore they were signed, SC Killboard.exe had the SHA-256 %s and uninstall.exe %s. To build them yourself and compare, see https://github.com/%s/blob/%s/SECURITY.md#check-the-installer\n' "$version" "$kind" "$about" "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" "$APP_SHA256" "$UNINSTALLER_SHA256" "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME")"
           echo "Published $version, $kind update." >> "$GITHUB_STEP_SUMMARY"

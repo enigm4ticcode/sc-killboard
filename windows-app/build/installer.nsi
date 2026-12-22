@@ -30,6 +30,17 @@ ShowInstDetails nevershow
 ShowUninstDetails nevershow
 AutoCloseWindow true # the app opens, which says more than a last page
 
+# The uninstaller is a program of its own, and a release signs it like the app (the Microsoft Store wants every program
+# in an installer signed). So the build makes it twice. With UNINSTALLER_OUT, makensis copies the uninstaller it has just
+# made to that file, and the installer it makes is not kept: a release signs that file. Without it, makensis replaces the
+# uninstaller it has just made with uninstall.exe from the files it packs, signed or not: the two are the same bytes
+# before signing, since the same source gives the same files.
+!ifdef UNINSTALLER_OUT
+    !uninstfinalize 'cp "%1" "${UNINSTALLER_OUT}"'
+!else
+    !uninstfinalize 'cp "uninstall.exe" "%1"'
+!endif
+
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey "ProductName" "${NAME}"
 VIAddVersionKey "FileDescription" "${NAME} Setup"

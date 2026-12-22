@@ -1,8 +1,10 @@
 # Installs the app without questions, checks that it runs, and removes it again. The workflow runs this on a clean
 # Windows. On a PC in use it also removes the settings of an app that was there before.
 #
-#   build\test-installer.ps1 SC-Killboard-Setup-1.0.0.exe
-param([Parameter(Mandatory)] [string] $Installer)
+#   build\test-installer.ps1 SC-Killboard-Setup-1.0.0.exe [-Signed]
+#
+# With -Signed, for a release, it also checks that the installer and every program it installs carry a valid signature.
+param([Parameter(Mandatory)] [string] $Installer, [switch] $Signed)
 
 $ErrorActionPreference = 'Stop'
 $name = 'SC Killboard'
@@ -77,6 +79,12 @@ Assert ((Invoke-Program (Resolve-Path $Installer) '/S' 300) -eq 0) 'the installe
 Assert (Test-Path "$folder\$name.exe") 'the app is installed'
 Assert (Test-Path "$([Environment]::GetFolderPath('Programs'))\$name.lnk") 'the start menu has an entry'
 Assert (Test-Path $uninstallKey) 'Windows lists the app'
+if ($Signed) {
+    foreach ($program in (Resolve-Path $Installer).Path, "$folder\$name.exe", "$folder\uninstall.exe") {
+        $status = (Get-AuthenticodeSignature $program).Status
+        Assert ($status -eq 'Valid') "$(Split-Path $program -Leaf) has a valid signature (it is $status)"
+    }
+}
 
 # The first start takes longest: the browser part of Windows sets itself up.
 $running = @()

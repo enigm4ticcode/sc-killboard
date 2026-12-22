@@ -8,11 +8,22 @@ import ConnectCode from './ConnectCode.vue';
 const { state } = useApp();
 const { busy, failure, run } = useAction();
 
-type Step = 'connect' | 'find' | 'telemetry' | 'ready';
-const steps = computed<Step[]>(() => (state.telemetry.logOnly ? ['connect', 'find', 'ready'] : ['connect', 'find', 'telemetry', 'ready']));
+type Step = 'connect' | 'find' | 'telemetry' | 'start' | 'ready';
+const steps = computed<Step[]>(() =>
+    state.telemetry.logOnly ? ['connect', 'find', 'start', 'ready'] : ['connect', 'find', 'telemetry', 'start', 'ready'],
+);
 
 const skipped = ref(false);
 const telemetryOn = computed(() => state.telemetry.switchedOn || ['waiting', 'live', 'locked'].includes(state.telemetry.state));
+
+// Whether the app starts with Windows is the person's choice: the app asks once, and never decides for them.
+const startChosen = ref(false);
+async function chooseStart(on: boolean): Promise<void> {
+    await run('SetStartWithWindows', on);
+    if (!failure.value) {
+        startChosen.value = true;
+    }
+}
 
 const next = computed<Step>(() => {
     if (state.account.state !== 'connected') {
@@ -21,8 +32,11 @@ const next = computed<Step>(() => {
     if (['searching', 'not_found'].includes(state.gameLog.state)) {
         return 'find';
     }
+    if (state.telemetry.canSwitchOn && !skipped.value) {
+        return 'telemetry';
+    }
 
-    return state.telemetry.canSwitchOn && !skipped.value ? 'telemetry' : 'ready';
+    return startChosen.value ? 'ready' : 'start';
 });
 
 // The app needs a moment to read the version of a game it has just found. Only then it knows whether telemetry
@@ -60,6 +74,8 @@ function result(step: Step): string {
                 return t(state.telemetry.state === 'off' ? 'setup.telemetry_done' : 'setup.telemetry_works');
             }
             return t(skipped.value ? 'setup.telemetry_skipped' : 'setup.telemetry_later');
+        case 'start':
+            return t(state.startWithWindows ? 'setup.start_on' : 'setup.start_off');
         default:
             return '';
     }
@@ -103,9 +119,17 @@ function result(step: Step): string {
                             </p>
                         </template>
 
+                        <template v-else-if="step === 'start'">
+                            <p>{{ t('setup.start_text') }}</p>
+                            <p class="actions">
+                                <button type="button" class="main" :disabled="busy" @click="chooseStart(true)">{{ t('setup.start_yes') }}</button>
+                                <button type="button" class="link" :disabled="busy" @click="chooseStart(false)">{{ t('setup.start_no') }}</button>
+                            </p>
+                        </template>
+
                         <template v-else>
                             <p>{{ t('setup.ready_text') }}</p>
-                            <p class="second">{{ t('setup.ready_tray') }}</p>
+                            <p class="second">{{ t(state.startWithWindows ? 'setup.ready_tray' : 'setup.ready_tray_by_hand') }}</p>
                             <button type="button" class="main" :disabled="busy" @click="run('FinishSetup')">{{ t('setup.finish') }}</button>
                         </template>
 
