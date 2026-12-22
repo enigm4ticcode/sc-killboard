@@ -167,6 +167,8 @@ delete the token (`DELETE /api/app/v1/session`).
    ([`AppReleases`](../app/Services/AppReleases.php)). It takes a release only when it is
    published, is not a pre-release, has a tag `windows-v` and three numbers, and has the
    installer `SC-Killboard-Setup-<version>.exe` with the SHA-256 that GitHub computed for it.
+   The same job has the newest installer copied into the site's public bucket, for the Microsoft
+   Store (README, "Installers for the Microsoft Store"). The app does not use that copy.
 3. Any app can ask `GET /api/app/v1/release`, without a token. The answer names the newest
    version, its installer, the installer's SHA-256 and the oldest version that may still report
    kills. That minimum is `KILLBOARD_APP_MINIMUM_VERSION` in [`fly.toml`](../fly.toml), or the
@@ -224,7 +226,7 @@ The queue worker runs the jobs in [`app/Jobs/`](../app/Jobs/) from two queues, `
 | Places (`places:sync`) | Daily at 05:15; every 15 minutes while there are none |
 | Corrected place names on stored kills | Every 15 minutes, when there are new corrections |
 | The game's server status from RSI's status page | Every 5 minutes |
-| The newest app release from GitHub | Every 10 minutes |
+| The newest app release from GitHub, and a copy of its installer when there is none yet | Every 10 minutes |
 | Pilot pictures that wait for a copy (`pictures:catch-up`) | Every minute, while there are any |
 | Expired links, cache entries, failed jobs older than 14 days, ended sessions, expired page data | Daily, hourly or every 5 minutes |
 
@@ -239,8 +241,9 @@ signing in asks Discord, and verifying a pilot asks RSI for that pilot's profile
 - **The machine's disk**: the data of the pages, cached for a short time
   (`KILLBOARD_CACHE_STORE`, [`config/killboard.php`](../config/killboard.php)), and ship pictures
   already served once.
-- **Cloudflare R2**: copies of the database in a private bucket, and pilot pictures in a public
-  one (README, "Backups" and "Pilot pictures").
+- **Cloudflare R2**: copies of the database in a private bucket, and pilot pictures and the app's
+  installers in a public one (README, "Backups", "Pilot pictures" and "Installers for the
+  Microsoft Store").
 - **On the player's PC**: `settings.json` and `queue.json` in `%APPDATA%\SC Killboard`; the app's
   log, the window's browser data and downloaded updates in `%LOCALAPPDATA%\SC Killboard`; the
   token and the PC's key in Windows' Credential Manager.

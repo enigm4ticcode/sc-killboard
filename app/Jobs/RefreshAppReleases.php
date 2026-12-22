@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Services\AppReleases;
+use App\Services\InstallerStore;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -20,8 +21,14 @@ class RefreshAppReleases implements ShouldBeUnique, ShouldQueue
 
     public int $uniqueFor = 600;
 
-    public function handle(AppReleases $releases): void
+    public function handle(AppReleases $releases, InstallerStore $installers): void
     {
         $releases->refresh();
+
+        // The version that stands in while GitHub has never named a release has no checksum, so nothing is copied.
+        $newest = $releases->newest();
+        if (isset($newest['url'], $newest['sha256']) && $installers->isSetUp()) {
+            CopyInstaller::dispatch($newest['version'], $newest['url'], $newest['sha256']);
+        }
     }
 }
