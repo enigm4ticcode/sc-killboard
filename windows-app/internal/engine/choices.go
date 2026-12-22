@@ -10,8 +10,8 @@ import (
 // ErrNoGameFolder means that the app does not know yet which folder and version of the game to set up.
 var ErrNoGameFolder = errors.New("start the game once, so that the app can find it")
 
-// SetGameLogPath uses a Game.log, a channel's folder or the StarCitizen folder picked by hand. The Game.log of a
-// channel stands for all channels beside it. It returns game.ErrNotTheGame, and changes nothing, when the path is
+// SetGameLogPath uses a Game.log, a channel's folder or the StarCitizen folder picked by hand. A channel, or its
+// Game.log, stands for all channels beside it. It returns game.ErrNotTheGame, and changes nothing, when the path is
 // none of these.
 func (e *Engine) SetGameLogPath(path string) error {
 	if _, err := game.LogFor(path); err != nil {
@@ -26,9 +26,15 @@ func (e *Engine) UseAutomaticPath() error {
 	return e.choose(func(s *settings.Settings) { s.GameLogPath = "" })
 }
 
-// SetLogOnly makes Game.log the only source, or lets the telemetry add the ship and the place again.
+// SetLogOnly makes Game.log the only source, or lets the telemetry add the ship and the place again. Either way
+// the telemetry is asked for afresh once it may be used.
 func (e *Engine) SetLogOnly(on bool) error {
-	return e.choose(func(s *settings.Settings) { s.LogOnly = on })
+	return e.choose(func(s *settings.Settings) { s.LogOnly, s.TelemetryPaused = on, false })
+}
+
+// RetryTelemetry asks the game for its telemetry again, after the app stopped asking because it did not answer.
+func (e *Engine) RetryTelemetry() error {
+	return e.choose(func(s *settings.Settings) { s.TelemetryPaused = false })
 }
 
 // SetNotifications switches OnKill on or off.
@@ -90,6 +96,10 @@ func (e *Engine) EnableTelemetry() error {
 		return err
 	}
 	e.checkTelemetrySetting()
+
+	// It answers after the game's restart, and the app asks for it then. Should this not be saved, the person can
+	// still ask again.
+	_ = e.RetryTelemetry()
 
 	return nil
 }

@@ -19,7 +19,10 @@ type Settings struct {
 	LogOnly bool `json:"log_only"`
 	// LogOnlyForAll is the same, decided by the site for everybody. It is kept for the next start, when the site may
 	// not answer at once.
-	LogOnlyForAll    bool `json:"log_only_for_all"`
+	LogOnlyForAll bool `json:"log_only_for_all"`
+	// TelemetryPaused means that the game's telemetry did not answer, so the app stopped asking until the person
+	// asks it to try again. Game.log is the only source meanwhile.
+	TelemetryPaused  bool `json:"telemetry_paused,omitempty"`
 	StartWithWindows bool `json:"start_with_windows"`
 	Notifications    bool `json:"notifications"`
 	// SetupDone means that the person has been through the first start.

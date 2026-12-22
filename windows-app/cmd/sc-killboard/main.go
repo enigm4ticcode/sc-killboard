@@ -93,6 +93,8 @@ func main() {
 		Logger:   logger,
 		OnStatus: func(engine.Status) { s.change() },
 		OnKill:   s.announce,
+		// The game runs when this happens, so the window is not where the person looks.
+		OnTelemetryLost: s.telemetryLost,
 		// On this PC only: an installer has no place in a profile that travels between PCs.
 		Updates: update.Downloader{Folder: filepath.Join(cacheFolder(), "updates")},
 	}

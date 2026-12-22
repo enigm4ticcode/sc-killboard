@@ -39,7 +39,7 @@ const offered = (change: Partial<Update> = {}): Update => ({
 
 const folder = 'C:\\Program Files\\Roberts Space Industries\\StarCitizen\\LIVE\\Game.log';
 
-const both = { logOnly: false, logOnlyForAll: false };
+const both = { logOnly: false, logOnlyForAll: false, paused: false };
 
 const ready: State = {
     mood: 'waiting',
@@ -105,10 +105,12 @@ const states: Record<string, State> = {
     game_moved: problem('game_not_found', { gameLog: { ...missing, automatic: false } }),
     log_unreadable: problem('log_unreadable', { gameLog: { ...ready.gameLog, state: 'unreadable' } }),
     log_not_understood: problem('log_not_understood', { pilot: null }),
+    log_unknown: problem('log_unknown', { pilot: null }),
     name_taken: problem('name_taken'),
     offline: note('offline', { mood: 'recording' }),
     restart_game: note('restart_game', { mood: 'recording' }),
     telemetry_locked: note('telemetry_locked', { mood: 'recording', telemetry: { state: 'locked', switchedOn: true, canSwitchOn: false, ...both } }),
+    telemetry_lost: note('telemetry_lost', { mood: 'recording', telemetry: { state: 'off', switchedOn: true, canSwitchOn: false, ...both, paused: true } }),
     'settings-off': { ...ready, telemetry: first.telemetry, gameLog: { ...ready.gameLog, automatic: false, path: 'D:\\Games\\StarCitizen\\PTU\\Game.log' }, update: offered() },
     'settings-log-only': { ...ready, telemetry: { ...first.telemetry, canSwitchOn: false, logOnly: true } },
     'settings-log-only-for-all': { ...ready, telemetry: { ...first.telemetry, canSwitchOn: false, logOnly: true, logOnlyForAll: true } },
@@ -148,6 +150,9 @@ export const mock: Bridge = {
                 break;
             case 'EnableTelemetry':
                 change({ telemetry: ready.telemetry, problem: null });
+                break;
+            case 'RetryTelemetry':
+                change({ telemetry: { ...current.telemetry, state: 'waiting', paused: false }, problem: null });
                 break;
             case 'FinishSetup':
                 change({ setupDone: true, mood: 'waiting' });

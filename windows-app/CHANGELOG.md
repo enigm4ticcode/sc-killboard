@@ -15,12 +15,31 @@ numbers keep to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The first start asks whether SC Killboard should start with Windows, and it does so only if
   you say yes. Until now it started with Windows unless you turned that off in the settings.
   If you have set up the app already, your choice stays as it is.
+- When the game's telemetry doesn't answer for two minutes while you play, the app stops
+  asking for it and records your kills from Game.log alone. A notification and a note in the
+  window say so, and "Try telemetry again" asks again. Until then the app asked every few
+  seconds for as long as the game ran. The choice stays when the app restarts.
+- To find the game by hand, you now choose its folder instead of the file Game.log, which the
+  game writes only once it runs. A folder counts as the game's when it holds the game's own
+  files; a Game.log alone, or a copy of one somewhere else, doesn't. A channel you choose, such
+  as LIVE, now stands for all channels beside it, like its Game.log did, so a move to PTU isn't
+  missed.
 
 ### Added
 
 - The uninstaller carries the Windows signature too, like the app and its installer, as the
   Microsoft Store asks of every program in an installer. The release's notes give its
   checksum before signing, so that you can build it yourself and compare.
+- The window says so when Game.log is in a form this version can't read, so that it would
+  find no kills, instead of saying nothing.
+
+### Fixed
+
+- The game starts a new Game.log for each session, in Arena Commander and in the universe.
+  The app now reads what the game wrote into the old log after the app last looked, from the
+  copy the game keeps in `logbackups`, so a kill a moment before the switch isn't lost. And
+  the new log goes on with the pilot, channel and version of the old one, which the game
+  names only once when it starts.
 
 ## [0.4.0] - 2026-12-19
 

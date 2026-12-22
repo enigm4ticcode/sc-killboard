@@ -25,7 +25,7 @@ func TestRealLog(t *testing.T) {
 	tracker := &Tracker{}
 	lines, used := 0, 0
 	places := placeTotals{}
-	err := gamelog.NewTailer(path).Poll(context.Background(), tracker.Reset, func(line []byte) {
+	err := gamelog.NewTailer(path).Poll(context.Background(), tracker.NextLog, func(line []byte) {
 		lines++
 		if entry, ok := gamelog.Parse(line); ok {
 			used++

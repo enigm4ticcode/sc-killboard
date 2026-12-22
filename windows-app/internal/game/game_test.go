@@ -35,6 +35,10 @@ func TestInstallsAndTheNewestLog(t *testing.T) {
 		t.Fatalf("a channel that was never started: got %q", got)
 	}
 
+	// A channel is known by the game's files, not by a Game.log: one left behind after the game was moved does not count,
+	// and the data file is enough while the launcher replaces the program.
+	put(t, "", root, "EPTU", "Game.log")
+	put(t, "", root, "LIVE", "Data.p4k")
 	live := put(t, "", root, "LIVE", "Game.log")
 	ptu := put(t, "", root, "PTU", "Game.log")
 	old := time.Now().Add(-time.Hour)
@@ -51,9 +55,11 @@ func TestInstallsAndTheNewestLog(t *testing.T) {
 func TestLogForWhatAPersonPicked(t *testing.T) {
 	top := t.TempDir()
 	root := filepath.Join(top, "Roberts Space Industries", "StarCitizen")
+	put(t, "", root, "LIVE", "Bin64", "StarCitizen.exe")
 	log := put(t, "", root, "LIVE", "Game.log")
 	copied := put(t, "", top, "Desktop", "game.LOG")
 	other := put(t, "", top, "Desktop", "notes.txt")
+	leftOver := put(t, "", top, "Old", "StarCitizen", "PTU", "Game.log")
 
 	for picked, want := range map[string]string{
 		log:                          log,
@@ -61,7 +67,9 @@ func TestLogForWhatAPersonPicked(t *testing.T) {
 		filepath.Dir(log) + "/":      log,
 		root:                         log,
 		filepath.Dir(root):           log,
-		copied:                       copied,
+		copied:                       "",
+		leftOver:                     "",
+		filepath.Dir(leftOver):       "",
 		other:                        "",
 		filepath.Dir(other) + "/no":  "",
 		filepath.Join(root, "Bin64"): "",
@@ -69,6 +77,25 @@ func TestLogForWhatAPersonPicked(t *testing.T) {
 		got, err := LogFor(picked)
 		if got != want || (err == nil) != (want != "") || err != nil && !errors.Is(err, ErrNotTheGame) {
 			t.Errorf("%s: got %q, %v; want %q", picked, got, err, want)
+		}
+	}
+}
+
+func TestAPickedChannelStandsForAllChannels(t *testing.T) {
+	top := t.TempDir()
+	root := filepath.Join(top, "StarCitizen")
+	put(t, "", root, "LIVE", "Data.p4k")
+	notTheGame := filepath.Join(top, "Backups", "LIVE")
+	put(t, "", notTheGame, "Game.log")
+
+	for picked, want := range map[string]string{
+		filepath.Join(root, "LIVE", "Game.log"): root,
+		filepath.Join(root, "LIVE"):             root,
+		root:                                    root,
+		notTheGame:                              notTheGame,
+	} {
+		if got := AllChannels(picked); got != want {
+			t.Errorf("%s: got %q, want %q", picked, got, want)
 		}
 	}
 }

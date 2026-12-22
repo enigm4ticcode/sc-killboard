@@ -24,6 +24,7 @@ import (
 
 func init() {
 	pollEvery, lookEvery, sessionRetry, frameEvery = 20*time.Millisecond, 60*time.Millisecond, 50*time.Millisecond, 10*time.Millisecond
+	telemetryStartup = time.Second
 	firstUpdateCheck, updateRetry = 10*time.Millisecond, 50*time.Millisecond
 }
 
@@ -576,18 +577,22 @@ func TestChoosingTheGameByHand(t *testing.T) {
 	if err := p.SetGameLogPath(p.data); !errors.Is(err, game.ErrNotTheGame) {
 		t.Fatalf("got %v", err)
 	}
-	if err := p.SetGameLogPath(filepath.Dir(live)); err != nil {
+	// The game's folder, picked by hand: a channel, or its Game.log, stands for every channel, or the next one would
+	// be missed.
+	if err := p.SetGameLogPath(p.root); err != nil {
 		t.Fatal(err)
 	}
-	p.until(t, "the picked log", func(s Status) bool {
-		return s.GameLog.Path == live && s.GameLog.Channel == "LIVE" && !s.GameLog.Automatic
-	})
-
-	// The file window offers only Game.log itself. It stands for every channel, or the next one would be missed.
-	if err := p.SetGameLogPath(live); err != nil {
-		t.Fatal(err)
+	p.until(t, "the picked folder", func(s Status) bool { return s.GameLog.Path == ptu && !s.GameLog.Automatic })
+	for _, picked := range []string{filepath.Dir(live), live} {
+		if err := p.UseAutomaticPath(); err != nil {
+			t.Fatal(err)
+		}
+		p.until(t, "found again", func(s Status) bool { return s.GameLog.Automatic })
+		if err := p.SetGameLogPath(picked); err != nil {
+			t.Fatal(err)
+		}
+		p.until(t, "the newest log beside the picked one", func(s Status) bool { return s.GameLog.Path == ptu && !s.GameLog.Automatic })
 	}
-	p.until(t, "the newest log beside the picked one", func(s Status) bool { return s.GameLog.Path == ptu && !s.GameLog.Automatic })
 	now := time.Now().Add(time.Minute)
 	if err := os.Chtimes(live, now, now); err != nil {
 		t.Fatal(err)
@@ -641,7 +646,9 @@ func TestWhatIsToldOnceStaysTold(t *testing.T) {
 
 func TestSwitchingTelemetryOn(t *testing.T) {
 	b := newBoard(t)
-	p := startPC(t, b, func(o *Options) { o.GameRunning = func() bool { return true } })
+	var running atomic.Bool
+	running.Store(true)
+	p := startPC(t, b, func(o *Options) { o.GameRunning = running.Load })
 	if err := p.EnableTelemetry(); !errors.Is(err, ErrNoGameFolder) {
 		t.Fatalf("got %v", err)
 	}
@@ -665,16 +672,160 @@ func TestSwitchingTelemetryOn(t *testing.T) {
 	}
 	p.untilProblem(t, ProblemRestartGame)
 
-	// After the restart nothing answers for minutes: this build of the game has no telemetry.
-	started := time.Now().Add(-time.Hour)
-	if err := os.Chtimes(config, started.Add(-time.Hour), started.Add(-time.Hour)); err != nil {
+	// The app waits for the restart, however long it takes, and a new session of the same game is no restart.
+	if err := os.WriteFile(log, []byte(fakegame.Line(time.Now(), fakegame.Mode("SC_Default"))), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(log, []byte(fakegame.Header(started, "LIVE", fakegame.Version4, "sc-alpha-4.10.0")), 0o644); err != nil {
+	time.Sleep(telemetryStartup + 5*lookEvery)
+	if status := p.Status(); status.Problem == nil || status.Problem.Code != ProblemRestartGame || status.Telemetry.Paused {
+		t.Fatalf("got %+v, %+v", status.Problem, status.Telemetry)
+	}
+
+	// After the restart nothing answers: the app stops asking and records from Game.log alone.
+	running.Store(false)
+	p.until(t, "the game closed", func(s Status) bool { return !s.GameRunning })
+	if err := os.WriteFile(log, []byte(fakegame.Header(time.Now(), "LIVE", fakegame.Version4, "sc-alpha-4.10.0")), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	running.Store(true)
+	status := p.untilProblem(t, ProblemTelemetryLost)
+	if !status.Problem.Optional || !status.Telemetry.Paused || !status.Telemetry.SwitchedOn || status.Telemetry.State != telemetry.Off {
+		t.Fatalf("got %+v", status.Telemetry)
+	}
+}
+
+// Telemetry that does not answer is not asked for in vain: after a while the app records from Game.log alone, says so
+// once, and asks again only when the person wants it to, also after a restart of the app.
+func TestTheAppStopsAskingForTelemetryThatDoesNotAnswer(t *testing.T) {
+	without := &fakegame.Telemetry{}
+	silent, err := without.Start("127.0.0.1:0", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer without.Stop()
+	with := &fakegame.Telemetry{}
+	working, err := with.Start("127.0.0.1:0", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer with.Stop()
+
+	b := newBoard(t)
+	var lost atomic.Int32
+	inGame := func(address string) func(*Options) {
+		return func(o *Options) {
+			o.TelemetryAddress, o.GameRunning = address, func() bool { return true }
+			o.OnTelemetryLost = func() { lost.Add(1) }
+		}
+	}
+	p := startPC(t, b, inGame(silent))
+	log := install(t, p, "LIVE")
+	config := filepath.Join(filepath.Dir(log), "user.cfg")
+	long := time.Now().Add(-time.Hour)
+	if err := errors.Join(os.WriteFile(config, []byte("grpc.client.server.enabled = 1\r\n"), 0o644), os.Chtimes(config, long, long)); err != nil {
+		t.Fatal(err)
+	}
+	write(t, log, evening(fakegame.Version4, "sc-alpha-4.10.0"))
+	p.connect(t, b)
 	signal(p.look)
-	p.until(t, "not offered", func(s Status) bool { return s.Telemetry.State == telemetry.NotOffered && s.Problem == nil })
+
+	status := p.untilProblem(t, ProblemTelemetryLost)
+	if !status.Problem.Optional || !status.Telemetry.Paused || status.Telemetry.State != telemetry.Off {
+		t.Fatalf("got %+v", status.Telemetry)
+	}
+	time.Sleep(5 * lookEvery)
+	if got := lost.Load(); got != 1 {
+		t.Fatalf("said %d times", got)
+	}
+
+	// The app starts again, with a game whose telemetry would answer: it is not asked for until the person wants it.
+	p.Stop()
+	p.start(t, b, inGame(working))
+	time.Sleep(5 * lookEvery)
+	if status := p.Status(); !status.Telemetry.Paused || status.Telemetry.State != telemetry.Off ||
+		status.Problem == nil || status.Problem.Code != ProblemTelemetryLost {
+		t.Fatalf("telemetry is asked for again: %+v %+v", status.Telemetry, status.Problem)
+	}
+
+	if err := p.RetryTelemetry(); err != nil {
+		t.Fatal(err)
+	}
+	p.until(t, "telemetry again", func(s Status) bool {
+		return !s.Telemetry.Paused && s.Telemetry.State == telemetry.Waiting && s.Problem == nil
+	})
+	// It answers, so the app goes on asking.
+	time.Sleep(telemetryStartup + 5*lookEvery)
+	if status := p.Status(); status.Telemetry.Paused || status.Problem != nil || lost.Load() != 1 {
+		t.Fatalf("got %+v %+v, said %d times", status.Telemetry, status.Problem, lost.Load())
+	}
+}
+
+// The game starts a new log for each session, in Arena Commander and in the universe. The new one goes on with the
+// pilot, the channel and the version of the old one, which it does not name again.
+func TestEverySessionHasItsOwnLog(t *testing.T) {
+	b := newBoard(t)
+	p := startPC(t, b, nil)
+	p.connect(t, b)
+	log := install(t, p, "LIVE")
+	explode := func(n string) string {
+		return fakegame.Line(time.Now(), fakegame.Destroyed(victim(n), fakegame.Maru.ID, "Combat", fakegame.Vex))
+	}
+	mode := func(rules string) string { return fakegame.Line(time.Now(), fakegame.Mode(rules)) }
+	write(t, log, evening(fakegame.Version4, "sc-alpha-4.10.0")+explode("1"))
+	signal(p.look)
+	p.until(t, "the first kill", func(Status) bool { return len(b.recorded()) == 1 })
+
+	// The game moves the finished log away, as it does, and starts Arena Commander, then the universe again.
+	backups := filepath.Join(filepath.Dir(log), "logbackups")
+	if err := os.MkdirAll(backups, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, log, explode("2"))
+	if err := os.Rename(log, filepath.Join(backups, "Game Build(10000001) 01 Jan 26 (00 00 00).log")); err != nil {
+		t.Fatal(err)
+	}
+	write(t, log, mode("EA_FreeFlight")+explode("3")+mode("SC_Frontend"))
+	time.Sleep(5 * pollEvery)
+	if err := os.WriteFile(log, []byte(mode("SC_Default")+explode("4")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	status := p.until(t, "the kills of every session", func(s Status) bool { return len(s.Kills) == 3 && s.Waiting == 0 })
+	if status.Problem != nil && !status.Problem.Optional || status.Pilot == nil || status.Pilot.Name != fakegame.Vex.Name || status.GameLog.Channel != "LIVE" {
+		t.Fatalf("got %+v, %+v, %+v", status.Problem, status.Pilot, status.GameLog)
+	}
+	for _, kill := range status.Kills {
+		if kill.Role != api.RoleKiller || kill.Environment != "LIVE" {
+			t.Errorf("got %+v", kill)
+		}
+	}
+	for _, kill := range b.recorded() {
+		if kill.VehicleID == victim("3").ID {
+			t.Error("a kill in Arena Commander was sent")
+		}
+	}
+}
+
+// A log in which no line looks like the game's would give no kills, and nobody would know why.
+func TestALogInAnUnknownForm(t *testing.T) {
+	b := newBoard(t)
+	p := startPC(t, b, nil)
+	p.connect(t, b)
+	log := install(t, p, "LIVE")
+	write(t, log, strings.Repeat("2026-01-02 03:04:05 something else\r\n", unknownAfter-1))
+	signal(p.look)
+	p.until(t, "read", func(s Status) bool { return s.GameLog.State == LogReading })
+	if status := p.Status(); status.Problem != nil {
+		t.Fatalf("too early: %+v", status.Problem)
+	}
+	write(t, log, "2026-01-02 03:04:05 something else\r\n")
+	if status := p.untilProblem(t, ProblemLogUnknown); status.Problem.Optional {
+		t.Fatal("this is no detail")
+	}
+
+	// A later line in the game's form shows that the app knows the log after all.
+	write(t, log, fakegame.Line(time.Now(), fakegame.Mode("SC_Default")))
+	p.untilProblem(t, "")
 }
 
 func TestGameLogOnly(t *testing.T) {

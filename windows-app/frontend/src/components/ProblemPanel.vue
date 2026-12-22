@@ -33,6 +33,7 @@ const action = computed<{ label: TextKey; method: Method; args: string[] } | nul
         case 'name_taken':
             return state.problem!.url ? { label: 'action.verify', method: 'OpenPage', args: ['problem'] } : null;
         case 'log_not_understood': // a newer version may understand it
+        case 'log_unknown':
             if (!state.update) {
                 return null;
             }
