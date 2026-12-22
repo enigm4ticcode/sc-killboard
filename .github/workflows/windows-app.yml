@@ -192,7 +192,8 @@ jobs:
       - name: Check the signature
         shell: pwsh
         run: |
-          foreach ($file in Get-Item 'app\SC Killboard.exe', 'app\uninstall.exe') {
+          # With WebView2's setup program, which Microsoft signs, these are all the programs in the installer.
+          foreach ($file in Get-Item 'app\*.exe') {
             $signature = Get-AuthenticodeSignature $file.FullName
             if ($signature.Status -ne 'Valid') { throw "$($file.Name): the signature is $($signature.Status)" }
             "$($file.Name) has a valid signature." | Tee-Object -Append $env:GITHUB_STEP_SUMMARY

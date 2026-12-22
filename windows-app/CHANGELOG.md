@@ -10,6 +10,11 @@ numbers keep to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Every program in the installer is signed now. It carried two small helper files of the tool
+  that builds it, which weren't, and no longer needs them.
+
 ## [0.6.0] - 2026-12-22
 
 ### Added

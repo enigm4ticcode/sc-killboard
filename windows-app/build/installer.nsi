@@ -1,5 +1,9 @@
 # The installer: for one person, without administrator rights, and with a single button to press. build/Dockerfile
 # runs it. It needs /DVERSION=1.0.0.
+#
+# It uses none of NSIS's plug-ins (nsExec, System and what the headers do with them): an installer carries those as DLLs
+# without a signature, and the Microsoft Store wants every program in an installer signed. The Dockerfile deletes them,
+# so a line that needs one stops the build.
 
 Unicode true
 SetCompressor /SOLID lzma
@@ -9,9 +13,7 @@ ManifestDPIAware true
 RequestExecutionLevel user
 
 !include "MUI2.nsh"
-!include "x64.nsh"
 !include "WinVer.nsh"
-!include "FileFunc.nsh"
 
 # The names the app uses for its files and its entries in the registry, see cmd/sc-killboard/main.go.
 !define NAME "SC Killboard"
@@ -82,8 +84,7 @@ VIAddVersionKey "LegalCopyright" ""
                 ${Break}
             ${EndIf}
             ${If} $1 = 40
-                nsExec::Exec '"$SYSDIR\taskkill.exe" /F /IM "${EXE}"'
-                Pop $0
+                ExecShellWait "open" "$SYSDIR\taskkill.exe" '/F /IM "${EXE}"' SW_HIDE
                 Sleep 1000
                 ${Break}
             ${EndIf}
@@ -104,10 +105,21 @@ VIAddVersionKey "LegalCopyright" ""
     ${EndIf}
 !macroend
 
+# Adds the size of a file in bytes to $1.
+!macro addSize FILE
+    StrCpy $2 0
+    FileOpen $0 "${FILE}" r
+    FileSeek $0 0 END $2
+    FileClose $0
+    IntOp $1 $1 + $2
+!macroend
+
 Function .onInit
     SetRegView 64
+    # The processor Windows was installed for; "x86" is a 32-bit Windows.
+    ReadRegStr $0 HKLM "SYSTEM\CurrentControlSet\Control\Session Manager\Environment" "PROCESSOR_ARCHITECTURE"
     ${IfNot} ${AtLeastWin10}
-    ${OrIf} ${IsNativeIA32}
+    ${OrIf} $0 == "x86"
         MessageBox MB_OK|MB_ICONEXCLAMATION "$(needs_windows)" /SD IDOK
         SetErrorLevel 2
         Quit
@@ -158,8 +170,11 @@ Section
     WriteRegStr HKCU "${UNINSTALL_KEY}" "QuietUninstallString" '"$INSTDIR\uninstall.exe" /S'
     WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoModify" 1
     WriteRegDWORD HKCU "${UNINSTALL_KEY}" "NoRepair" 1
-    ${GetSize} "$INSTDIR" "/S=0K" $0 $1 $2
-    WriteRegDWORD HKCU "${UNINSTALL_KEY}" "EstimatedSize" $0
+    StrCpy $1 0
+    !insertmacro addSize "$INSTDIR\${EXE}"
+    !insertmacro addSize "$INSTDIR\uninstall.exe"
+    IntOp $1 $1 / 1024 # Windows wants kilobytes
+    WriteRegDWORD HKCU "${UNINSTALL_KEY}" "EstimatedSize" $1
 
     Exec '"$INSTDIR\${EXE}"'
 SectionEnd
