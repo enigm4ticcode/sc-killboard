@@ -32,14 +32,8 @@ const action = computed<{ label: TextKey; method: Method; args: string[] } | nul
                 : { label: 'action.choose', method: 'ChooseGameLog', args: [] };
         case 'name_taken':
             return state.problem!.url ? { label: 'action.verify', method: 'OpenPage', args: ['problem'] } : null;
-        case 'log_not_understood': // a newer version may understand it
-        case 'log_unknown':
-            if (!state.update) {
-                return null;
-            }
-            return state.update.automatic ? { label: 'update.button', method: 'Update', args: [] } : { label: 'action.update', method: 'OpenPage', args: ['update'] };
         default:
-            return null;
+            return null; // log_unknown and log_not_understood need an update, which UpdateNote offers right below
     }
 });
 </script>
