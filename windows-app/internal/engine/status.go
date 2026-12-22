@@ -22,7 +22,8 @@ type Status struct {
 	Update           *Update   `json:"update"`  // a newer version, or null
 	StartWithWindows bool      `json:"startWithWindows"`
 	Notifications    bool      `json:"notifications"`
-	SetupDone        bool      `json:"setupDone"` // the person has been through the first start
+	LanguageChoice   string    `json:"languageChoice"` // "" is the language of Windows
+	SetupDone        bool      `json:"setupDone"`      // the person has been through the first start
 }
 
 // AccountState is how this PC stands with the site.
@@ -182,6 +183,7 @@ func (e *Engine) Status() Status {
 		Kills:            append([]Kill{}, e.kills...),
 		StartWithWindows: e.settings.StartWithWindows,
 		Notifications:    e.settings.Notifications,
+		LanguageChoice:   e.settings.Language,
 		SetupDone:        e.settings.SetupDone,
 	}
 

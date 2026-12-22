@@ -28,3 +28,12 @@ func TestMood(t *testing.T) {
 		})
 	}
 }
+
+func TestLanguageOf(t *testing.T) {
+	if got := languageOf("ko"); got != "ko" {
+		t.Errorf("the person chose Korean and gets %s", got)
+	}
+	if got, want := languageOf("xx"), languageOf(""); got != want {
+		t.Errorf("a language the app does not have gives %s instead of the one of Windows, %s", got, want)
+	}
+}

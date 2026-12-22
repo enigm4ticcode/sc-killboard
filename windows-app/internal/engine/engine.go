@@ -34,6 +34,7 @@
 //	RetryTelemetry() error               ask the game for its telemetry again, after the app gave up on it
 //	SetNotifications(bool) error
 //	SetStartWithWindows(bool) error      only remembers the choice; the shell registers the app with Windows
+//	SetLanguage(string) error            only remembers the choice; the shell speaks it
 //	FinishSetup() error                  the person has been through the first start
 //	TellAboutTray() bool                 true once: say that the app goes on without its window
 //	TellAboutUpdate(version, forced) bool  true once per version: say that it is ready, or needed
@@ -128,6 +129,10 @@ type Options struct {
 	OnKill func(Kill)
 	// OnTelemetryLost is called when the telemetry did not answer and the app stopped asking for it.
 	OnTelemetryLost func()
+	// Language is the language the site answers in where the window shows the site's own words. Default: English.
+	Language func() string
+	// TooOld says in that language that a kill is too old for the site. Default: in English.
+	TooOld func() string
 	// Logger gets technical messages without names, ids, passphrases or tokens. Default: none.
 	Logger *slog.Logger
 
@@ -226,6 +231,9 @@ func New(options Options) (*Engine, error) {
 	if options.OnTelemetryLost == nil {
 		options.OnTelemetryLost = func() {}
 	}
+	if options.TooOld == nil {
+		options.TooOld = func() string { return "This happened too long ago." }
+	}
 	if options.OnKill == nil {
 		options.OnKill = func(Kill) {}
 	}
@@ -240,6 +248,7 @@ func New(options Options) (*Engine, error) {
 	if err != nil {
 		return nil, err
 	}
+	client.Language = options.Language
 	waiting, err := queue.Open(filepath.Join(options.Folder, "queue.json"))
 	if err != nil {
 		return nil, err

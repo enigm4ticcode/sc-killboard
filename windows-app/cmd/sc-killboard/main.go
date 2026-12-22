@@ -54,6 +54,7 @@ func main() {
 	runtime.GOMAXPROCS(min(2, runtime.NumCPU()))
 
 	allowForeground()
+	frontend.Speak(languageOf(""))
 	logger := openLog()
 
 	s := &shell{log: logger, changed: make(chan struct{}, 1), notices: make(chan notice, 8)}
@@ -95,6 +96,8 @@ func main() {
 		OnKill:   s.announce,
 		// The game runs when this happens, so the window is not where the person looks.
 		OnTelemetryLost: s.telemetryLost,
+		Language:        frontend.Language,
+		TooOld:          func() string { return frontend.Text("kill.too_old") },
 		// On this PC only: an installer has no place in a profile that travels between PCs.
 		Updates: update.Downloader{Folder: filepath.Join(cacheFolder(), "updates")},
 	}
@@ -116,6 +119,7 @@ func main() {
 		return
 	}
 
+	frontend.Speak(languageOf(s.engine.Status().LanguageChoice))
 	s.hidden = slices.Contains(os.Args[1:], argHidden)
 	rest(s.hidden)
 	if err := s.app.Run(); err != nil {

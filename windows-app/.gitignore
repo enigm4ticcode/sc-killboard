@@ -4,4 +4,4 @@
 !/frontend/dist/.gitkeep
 /dist
 *.syso
-/build/notice.txt
+/build/texts

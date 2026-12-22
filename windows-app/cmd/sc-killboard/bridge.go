@@ -17,7 +17,10 @@ import (
 	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/game"
 )
 
-var errNoPage = errors.New("there is no page to show")
+var (
+	errNoPage     = errors.New("there is no page to show")
+	errNoLanguage = errors.New("the app does not speak this language")
+)
 
 // Bridge is what the page in the window can ask for; frontend/src/bridge.ts is the other end. Its methods return
 // nothing but an error, because every result shows in the State.
@@ -111,6 +114,15 @@ func (b *Bridge) SetLogOnly(on bool) error { return b.shell.engine.SetLogOnly(on
 
 // SetNotifications switches notifications on or off.
 func (b *Bridge) SetNotifications(on bool) error { return b.shell.engine.SetNotifications(on) }
+
+// SetLanguage changes the language of the app; "" is the language of Windows.
+func (b *Bridge) SetLanguage(code string) error {
+	if code != "" && !frontend.Speaks(code) {
+		return errNoLanguage
+	}
+
+	return b.shell.engine.SetLanguage(code)
+}
 
 // OpenPage shows one of the pages the state knows in the browser. The page in the window never names an address.
 func (b *Bridge) OpenPage(which string) error {

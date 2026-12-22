@@ -51,19 +51,21 @@ VIAddVersionKey "LegalCopyright" ""
 !define MUI_ICON "app.ico"
 !define MUI_UNICON "app.ico"
 
-!define MUI_PAGE_HEADER_TEXT "Install ${NAME}"
-!define MUI_PAGE_HEADER_SUBTEXT "It puts your Star Citizen kills on the website while you play."
-!define MUI_LICENSEPAGE_TEXT_TOP "About ${NAME}:"
-!define MUI_LICENSEPAGE_TEXT_BOTTOM "Press Install. ${NAME} then opens by itself."
-!define MUI_LICENSEPAGE_BUTTON "&Install"
-!insertmacro MUI_PAGE_LICENSE "notice.txt"
+# Every text is in frontend/src/texts, for all languages; build/resources makes texts.nsh of them, below.
+!define MUI_PAGE_HEADER_TEXT "$(title)"
+!define MUI_PAGE_HEADER_SUBTEXT "$(subtitle)"
+!define MUI_LICENSEPAGE_TEXT_TOP "$(about)"
+!define MUI_LICENSEPAGE_TEXT_BOTTOM "$(press)"
+!define MUI_LICENSEPAGE_BUTTON "$(button)"
+!insertmacro MUI_PAGE_LICENSE "$(notice)"
 !insertmacro MUI_PAGE_INSTFILES
 
-!define MUI_UNCONFIRMPAGE_TEXT_TOP "This removes ${NAME}, its settings and the connection to your account from this PC. Your kills stay on the website."
+!define MUI_UNCONFIRMPAGE_TEXT_TOP "$(uninstall)"
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
 
-!insertmacro MUI_LANGUAGE "English"
+# The languages come after the pages. Windows decides which one a person sees.
+!include /CHARSET=UTF8 "texts.nsh"
 
 # Closes the app if it runs. It has a few seconds to do that itself; what it has not sent yet is saved already.
 !macro closeApp
@@ -106,7 +108,7 @@ Function .onInit
     SetRegView 64
     ${IfNot} ${AtLeastWin10}
     ${OrIf} ${IsNativeIA32}
-        MessageBox MB_OK|MB_ICONEXCLAMATION "${NAME} needs a 64-bit Windows 10 or 11." /SD IDOK
+        MessageBox MB_OK|MB_ICONEXCLAMATION "$(needs_windows)" /SD IDOK
         SetErrorLevel 2
         Quit
     ${EndIf}
@@ -119,13 +121,13 @@ FunctionEnd
 Section
     !insertmacro findWebView
     ${If} $0 == ""
-        DetailPrint "Installing Microsoft WebView2"
+        DetailPrint "$(webview)"
         InitPluginsDir
         File "/oname=$PLUGINSDIR\webview2.exe" "MicrosoftEdgeWebview2Setup.exe"
         ExecWait '"$PLUGINSDIR\webview2.exe" /silent /install'
         !insertmacro findWebView
         ${If} $0 == ""
-            MessageBox MB_OK|MB_ICONEXCLAMATION "${NAME} needs WebView2, a part of Windows that could not be downloaded. Check your internet connection and start this installer again." /SD IDOK
+            MessageBox MB_OK|MB_ICONEXCLAMATION "$(needs_webview)" /SD IDOK
             SetErrorLevel 3
             Quit
         ${EndIf}

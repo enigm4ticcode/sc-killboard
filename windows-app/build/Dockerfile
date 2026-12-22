@@ -35,17 +35,19 @@ RUN apt-get update && apt-get install --yes --no-install-recommends nsis=3.11-1 
 FROM nsis AS uninstaller
 WORKDIR /src
 COPY --from=app /out/ ./
-COPY --from=app /src/build/notice.txt /src/cmd/sc-killboard/icons/app.ico ./
+COPY --from=app /src/cmd/sc-killboard/icons/app.ico ./
+COPY --from=app /src/build/texts/ ./
 COPY build/installer.nsi ./
 ARG VERSION
 RUN mkdir /out && makensis -V3 -WX "-DVERSION=$VERSION" -DUNINSTALLER_OUT=/out/uninstall.exe installer.nsi \
     && chmod 644 /out/uninstall.exe
 
-# The files the installer packs: the app, its uninstaller, WebView2's setup program, the notice and the icon.
+# The files the installer packs: the app, its uninstaller, WebView2's setup program, the installer's texts and the icon.
 FROM scratch AS app-files
 COPY --from=app /out/ /
 COPY --from=uninstaller /out/uninstall.exe /
-COPY --from=app /src/build/notice.txt /src/cmd/sc-killboard/icons/app.ico /
+COPY --from=app /src/cmd/sc-killboard/icons/app.ico /
+COPY --from=app /src/build/texts/ /
 
 FROM scratch AS given-files
 COPY --from=given / /

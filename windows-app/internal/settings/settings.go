@@ -25,6 +25,8 @@ type Settings struct {
 	TelemetryPaused  bool `json:"telemetry_paused,omitempty"`
 	StartWithWindows bool `json:"start_with_windows"`
 	Notifications    bool `json:"notifications"`
+	// Language is the code of the language the person chose. Empty means that the app speaks the language of Windows.
+	Language string `json:"language,omitempty"`
 	// SetupDone means that the person has been through the first start.
 	SetupDone bool `json:"setup_done"`
 	// ToldAboutTray means that the person knows that the app goes on without its window.

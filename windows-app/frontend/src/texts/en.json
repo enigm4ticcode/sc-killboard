@@ -31,6 +31,16 @@
 
     "fatal.text": "SC Killboard can’t start. Restart your PC and try again. If that doesn’t help, download SC Killboard from the website again and install it over this one.",
 
+    "installer.title": "Install SC Killboard",
+    "installer.subtitle": "It puts your Star Citizen kills on the website while you play.",
+    "installer.about": "About SC Killboard:",
+    "installer.press": "Press Install. SC Killboard then opens by itself.",
+    "installer.button": "&Install",
+    "installer.webview": "Installing Microsoft WebView2",
+    "installer.needs_webview": "SC Killboard needs WebView2, a part of Windows that could not be downloaded. Check your internet connection and start this installer again.",
+    "installer.needs_windows": "SC Killboard needs a 64-bit Windows 10 or 11.",
+    "installer.uninstall": "This removes SC Killboard, its settings and the connection to your account from this PC. Your kills stay on the website.",
+
     "setup.title": "Set up SC Killboard",
     "setup.done": "Done",
     "setup.connect": "Connect to your account",
@@ -125,6 +135,8 @@
     "kill.witness_text": "Destroyed by {killer}",
     "kill.waiting": "Waiting to be sent",
     "kill.ignored": "Not counted",
+    "kill.ignored_why": "Not counted. {message}",
+    "kill.too_old": "This happened too long ago.",
     "kill.test_server": "Test server",
     "kill.open": "Show on the website",
 
@@ -156,6 +168,8 @@
     "settings.log_only_for_all": "The website has switched telemetry off for everybody. Your kills are recorded as usual.",
     "settings.start": "Start with Windows",
     "settings.notifications": "Show a notification for each kill",
+    "settings.language": "Language",
+    "settings.language_windows": "Same as Windows",
     "settings.account": "This PC",
     "settings.account_none": "Not connected to an account",
     "settings.disconnect": "Disconnect",

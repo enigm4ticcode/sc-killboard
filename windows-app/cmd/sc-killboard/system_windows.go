@@ -52,6 +52,16 @@ func allowForeground() {
 	_, _, _ = windows.NewLazySystemDLL("user32.dll").NewProc("AllowSetForegroundWindow").Call(anyProcess)
 }
 
+// systemLanguages are the languages Windows shows its own windows in, the best first, such as "de-DE".
+func systemLanguages() []string {
+	languages, err := windows.GetUserPreferredUILanguages(windows.MUI_LANGUAGE_NAME)
+	if err != nil {
+		return nil
+	}
+
+	return languages
+}
+
 // showError tells about an error when there is no window to show it in.
 func showError(text string) {
 	message, err := windows.UTF16PtrFromString(text)
