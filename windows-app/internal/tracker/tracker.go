@@ -101,7 +101,7 @@ type kill struct {
 	released bool
 }
 
-// Reset forgets everything from the log, because the game started a new one. Kills that only waited for a line
+// Reset forgets everything from the log, because another one is followed now. Kills that only waited for a line
 // about their place or about the controls stay and are ready now: that line was in the old log, if anywhere.
 func (t *Tracker) Reset() {
 	var ready []*kill
@@ -119,6 +119,16 @@ func (t *Tracker) Reset() {
 		telemetryMode:  t.telemetryMode,
 		telemetryName:  t.telemetryName,
 	}
+}
+
+// NextLog starts over with the next log of the same game. The game starts one for each session, in the menu, in
+// Arena Commander and in the universe, and another when it is started again. Who is playing, the channel and the
+// version stay until the new log names others: the game writes them once when it starts, not for every session.
+// The mode does not stay: a kill in Arena Commander must never pass for one in the universe.
+func (t *Tracker) NextLog() {
+	pilot, environment, fileVersion, branch := t.pilot, t.environment, t.fileVersion, t.branch
+	t.Reset()
+	t.pilot, t.environment, t.fileVersion, t.branch = pilot, environment, fileVersion, branch
 }
 
 // Pilot is who is playing, as far as it is known.

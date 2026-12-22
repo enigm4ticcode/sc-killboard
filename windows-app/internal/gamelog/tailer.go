@@ -5,6 +5,11 @@ import (
 	"context"
 	"errors"
 	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/files"
@@ -16,6 +21,12 @@ const (
 	chunkSize = 64 << 10
 	// maxLine is far above any real line. The rest of a longer line is skipped.
 	maxLine = 32 << 10
+
+	// backups is the folder beside Game.log where the game moves the previous log when it starts a new one: at its
+	// start, and for each new session in Arena Commander or the universe.
+	backups = "logbackups"
+	// The previous log is among the newest few files there: it was moved a moment ago.
+	newestBackups = 3
 )
 
 // Tailer reads a Game.log as it grows. It opens the file for every Poll and closes it again, because a file
@@ -59,6 +70,7 @@ func (t *Tailer) Poll(ctx context.Context, onNewLog func(), onLine func(line []b
 	head = head[:n]
 
 	if info.Size() < t.offset || !bytes.HasPrefix(head, t.head) {
+		t.finishPrevious(ctx, onLine)
 		t.offset, t.partial, t.skipping = 0, nil, false
 		onNewLog()
 	}
@@ -82,6 +94,73 @@ func (t *Tailer) Poll(ctx context.Context, onNewLog func(), onLine func(line []b
 	}
 
 	return ctx.Err()
+}
+
+// finishPrevious reads what the game wrote into the previous log after the last Poll, from its copy in logbackups.
+// A kill a moment before the game started a new log is among those lines. Without the copy they are lost.
+func (t *Tailer) finishPrevious(ctx context.Context, onLine func([]byte)) {
+	if t.offset == 0 || len(t.head) == 0 {
+		return
+	}
+
+	folder := filepath.Join(filepath.Dir(t.path), backups)
+	entries, err := os.ReadDir(folder)
+	if err != nil {
+		return
+	}
+	type candidate struct {
+		path    string
+		changed time.Time
+	}
+	var found []candidate
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.EqualFold(filepath.Ext(entry.Name()), ".log") {
+			continue
+		}
+		info, err := entry.Info()
+		if err != nil || info.Size() < t.offset {
+			continue
+		}
+		found = append(found, candidate{filepath.Join(folder, entry.Name()), info.ModTime()})
+	}
+	slices.SortFunc(found, func(a, b candidate) int { return b.changed.Compare(a.changed) })
+
+	for _, c := range found[:min(len(found), newestBackups)] {
+		if t.readRest(ctx, c.path, onLine) {
+			return
+		}
+	}
+}
+
+// readRest reads a copy of the previous log from where Poll stopped, if it is that log: it starts with the same bytes.
+func (t *Tailer) readRest(ctx context.Context, path string, onLine func([]byte)) bool {
+	file, err := files.OpenShared(path)
+	if err != nil {
+		return false
+	}
+	defer file.Close()
+
+	head := make([]byte, len(t.head))
+	if _, err := io.ReadFull(file, head); err != nil || !bytes.Equal(head, t.head) {
+		return false
+	}
+	if _, err := file.Seek(t.offset, io.SeekStart); err != nil {
+		return false
+	}
+
+	for ctx.Err() == nil {
+		n, err := file.Read(t.chunk)
+		t.split(t.chunk[:n], onLine)
+		if err != nil || n == 0 {
+			break
+		}
+	}
+	// The log is finished: its last line counts even without a line ending.
+	if len(t.partial) > 0 && !t.skipping {
+		emit(t.partial, onLine)
+	}
+
+	return true
 }
 
 // split hands out the complete lines in data and keeps an unfinished last line for the next call.

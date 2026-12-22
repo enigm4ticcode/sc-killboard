@@ -53,16 +53,19 @@ func (b *Bridge) Update() error { return b.shell.engine.Update() }
 // Disconnect forgets the account on this PC.
 func (b *Bridge) Disconnect(ctx context.Context) error { return b.shell.engine.Disconnect(ctx) }
 
-// ChooseGameLog lets the person pick the file.
+// ChooseGameLog lets the person pick the game's folder. The name is older: it was the file once.
 func (b *Bridge) ChooseGameLog() error {
+	// A folder, because Game.log is there only once the game has run. Any folder of the game will do: the one with
+	// the channels, a channel, or the folder above.
 	dialog := b.shell.app.Dialog.OpenFile().
 		SetTitle(frontend.Text("action.choose")).
-		AddFilter("Game.log", "*.log")
+		CanChooseDirectories(true).
+		CanChooseFiles(false)
 	if window, found := b.shell.app.Window.GetByName(windowName); found {
 		dialog.AttachToWindow(window)
 	}
 	if path := b.shell.engine.Status().GameLog.Path; path != "" {
-		dialog.SetDirectory(filepath.Dir(path))
+		dialog.SetDirectory(filepath.Dir(filepath.Dir(path)))
 	}
 
 	path, err := dialog.PromptForSingleSelection()
@@ -81,6 +84,9 @@ func (b *Bridge) FindGame() error { return b.shell.engine.UseAutomaticPath() }
 
 // EnableTelemetry writes the setting into the game's user.cfg.
 func (b *Bridge) EnableTelemetry() error { return b.shell.engine.EnableTelemetry() }
+
+// RetryTelemetry asks the game for its telemetry again, after the app stopped asking because it did not answer.
+func (b *Bridge) RetryTelemetry() error { return b.shell.engine.RetryTelemetry() }
 
 // FinishSetup ends the first start.
 func (b *Bridge) FinishSetup() error {

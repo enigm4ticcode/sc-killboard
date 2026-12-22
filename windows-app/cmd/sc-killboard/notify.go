@@ -33,6 +33,12 @@ func (s *shell) announce(kill engine.Kill) {
 	}
 }
 
+// telemetryLost says that the app stopped asking for the game's telemetry. A click opens the window, where the
+// person can ask for it again.
+func (s *shell) telemetryLost() {
+	s.tell(notice{"telemetry", frontend.Text("notify.telemetry_lost"), frontend.Text("notify.telemetry_lost_text")})
+}
+
 // notify shows notifications, one after the other. Windows ties them to the thread that sent the first one, so
 // they all come from this one.
 func (s *shell) notify(send func(notice) error) {

@@ -78,6 +78,35 @@ func TestTailerStartsAgainWithANewLog(t *testing.T) {
 	expect(t, poll(t, tailer), "started at 4")
 }
 
+// The game moves the finished log into logbackups and starts a new one, at its start and for each session. What it
+// wrote into the old one after the last look is read from that copy, before the new log begins.
+func TestTailerFinishesThePreviousLogFromItsCopy(t *testing.T) {
+	folder := t.TempDir()
+	path := filepath.Join(folder, "Game.log")
+	copies := filepath.Join(folder, "logbackups")
+	if err := os.Mkdir(copies, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	tailer := NewTailer(path)
+
+	write(t, path, "session 1 started\nfirst\nhalf a ", 0)
+	expect(t, poll(t, tailer), "session 1 started", "first")
+
+	// Written after the last look, then moved away; an older copy and another program's file lie beside it.
+	write(t, filepath.Join(copies, "Game Build(1) older.log"), "session 0 started\nsomething else entirely\n", 0)
+	write(t, filepath.Join(copies, "notes.txt"), "session 1 started\nfirst\nhalf a ", 0)
+	write(t, path, "line\nthe kill\nno line ending", os.O_APPEND)
+	if err := os.Rename(path, filepath.Join(copies, "Game Build(1) newest.log")); err != nil {
+		t.Fatal(err)
+	}
+	write(t, path, "session 2 started\n", 0)
+	expect(t, poll(t, tailer), "half a line", "the kill", "no line ending", "NEW", "session 2 started")
+
+	// Without a copy, the new log simply begins.
+	write(t, path, "session 3 started\n", os.O_TRUNC)
+	expect(t, poll(t, tailer), "NEW", "session 3 started")
+}
+
 func TestTailerSurvivesAMissingFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "Game.log")
 	tailer := NewTailer(path)

@@ -10,6 +10,7 @@ import UpdateNote from './UpdateNote.vue';
 
 const { state } = useApp();
 const { run } = useAction();
+const retry = useAction();
 
 const note = computed(() => {
     const key = `note.${state.problem?.code}`;
@@ -31,7 +32,13 @@ const note = computed(() => {
                 <p>{{ t(state.mood === 'recording' ? 'mood.recording_text' : 'mood.waiting_text') }}</p>
             </div>
         </div>
-        <p v-if="note" class="note">{{ note }}</p>
+        <div v-if="note" class="note">
+            <p>{{ note }}</p>
+            <button v-if="state.problem?.code === 'telemetry_lost'" type="button" class="quiet" :disabled="retry.busy.value" @click="retry.run('RetryTelemetry')">
+                {{ t('action.retry_telemetry') }}
+            </button>
+            <p v-if="retry.failure.value" class="failure" role="alert">{{ retry.failure.value }}</p>
+        </div>
         <UpdateNote />
     </section>
 

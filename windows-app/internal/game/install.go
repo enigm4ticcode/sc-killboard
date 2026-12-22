@@ -44,15 +44,17 @@ func Installs(roots []string) []string {
 	return found
 }
 
+// isInstall tells a channel folder by the game's own files: its program, or its one big data file while the
+// launcher replaces the program. Game.log alone proves nothing: the game writes it only once it runs, and any other
+// program may write a file of that name.
 func isInstall(folder string) bool {
-	return isFile(filepath.Join(folder, logName)) || isFile(filepath.Join(folder, "Bin64", "StarCitizen.exe"))
+	return isFile(filepath.Join(folder, "Bin64", "StarCitizen.exe")) || isFile(filepath.Join(folder, "Data.p4k"))
 }
 
-// FolderOf returns the channel folder a Game.log belongs to, or "" for a copy of the file somewhere else, where
-// changing a user.cfg would do nothing.
+// FolderOf returns the channel folder a Game.log belongs to, or "" when the file is not in one.
 func FolderOf(log string) string {
 	folder := filepath.Dir(log)
-	if !isFile(filepath.Join(folder, "Bin64", "StarCitizen.exe")) {
+	if !isInstall(folder) {
 		return ""
 	}
 
@@ -86,11 +88,12 @@ func NewestLog(installs []string) string {
 }
 
 // LogFor returns the Game.log for something a person picked: the file itself, a channel's folder, or a folder
-// with the channels in it.
+// with the channels in it. A Game.log counts only in a folder of the game: a copy somewhere else would never grow,
+// and another program's file of that name holds no kills.
 func LogFor(picked string) (string, error) {
 	picked = filepath.Clean(picked)
 	if isFile(picked) {
-		if strings.EqualFold(filepath.Base(picked), logName) {
+		if strings.EqualFold(filepath.Base(picked), logName) && FolderOf(picked) != "" {
 			return picked, nil
 		}
 
@@ -107,13 +110,15 @@ func LogFor(picked string) (string, error) {
 	return "", ErrNotTheGame
 }
 
-// AllChannels returns the folder above the channels when somebody picked the Game.log of one of them. CIG moves players
-// from channel to channel, and the app has to follow. Anything else is returned as it is: a channel's folder picked on
-// purpose, or a copy of the file somewhere else.
+// AllChannels returns the folder above the channels when somebody picked one of them, or its Game.log. CIG moves
+// players from channel to channel, and the app has to follow. Anything else is returned as it is.
 func AllChannels(picked string) string {
 	picked = filepath.Clean(picked)
-	folder := filepath.Dir(picked)
-	if strings.EqualFold(filepath.Base(picked), logName) && Channel(filepath.Base(folder)) != "" {
+	folder := picked
+	if strings.EqualFold(filepath.Base(picked), logName) {
+		folder = filepath.Dir(picked)
+	}
+	if Channel(filepath.Base(folder)) != "" && isInstall(folder) {
 		return filepath.Dir(folder)
 	}
 
