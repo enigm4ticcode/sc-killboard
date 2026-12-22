@@ -25,11 +25,11 @@ class InstallerStore
     }
 
     /**
-     * What follows the bucket's public address: https://img.sc-killboard.com/app/SC-Killboard-Setup-1.2.3.exe
+     * What follows the bucket's address for installers: https://app.sc-killboard.com/SC-Killboard-Setup-1.2.3.exe
      */
     public static function name(string $version): string
     {
-        return "app/SC-Killboard-Setup-{$version}.exe";
+        return "SC-Killboard-Setup-{$version}.exe";
     }
 
     /**

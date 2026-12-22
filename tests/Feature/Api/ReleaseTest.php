@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia;
 
 const GITHUB_RELEASES = 'api.github.com/repos/enigm4ticcode/sc-killboard/releases*';
-const INSTALLER_COPY = 'account.r2.example.com/sample-bucket/app/SC-Killboard-Setup-0.3.0.exe';
+const INSTALLER_COPY = 'account.r2.example.com/sample-bucket/SC-Killboard-Setup-0.3.0.exe';
 
 beforeEach(function (): void {
     // What fly.toml says, which stands in until GitHub has answered.

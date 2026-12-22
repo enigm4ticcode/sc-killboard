@@ -163,10 +163,12 @@ Without these three the site runs, asks nobody for a picture and shows the first
 The Microsoft Store takes an installer only from an address that answers with the file itself, and a release's address on GitHub leads on to another one. So the site copies the installer of each newest release into the bucket of the pilot pictures, within ten minutes of its publication, once it matches the SHA-256 that GitHub computed for it. This is the address to give in Partner Center:
 
 ```
-https://img.sc-killboard.com/app/SC-Killboard-Setup-<version>.exe
+https://app.sc-killboard.com/SC-Killboard-Setup-<version>.exe
 ```
 
-The Store goes on downloading a version from that address for as long as it offers it. The site never replaces or deletes such a file; do not delete one by hand while the Store points to it. Nothing needs to be set up beyond the bucket above, and without the bucket nothing is copied.
+The Store goes on downloading a version from that address for as long as it offers it. The site never replaces or deletes such a file; do not delete one by hand while the Store points to it. Without the bucket nothing is copied.
+
+To set it up, once: in Cloudflare under R2 object storage, open the bucket `sc-killboard-pictures`, and in its settings connect a second custom domain, `app.sc-killboard.com`. The keys of the pilot pictures serve for this too.
 
 ### Without telemetry
 
