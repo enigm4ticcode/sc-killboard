@@ -158,6 +158,16 @@ PICTURES_SECRET_ACCESS_KEY=<secret access key>
 
 Without these three the site runs, asks nobody for a picture and shows the first letter of a name. `PICTURES_ENDPOINT` is the address of the account and nothing else: with `https://` before it and without the bucket's name after it. Written another way, no picture is copied, and the log and `artisan pictures:catch-up` say so. The bucket needs no lifecycle rule and must have no bucket lock: the site deletes a copy itself when nobody on the board shows it any more.
 
+### Installers for the Microsoft Store
+
+The Microsoft Store takes an installer only from an address that answers with the file itself, and a release's address on GitHub leads on to another one. So the site copies the installer of each newest release into the bucket of the pilot pictures, within ten minutes of its publication, once it matches the SHA-256 that GitHub computed for it. This is the address to give in Partner Center:
+
+```
+https://img.sc-killboard.com/app/SC-Killboard-Setup-<version>.exe
+```
+
+The Store goes on downloading a version from that address for as long as it offers it. The site never replaces or deletes such a file; do not delete one by hand while the Store points to it. Nothing needs to be set up beyond the bucket above, and without the bucket nothing is copied.
+
 ### Without telemetry
 
 Kills always come from Game.log; the game's telemetry only adds the ship flown and a more exact place. Should CIG take it away from players, this makes every app leave it alone within the hour, without an update:
