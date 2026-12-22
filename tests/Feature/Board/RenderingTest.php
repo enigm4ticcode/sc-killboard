@@ -141,7 +141,7 @@ it('says where to try again only when that can help', function (int $status, ?st
 it('has the browser encrypt the pages in its history', function () {
     config(['inertia.ssr.enabled' => false]);
 
-    $this->get('/legal', ['X-Inertia' => 'true', 'X-Inertia-Version' => app(HandleInertiaRequests::class)->version(request())])
+    $this->get('/legal', ['X-Inertia' => 'true', 'X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version(request())])
         ->assertOk()->assertJsonPath('encryptHistory', true)->assertJsonMissingPath('clearHistory');
 
     expect(file_get_contents(base_path('fly.toml')))->toContain("INERTIA_ENCRYPT_HISTORY = 'true'");
