@@ -46,22 +46,29 @@ export function useTime() {
     const zone = computed(() => (settled.value ? undefined : 'UTC'));
     onMounted(() => (settled.value = true));
 
-    /** "5 minutes ago"; older than a week becomes a date. */
-    function ago(iso: string): string {
-        const seconds = Math.max(0, (now.value - Date.parse(iso)) / 1000);
+    const secondsSince = (iso: string): number => Math.max(0, (now.value - Date.parse(iso)) / 1000);
 
-        if (seconds > 7 * 86400) {
-            return new Intl.DateTimeFormat(page.props.locale, { dateStyle: 'medium', timeZone: zone.value }).format(new Date(iso));
-        }
-
-        const format = new Intl.RelativeTimeFormat(page.props.locale, { numeric: 'auto' });
+    function relative(seconds: number, style: 'long' | 'short'): string {
+        const format = new Intl.RelativeTimeFormat(page.props.locale, { numeric: 'auto', style });
         const [unit, size] = UNITS.find(([, length]) => seconds >= length) ?? ['second', 1];
 
         return unit === 'second' ? format.format(0, 'second') : format.format(-Math.floor(seconds / size), unit);
     }
 
-    function exact(iso: string, timeZone?: string): string {
-        return new Intl.DateTimeFormat(page.props.locale, { dateStyle: 'long', timeStyle: 'medium', timeZone }).format(new Date(iso));
+    /** "5 minutes ago"; older than a week becomes a date. */
+    function ago(iso: string): string {
+        const seconds = secondsSince(iso);
+
+        if (seconds > 7 * 86400) {
+            return new Intl.DateTimeFormat(page.props.locale, { dateStyle: 'medium', timeZone: zone.value }).format(new Date(iso));
+        }
+
+        return relative(seconds, 'long');
+    }
+
+    /** "December 17, 2956 at 13:42:05 PST": in 24 hours like the tables, and it says whose time it is. */
+    function exact(iso: string): string {
+        return new Intl.DateTimeFormat(page.props.locale, { dateStyle: 'long', timeStyle: 'long', hourCycle: 'h23' }).format(new Date(iso));
     }
 
     /**
@@ -74,16 +81,9 @@ export function useTime() {
 
     /** "3 min. ago", for tight columns. Nothing once it is more than a day ago: the day is in the heading then. */
     function agoShort(iso: string): string {
-        const seconds = Math.max(0, (now.value - Date.parse(iso)) / 1000);
+        const seconds = secondsSince(iso);
 
-        if (seconds >= 86400) {
-            return '';
-        }
-
-        const format = new Intl.RelativeTimeFormat(page.props.locale, { numeric: 'auto', style: 'short' });
-        const [unit, size] = UNITS.find(([, length]) => seconds >= length) ?? ['second', 1];
-
-        return unit === 'second' ? format.format(0, 'second') : format.format(-Math.floor(seconds / size), unit);
+        return seconds >= 86400 ? '' : relative(seconds, 'short');
     }
 
     /** "13:42" */

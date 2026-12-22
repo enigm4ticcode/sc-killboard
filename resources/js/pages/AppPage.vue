@@ -15,7 +15,9 @@ onMounted(() => (onWindows.value = /Windows/.test(navigator.userAgent)));
 const FACTS = ['reads', 'sends', 'counts', 'confirmed', 'limits'];
 const address = `${usePage().props.appUrl.replace(/^https?:\/\//, '')}/app`;
 
+// Kept while the tab is open: after a release the page loads itself afresh (app.ts) and must not go back a step.
 const downloaded = ref(false);
+watch(downloaded, () => sessionStorage.setItem('downloaded', 'yes'));
 const downloadedAgain = ref(false);
 const connected = computed(() => props.progress?.connected ?? false);
 const current = computed(() => (connected.value ? 2 : downloaded.value ? 1 : 0));
@@ -25,12 +27,15 @@ const steps = computed(() => [
     { key: 'play', title: t('app.step_play') },
 ]);
 
-// The page moves on by itself once the app is connected and the first kill has arrived.
-const { start, stop } = usePoll(5000, { only: ['progress'] }, { autoStart: false });
+// The page moves on by itself once the app is connected and the first kill has arrived. Who signed in meanwhile, in
+// the tab the app opened, is signed in here too. Nobody asked for these requests, so nobody is told when one fails.
+const { start, stop } = usePoll(5000, { only: ['progress', 'auth'], onHttpException: () => false, onNetworkError: () => false }, { autoStart: false });
 const waiting = computed(() => (downloaded.value || connected.value) && !props.progress?.firstKillUrl);
 watch(waiting, (now) => (now ? start() : stop()));
 onMounted(() => {
-    // Opened with the app connected already.
+    downloaded.value = sessionStorage.getItem('downloaded') === 'yes';
+
+    // Opened with the app connected already, or loaded afresh.
     if (waiting.value) {
         start();
     }
@@ -63,6 +68,11 @@ onMounted(() => {
                 </template>
             </template>
             <template #connect>
+                <!-- The file may still be on its way: what to do with it is said here once more. -->
+                <template v-if="onWindows">
+                    <p>{{ t('app.install_text') }}</p>
+                    <p class="mt-3 mb-4 max-w-[36rem] text-ink-2">{{ t('app.smartscreen') }}</p>
+                </template>
                 <p>{{ t('app.connect_text') }}</p>
                 <p class="mt-3 max-w-[36rem] text-ink-2">
                     {{ t('app.download_again') }}

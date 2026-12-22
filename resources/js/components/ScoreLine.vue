@@ -1,20 +1,31 @@
 <script setup lang="ts">
+import { useText } from '@/composables/useText';
 import type { Tally } from '@/types/models';
 
-/** Kills and losses as two numbers, and as two parts of one bar. `note` says what is in neither number. */
-defineProps<{ tally: Tally; kills: string; losses: string; note?: string }>();
+/**
+ * Kills and losses as two numbers, each with how many of them are confirmed under it, and as two parts of one bar.
+ * `kills` and `losses` are the totals in words, which a ship says differently from a pilot.
+ */
+defineProps<{ tally: Tally; kills: string; losses: string }>();
+const { t, n } = useText();
 </script>
 
 <template>
     <div class="w-full max-w-[34rem]">
-        <p class="display flex flex-wrap justify-between gap-x-8 text-[clamp(1.625rem,3vw,2.25rem)] leading-tight">
-            <strong class="font-semibold text-kill">{{ kills }}</strong>
-            <strong class="font-semibold text-loss">{{ losses }}</strong>
-        </p>
-        <div aria-hidden="true" class="cut mt-2 flex h-2.5 gap-1 [--cut:0.5rem]" :class="{ 'bg-seam': !tally.kills && !tally.losses }">
-            <i v-if="tally.kills" class="bg-kill" :style="{ flexGrow: tally.kills }" />
-            <i v-if="tally.losses" class="bg-loss" :style="{ flexGrow: tally.losses }" />
+        <div class="flex flex-wrap justify-between gap-x-8 gap-y-2">
+            <p>
+                <strong class="score text-kill">{{ kills }}</strong>
+                <span class="block">{{ n('confirmed.kills', tally.kills.confirmed) }}</span>
+            </p>
+            <p>
+                <strong class="score text-loss">{{ losses }}</strong>
+                <span class="block">{{ n('confirmed.losses', tally.losses.confirmed) }}</span>
+            </p>
         </div>
-        <p v-if="note" class="mt-2.5 text-ink-2">{{ note }}</p>
+        <div aria-hidden="true" class="cut mt-2.5 flex h-2.5 gap-1 [--cut:0.5rem]" :class="{ 'bg-seam': !tally.kills.total && !tally.losses.total }">
+            <i v-if="tally.kills.total" class="bg-kill" :style="{ flexGrow: tally.kills.total }" />
+            <i v-if="tally.losses.total" class="bg-loss" :style="{ flexGrow: tally.losses.total }" />
+        </div>
+        <p class="mt-2.5 text-ink-2">{{ t('confirmed.note') }}</p>
     </div>
 </template>

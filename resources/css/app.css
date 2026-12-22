@@ -53,6 +53,10 @@
     html {
         background: var(--space);
     }
+    /* Korean goes on to the next line between words, like Korean websites do, and not inside them. */
+    html:lang(ko) {
+        word-break: keep-all;
+    }
     body {
         min-height: 100dvh;
         color: var(--ink);
@@ -86,6 +90,10 @@
         font-weight: 700;
         line-height: 1.08;
     }
+    /* On a new page it gets the focus by itself (app.ts), and nobody has to be shown where a heading is. */
+    h1:focus {
+        outline: none;
+    }
     h2 {
         font-size: 1.25rem;
         font-weight: 600;
@@ -104,6 +112,14 @@
         font-weight: 600;
         /* "anywhere" also lets a column get narrower than the longest name in it. */
         overflow-wrap: anywhere;
+    }
+    /* The large numbers of a page. How many of them are confirmed stands under them in the type of the text. */
+    .score {
+        display: block;
+        font-family: var(--font-sans);
+        font-size: clamp(1.625rem, 3vw, 2.25rem);
+        font-weight: 600;
+        line-height: 1.25;
     }
     /*
      * A name never leaves a letter or two on a line of their own. Where room is tight (a row of the table, a
@@ -832,6 +848,7 @@
     }
     .kill-ago {
         display: none;
+        white-space: nowrap;
         color: var(--ink-2);
         font-size: 0.8438rem;
     }
@@ -897,11 +914,23 @@
     .kill-more {
         display: contents;
     }
+    .plate > .display {
+        font-size: 0.75rem;
+        line-height: 1.15;
+    }
     .kill-picture .plate {
         padding: 0.125rem 0.25rem;
     }
     .kill-picture .plate > .display {
         font-size: 0.6875rem;
+    }
+    /* The smallest pictures, in the leaderboards: two lines of a name fit. */
+    .mark .plate {
+        padding: 0 0.125rem;
+    }
+    .mark .plate > .display {
+        font-size: 0.625rem;
+        line-height: 1.05;
     }
     .kill-place .display,
     .kill-more .display {
@@ -917,16 +946,39 @@
         color: var(--ink-2);
         font-size: 0.8438rem;
     }
-    .kill-test {
+    .kill-tag {
+        display: inline-block;
         border: 1px solid var(--seam-2);
         padding-inline: 0.3125rem;
         font-size: 0.8125rem;
         line-height: 1.4;
     }
-    /* In the tight lines only what is needed to tell the kill; the rest is one tap away. */
+    .kill-tag.is-suspicious {
+        border-color: var(--ink);
+        background: var(--ink);
+        color: var(--on-arc);
+        font-weight: 600;
+    }
+    .kill-tag > svg {
+        display: inline-block;
+        width: 0.8em;
+        margin-right: 0.25rem;
+        fill: currentColor;
+        vertical-align: -0.03em;
+    }
+    /*
+     * In the tight lines only what is needed to tell the kill; the rest is one tap away. On a page where the whole
+     * row is green the killer's ship is needed too: on a ship's page it is the reason why the row is there.
+     */
     @container (max-width: 43.99rem) {
         .kill-victim .kill-org,
         .kill-killer .kill-more {
+            display: none;
+        }
+        .is-kill .kill-killer .kill-more {
+            display: contents;
+        }
+        .is-kill .kill-killer .kill-org {
             display: none;
         }
         /*
@@ -1020,7 +1072,7 @@
         .kills > thead > tr,
         .kill {
             display: grid;
-            grid-template: none / 4.5rem 5.75rem minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1.5fr);
+            grid-template: none / 5rem 5.75rem minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1.5fr);
             align-items: center;
             gap: 0 0.875rem;
             padding-inline: 1.25rem;
@@ -1211,13 +1263,17 @@
         outline: 2px solid var(--arc-2);
         outline-offset: -4px;
     }
+    .pane-words > .kill-tag {
+        margin-bottom: 0.25rem;
+    }
     .pane-who {
         margin-top: 0.125rem;
         font-size: 0.875rem;
     }
+    /* High enough to stay clear of a tag above four lines of words. */
     .pane .plate {
         align-content: start;
-        padding-top: 1.25rem;
+        padding-top: 0.5rem;
     }
     @media (min-width: 40rem) {
         .window {
@@ -1225,8 +1281,14 @@
         }
     }
     @media (min-width: 64rem) {
-        .window:not(.is-narrow) {
+        .window {
             grid-template-columns: repeat(max(var(--panes, 6), 4), minmax(0, 1fr));
+        }
+    }
+    /* Where the cards are at their narrowest, the longest languages need a line more. */
+    @media (max-width: 25rem), (min-width: 64rem) and (max-width: 79.99rem) {
+        .pane {
+            min-height: 11.5rem;
         }
     }
 

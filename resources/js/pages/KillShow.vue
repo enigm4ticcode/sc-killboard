@@ -5,6 +5,7 @@ import KillPlace from '@/components/KillPlace.vue';
 import KillScene from '@/components/KillScene.vue';
 import KillSentence from '@/components/KillSentence.vue';
 import KillTable from '@/components/KillTable.vue';
+import KillTag from '@/components/KillTag.vue';
 import LongName from '@/components/LongName.vue';
 import PageHead from '@/components/PageHead.vue';
 import Portrait from '@/components/Portrait.vue';
@@ -16,7 +17,7 @@ import { useText } from '@/composables/useText';
 import { useTime } from '@/composables/useTime';
 import type { Kill, Pilot, Ship } from '@/types/models';
 
-const props = defineProps<{ kill: Kill; alsoToday: Kill[]; limits: { tenMinutes: number; day: number; sameVictim: number } }>();
+const props = defineProps<{ kill: Kill; alsoToday: Kill[] }>();
 const page = usePage();
 const { t, n } = useText();
 const { exact, ago, day } = useTime();
@@ -57,13 +58,13 @@ const sides = computed<Party[]>(() => [
     { label: 'kill.victim', pilot: props.kill.victim, ship: props.kill.ship, side: 'loss' },
 ]);
 
-/** Why the kill is in no ranking, when it is not. A test server is reason enough, whatever else is true. */
-const notCounted = computed(() => {
+/** What sets this kill apart from a confirmed one. A test server is reason enough, whatever else is true. */
+const notes = computed(() => {
     if (props.kill.testServer) {
-        return t('kill.test_server_note', { name: props.kill.testServer });
+        return ['kill.test_server_note'];
     }
 
-    return props.kill.standing === 'counted' ? null : t(`kill.${props.kill.standing}_note`, props.limits);
+    return [...(props.kill.standing === 'suspicious' ? ['kill.suspicious_note'] : []), ...(props.kill.confirmed ? [] : ['kill.unconfirmed_note'])];
 });
 
 const address = computed(() => page.props.appUrl + props.kill.url);
@@ -80,9 +81,15 @@ const { state: copyState, copy } = useCopy();
         </KillScene>
 
         <div class="panel board">
-            <p v-if="notCounted" class="pad border-b border-seam py-4">
-                <span class="block max-w-[56rem]">{{ notCounted }}</span>
-            </p>
+            <div v-if="notes.length" class="pad border-b border-seam py-4">
+                <KillTag :kill="kill" />
+                <p v-for="note in notes" :key="note" class="mt-2 max-w-[56rem]">
+                    <RichText :text="note"
+                        ><template #name>{{ kill.testServer }}</template
+                        ><template #contact>{{ page.props.links.contact }}</template></RichText
+                    >
+                </p>
+            </div>
             <div class="grid md:grid-cols-2">
                 <section v-for="{ label, pilot, ship, side } in sides" :key="label" class="pad py-5" :class="`side-${side}`">
                     <h2 class="text-base font-medium">{{ t(label) }}</h2>

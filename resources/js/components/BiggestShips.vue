@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
+import KillTag from '@/components/KillTag.vue';
 import LongName from '@/components/LongName.vue';
 import PilotName from '@/components/PilotName.vue';
 import RichText from '@/components/RichText.vue';
@@ -15,6 +16,7 @@ defineProps<{ kills: Kill[] }>();
         <li v-for="kill in kills" :key="kill.id" class="pane">
             <ShipPicture :ship="kill.ship" plain class="pane-picture" />
             <div class="pane-words">
+                <KillTag :kill="kill" />
                 <Link :href="kill.url" class="pane-open"><LongName :name="kill.ship.name" /></Link>
                 <p class="pane-who sentence">
                     <RichText :text="kill.victim ? 'kill.lost_to' : 'kill.lost_to_unknown'">

@@ -11,17 +11,18 @@ const props = defineProps<{
     feed: KillPage;
     systems: string[];
     filters: { system: string | null; ship: string | null };
-    latestId: number;
+    boardVersion: string;
     newest: boolean;
 }>();
 const { t } = useText();
 const filtered = computed(() => Boolean(props.filters.system || props.filters.ship));
 const title = computed(() => (props.filters.ship ? t('kills.title_ship', { ship: props.filters.ship }) : t('kills.title')));
-useLive(() => props.latestId, ['feed'], () => props.newest);
+useLive(() => props.boardVersion, ['feed'], () => props.newest);
 
 function choose(event: Event): void {
     const system = (event.target as HTMLSelectElement).value;
-    router.get('/kills', { ...(system && { system }), ...(props.filters.ship && { ship: props.filters.ship }) }, { preserveScroll: true });
+    // With its state kept, the page keeps the focus in the list of systems too.
+    router.get('/kills', { ...(system && { system }), ...(props.filters.ship && { ship: props.filters.ship }) }, { preserveScroll: true, preserveState: true });
 }
 </script>
 
@@ -38,8 +39,9 @@ function choose(event: Event): void {
         </label>
     </div>
     <div class="panel board">
-        <p v-if="!newest" class="pad pt-4 pb-3"><Link href="/kills" class="link font-semibold">{{ t('kills.newest') }}</Link></p>
-        <KillFeed :feed="feed" :label="title" :empty="filtered ? t('kills.none_match') : undefined" />
+        <p v-if="!newest" class="pad pt-4 pb-3"><Link :href="feed.newest ?? '/kills'" class="link font-semibold">{{ t('kills.newest') }}</Link></p>
+        <!-- With another choice or page the table starts afresh, or its rows would light up as if they had just come in. -->
+        <KillFeed :key="`${filters.system}/${filters.ship}/${newest}`" :feed="feed" :label="title" :empty="filtered ? t('kills.none_match') : undefined" />
         <p v-if="!feed.data.length && filtered" class="pad pt-5"><Link href="/kills" class="btn-quiet">{{ t('kills.show_all') }}</Link></p>
     </div>
 </template>

@@ -5,12 +5,13 @@ import LongName from '@/components/LongName.vue';
 import PageHead from '@/components/PageHead.vue';
 import Portrait from '@/components/Portrait.vue';
 import ShipPicture from '@/components/ShipPicture.vue';
-import { foundGroups, type Results } from '@/composables/useFound';
+import { foundGroups, type FoundKind, type Results } from '@/composables/useFound';
 import { useText } from '@/composables/useText';
 
-const props = defineProps<{ query: string } & Results>();
+/** `cut` names the kinds of which there are more than are shown. */
+const props = defineProps<{ query: string; cut: FoundKind[] } & Results>();
 const { t } = useText();
-const groups = computed(() => foundGroups(props));
+const groups = computed(() => foundGroups(props, t));
 </script>
 
 <template>
@@ -32,6 +33,7 @@ const groups = computed(() => foundGroups(props));
                     </span>
                 </li>
             </ul>
+            <p v-if="cut.includes(group)" class="mt-4 border-t border-seam pt-4 text-ink-2">{{ t('search.cut', { count: found.length }) }}</p>
         </section>
     </div>
 </template>

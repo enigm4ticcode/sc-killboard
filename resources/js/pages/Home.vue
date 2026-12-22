@@ -8,6 +8,7 @@ import HowItWorks from '@/components/HowItWorks.vue';
 import KillFeed from '@/components/KillFeed.vue';
 import KillPlace from '@/components/KillPlace.vue';
 import KillScene from '@/components/KillScene.vue';
+import KillTag from '@/components/KillTag.vue';
 import PageHead from '@/components/PageHead.vue';
 import PilotName from '@/components/PilotName.vue';
 import RankList from '@/components/RankList.vue';
@@ -17,7 +18,7 @@ import WeekNumbers from '@/components/WeekNumbers.vue';
 import { useLive } from '@/composables/useLive';
 import { organizationRanks, pilotRanks, shipRanks } from '@/composables/useRanks';
 import { useText } from '@/composables/useText';
-import type { Activity, AppRelease, Kill, KillPage, RankedOrganization, RankedPilot, RankedPlace, ServerStatus, Ship, ShipCount } from '@/types/models';
+import type { Activity, AppRelease, Board, Kill, KillPage, RankedOrganization, RankedPilot, RankedPlace, ServerStatus, Ship, ShipCount } from '@/types/models';
 
 const props = defineProps<{
     latest: Kill | null;
@@ -25,18 +26,19 @@ const props = defineProps<{
     places: RankedPlace[];
     biggest: Kill[];
     activity: Activity;
-    top: RankedPilot[];
-    organizations: RankedOrganization[];
+    top: Record<Board, RankedPilot[]>;
+    organizations: Record<Board, RankedOrganization[]>;
     ships: ShipCount[];
     /** Ships to look at while the board is empty: the first one for the top of the page. */
     fleet: Ship[];
     release: AppRelease;
-    latestId: number;
+    boardVersion: string;
     servers: ServerStatus;
 }>();
 const page = usePage();
 const { t } = useText();
-useLive(() => props.latestId, ['latest', 'feed', 'places', 'biggest', 'activity', 'top', 'organizations', 'ships', 'fleet']);
+useLive(() => props.boardVersion, ['latest', 'feed', 'places', 'biggest', 'activity', 'top', 'organizations', 'ships', 'fleet']);
+const BOARDS: Board[] = ['unconfirmed', 'confirmed'];
 
 // Who signed in has the app already or knows where it is.
 const invite = computed(() => !page.props.auth || !props.latest);
@@ -68,6 +70,7 @@ const nameCap = computed(() => {
         <p v-if="latest" class="mt-1.5 flex flex-wrap gap-x-4">
             <KillPlace :kill="latest" />
             <TimeAgo :at="latest.destroyedAt" class="tabular-nums" />
+            <KillTag :kill="latest" class="self-center" />
         </p>
         <template v-if="invite">
             <p class="mt-5 max-w-[33rem]">{{ t('home.pitch') }}</p>
@@ -92,8 +95,14 @@ const nameCap = computed(() => {
                 <KillFeed :feed="feed" :label="t('home.feed')" :more-href="feed.older ? '/kills' : undefined" :more="t('home.all_kills')" />
             </section>
             <div class="side-lists">
-                <RankList :title="t('home.top')" :rows="pilotRanks(top)" />
-                <RankList :title="t('home.organizations')" :rows="organizationRanks(organizations)" />
+                <RankList v-for="board in BOARDS" :key="board" :title="t(`home.top_${board}`)" :note="t(`home.${board}_note`)" :rows="pilotRanks(top[board])" />
+                <RankList
+                    v-for="board in BOARDS"
+                    :key="board"
+                    :title="t(`home.organizations_${board}`)"
+                    :note="t(`home.${board}_note`)"
+                    :rows="organizationRanks(organizations[board])"
+                />
                 <RankList :title="t('home.ships')" :rows="shipRanks(ships)" losses />
                 <WeekNumbers v-if="activity.kills" :activity="activity" />
                 <p class="panel py-4 [--cut:1rem]">

@@ -47,6 +47,8 @@ async function copyCode(): Promise<void> {
             <a :href="profileUrl" target="_blank" rel="noopener" class="btn" @click="pasted = true">{{ t('verify.open_profile') }}</a>
         </template>
         <template #check>
+            <!-- Once more: they are on the other page now and come back to read what to do there. -->
+            <p class="mb-5">{{ t('verify.paste_text') }}</p>
             <form class="max-w-[26rem]" @submit.prevent="form.post('/verify', { preserveState: true })">
                 <label class="grid gap-1.5">
                     {{ t('verify.name') }}
