@@ -23,9 +23,9 @@ export async function speak(language: string): Promise<void> {
     }
 }
 
-/** A text from texts/, in the language of speak. Values replace {placeholders}. */
+/** A text from texts/, in the language of speak. Values replace {placeholders} as they are, also with a "$" in them. */
 export function t(key: TextKey, values: Record<string, string> = {}): string {
-    return Object.entries(values).reduce((text, [name, value]) => text.replaceAll(`{${name}}`, value), spoken.value.texts[key]);
+    return Object.entries(values).reduce((text, [name, value]) => text.replaceAll(`{${name}}`, () => value), spoken.value.texts[key]);
 }
 
 export function has(key: string): key is TextKey {
@@ -37,13 +37,14 @@ export function shipName(shipClass: string): string {
     return shipClass.replaceAll('_', ' ');
 }
 
-/** The time of today's kills, and the day of older ones. */
+/** The time of today's kills and of those of the last hours, also after midnight, and the day of older ones. */
 export function when(at: string): string {
     const date = new Date(at);
-    const today = date.toDateString() === new Date().toDateString();
+    const now = new Date();
+    const recent = date.toDateString() === now.toDateString() || now.getTime() - date.getTime() < 12 * 3600_000;
     const { language } = spoken.value;
     // The PC knows better how its own language writes a time, such as British English.
     const locale = navigator.language.split('-')[0] === language.split('-')[0] ? navigator.language : language;
 
-    return date.toLocaleString(locale, today ? { hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'short' });
+    return date.toLocaleString(locale, recent ? { hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'short' });
 }

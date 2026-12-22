@@ -40,13 +40,14 @@ const next = computed<Step>(() => {
 });
 
 // The app needs a moment to read the version of a game it has just found. Only then it knows whether telemetry
-// can be switched on, so the last step waits for that instead of flashing up.
+// can be switched on, so the step after the search waits for that instead of flashing up and going back.
 const current = ref(next.value);
 let timer: ReturnType<typeof setTimeout> | undefined;
 watch(next, (step) => {
     clearTimeout(timer);
     failure.value = '';
-    timer = setTimeout(() => (current.value = step), step === 'ready' ? 800 : 0);
+    const wait = current.value === 'find' && step === 'start' ? 800 : 0;
+    timer = setTimeout(() => (current.value = step), wait);
 });
 onUnmounted(() => clearTimeout(timer));
 
@@ -57,7 +58,12 @@ async function showCurrent(): Promise<void> {
     list.value?.querySelector('.now')?.scrollIntoView({ block: 'nearest' });
 }
 onMounted(showCurrent);
-watch(current, showCurrent);
+
+// The button just pressed is gone, so the keyboard and a screen reader follow to the step to do now.
+watch([current, () => state.account.state === 'linking'], async () => {
+    await showCurrent();
+    list.value?.querySelector<HTMLElement>('.now h2')?.focus({ preventScroll: true });
+});
 
 const place = (step: Step) => steps.value.indexOf(step);
 const done = (step: Step) => place(step) < place(current.value);
@@ -70,6 +76,9 @@ function result(step: Step): string {
         case 'find':
             return t('setup.found', { folder: state.gameLog.path.replace(/[\\/]Game\.log$/i, '') });
         case 'telemetry':
+            if (state.telemetry.state === 'locked') {
+                return t('note.telemetry_locked');
+            }
             if (telemetryOn.value) {
                 return t(state.telemetry.state === 'off' ? 'setup.telemetry_done' : 'setup.telemetry_works');
             }
@@ -89,22 +98,23 @@ function result(step: Step): string {
             <li v-for="(step, index) in steps" :key="step" :class="{ done: done(step), now: step === current }" :aria-current="step === current ? 'step' : undefined">
                 <span class="display number" aria-hidden="true">{{ index + 1 }}</span>
                 <div>
-                    <h2>
+                    <h2 tabindex="-1">
                         {{ t(`setup.${step}`) }}
                         <span v-if="done(step)" class="hidden">{{ t('setup.done') }}</span>
                     </h2>
                     <p v-if="done(step)" class="second result">{{ result(step) }}</p>
 
-                    <div v-else-if="step === current" class="open">
+                    <div v-else-if="step === current" class="open" aria-live="polite">
                         <template v-if="step === 'connect'">
                             <ConnectCode v-if="state.account.state === 'linking'" />
                             <template v-else>
+                                <p v-if="state.problem?.code === 'link_expired'" role="status"><strong>{{ t('problem.link_expired') }}</strong></p>
                                 <p>{{ t(state.problem?.code === 'link_expired' ? 'problem.link_expired_text' : 'connect.text') }}</p>
                                 <button type="button" class="main" :disabled="busy" @click="run('Connect')">{{ t('connect.button') }}</button>
                             </template>
                         </template>
 
-                        <p v-else-if="step === 'find' && state.gameLog.state === 'searching'" role="status">{{ t('setup.searching') }}</p>
+                        <p v-else-if="step === 'find' && state.gameLog.state !== 'not_found'" role="status">{{ t('setup.searching') }}</p>
                         <template v-else-if="step === 'find'">
                             <p>{{ t('problem.game_not_found_text') }}</p>
                             <button type="button" class="main" :disabled="busy" @click="run('ChooseGameLog')">{{ t('action.choose') }}</button>
@@ -113,6 +123,7 @@ function result(step: Step): string {
 
                         <template v-else-if="step === 'telemetry'">
                             <p>{{ t('setup.telemetry_text') }}</p>
+                            <p class="second">{{ t('settings.telemetry_file') }}</p>
                             <p class="actions">
                                 <button type="button" class="main" :disabled="busy" @click="run('EnableTelemetry')">{{ t('setup.telemetry_on') }}</button>
                                 <button type="button" class="link" :disabled="busy" @click="skipped = true">{{ t('setup.telemetry_skip') }}</button>

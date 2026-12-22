@@ -18,6 +18,11 @@ body {
     overflow-wrap: break-word;
 }
 
+/* Korean lines break between words, not within them. */
+:lang(ko) {
+    word-break: keep-all;
+}
+
 #app {
     display: grid;
     height: 100%;
@@ -69,7 +74,9 @@ ul {
     background: linear-gradient(var(--panel-top), var(--panel-end));
 }
 
+/* One below the other, when there are two. */
 .note > button {
+    display: block;
     margin-top: 0.5rem;
 }
 
@@ -89,7 +96,8 @@ ul {
     outline-offset: 3px;
 }
 
-main:focus {
+/* What only the app moves the focus to is nothing to press. */
+[tabindex='-1']:focus {
     outline: none;
 }
 
@@ -143,6 +151,7 @@ main:focus {
 }
 
 main {
+    position: relative; /* so that .hidden in it scrolls along, and does not make the window itself scroll */
     overflow-y: auto;
     padding: 0 1.25rem 1.25rem;
     scrollbar-color: var(--line) transparent;

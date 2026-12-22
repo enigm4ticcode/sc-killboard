@@ -20,7 +20,7 @@
     "notify.loss": "Nave perdida: {ship}",
     "notify.loss_text": "Derribada por {killer}.",
     "notify.tray": "SC Killboard sigue abierto",
-    "notify.tray_text": "Lo encontrarás junto al reloj. Para salir, haz clic en él con el botón derecho.",
+    "notify.tray_text": "Lo encontrarás junto al reloj o tras la flechita (^) de al lado. Para salir, haz clic en él con el botón derecho.",
     "notify.update": "SC Killboard {version} está listo",
     "notify.update_text": "Haz clic aquí y después en «Actualizar ahora», cuando te venga bien.",
     "notify.update_required": "SC Killboard necesita una actualización",
@@ -63,13 +63,13 @@
     "setup.start_on": "Se inicia con Windows. Puedes cambiarlo en los ajustes.",
     "setup.start_off": "Lo abres tú, desde el menú Inicio. Puedes cambiarlo en los ajustes.",
     "setup.ready_text": "Juega como siempre. Los derribos aparecen solos en el sitio web.",
-    "setup.ready_tray": "SC Killboard se queda junto al reloj y se inicia con Windows.",
-    "setup.ready_tray_by_hand": "SC Killboard se queda junto al reloj hasta que apagues tu PC. La próxima vez, ábrelo desde el menú Inicio antes de jugar.",
+    "setup.ready_tray": "SC Killboard se queda junto al reloj, o tras la flechita (^) de al lado, y se inicia con Windows.",
+    "setup.ready_tray_by_hand": "SC Killboard se queda junto al reloj, o tras la flechita (^) de al lado, hasta que apagues tu PC. La próxima vez, ábrelo desde el menú Inicio antes de jugar.",
     "setup.finish": "Terminar",
 
     "connect.text": "Se abrirá tu navegador. Inicia sesión allí con Discord y confirma que este PC es tuyo.",
     "connect.button": "Conectar",
-    "connect.compare": "Tu navegador debería mostrar este mismo código. Haz clic allí en «Sí, conectar».",
+    "connect.compare": "Si el navegador te lo pide, inicia sesión con Discord. Después mostrará este mismo código: haz clic allí en «Sí, conectar».",
     "connect.waiting": "Esta ventana avanzará sola.",
     "connect.again": "Abrir la página otra vez",
     "connect.done": "Conectado como {name}",
@@ -101,7 +101,7 @@
     "problem.log_not_understood": "Tus derribos están en espera",
     "problem.log_not_understood_text": "Tras un cambio en el juego, la app no puede saber quién está jugando. Necesita una actualización. Una vez actualizada, enviará los derribos desde la última vez que iniciaste el juego.",
     "problem.name_taken": "¿Este piloto es tuyo?",
-    "problem.name_taken_text": "Otra cuenta ya notifica derribos con este piloto. Demuestra en el sitio web que el piloto es tuyo. Hasta entonces, tus derribos se guardan.",
+    "problem.name_taken_text": "Para que el sitio web acepte estos derribos, demuestra allí que este piloto es tuyo. Hasta entonces, tus derribos se guardan.",
 
     "note.offline": "No se puede acceder al sitio web. Tus derribos esperan aquí y se enviarán solos.",
     "note.restart_game": "La telemetría funcionará cuando reinicies Star Citizen.",
@@ -118,7 +118,7 @@
     "error.busy": "El sitio web está ocupado. Vuelve a intentarlo dentro de un minuto.",
     "error.not_the_game": "Star Citizen no está en esa carpeta. Elige la carpeta en la que está instalado, normalmente «Roberts Space Industries\\StarCitizen».",
     "error.no_game_folder": "Inicia Star Citizen una vez para que la app pueda encontrarlo.",
-    "error.not_allowed": "Windows no permite que la app escriba en la carpeta del juego. No se ha cambiado nada.",
+    "error.not_allowed": "Windows no permite que la app escriba en la carpeta del juego, así que no se ha cambiado nada. Los derribos también se registran sin telemetría.",
     "error.other": "No ha funcionado. Vuelve a intentarlo.",
 
     "pilot.title": "Piloto",
@@ -157,6 +157,7 @@
     "settings.log_find": "Buscar automáticamente",
     "settings.telemetry": "Telemetría del juego",
     "settings.telemetry_text": "Tus derribos siempre salen de Game.log. La telemetría añade qué nave pilotas y un lugar más exacto.",
+    "settings.telemetry_file": "La app escribe solo este ajuste en el archivo user.cfg del juego y guarda una copia del anterior.",
     "settings.telemetry_on": "Activar",
     "settings.telemetry_is_on": "Activada",
     "settings.telemetry_restart": "Activada a partir del próximo inicio del juego",
@@ -176,5 +177,5 @@
     "settings.disconnect_yes": "Sí, desconectar",
     "settings.disconnect_no": "Mantenerlo conectado",
     "settings.version": "Versión {version}",
-    "settings.fan_project": "SC Killboard es un proyecto de fans de Star Citizen no oficial, hecho por jugadores."
+    "settings.fan_project": "SC Killboard es un proyecto de fans no oficial de Star Citizen, hecho por jugadores."
 }
