@@ -282,6 +282,15 @@ func TestNewestNeedsNoTokenAndDropsAddressesWithoutEncryption(t *testing.T) {
 	}
 }
 
+func TestTheSiteAnswersInTheLanguageOfTheApp(t *testing.T) {
+	client, request, _ := answering(t, 200, nil, `{}`)
+	client.Language = func() string { return "zh-TW" }
+
+	if _, err := client.Session(context.Background(), "t"); err != nil || request.Header.Get("Accept-Language") != "zh-TW" {
+		t.Fatalf("got %q, %v", request.Header.Get("Accept-Language"), err)
+	}
+}
+
 func TestOnlyEncryptedOrLocalAddresses(t *testing.T) {
 	for address, want := range map[string]bool{
 		"https://example.com": true, "https://example.com/": true, "http://localhost:8000": true, "http://127.0.0.1:1": true, "http://[::1]:1": true,

@@ -69,20 +69,22 @@ func (s *shell) paint() {
 	menu := application.NewMenu()
 	line := menu.Add("").SetEnabled(false)
 	menu.AddSeparator()
-	menu.Add(frontend.Text("menu.open")).OnClick(func(*application.Context) { s.open(false) })
-	kills := menu.Add(frontend.Text("menu.kills")).SetEnabled(false)
+	open := menu.Add("").OnClick(func(*application.Context) { s.open(false) })
+	kills := menu.Add("").SetEnabled(false)
 	kills.OnClick(func(*application.Context) { s.openPage(s.engine.Status().Account.KillsURL) })
-	settings := menu.Add(frontend.Text("menu.settings")).OnClick(func(*application.Context) { s.open(true) })
+	settings := menu.Add("").OnClick(func(*application.Context) { s.open(true) })
 	menu.AddSeparator()
-	menu.Add(frontend.Text("menu.quit")).OnClick(func(*application.Context) { s.app.Quit() })
+	quit := menu.Add("").OnClick(func(*application.Context) { s.app.Quit() })
 
 	var (
-		shown, shownTip string
-		before          engine.Status
+		shown, tip string
+		before     engine.Status
 	)
 	for {
 		status := s.engine.Status()
-		now := moodOf(status)
+		state := s.state(status)
+		now := state.Mood
+		frontend.Speak(state.Language)
 		// A version that has to be updated offers nothing but the update.
 		words := string(now)
 		if forced(status) {
@@ -90,6 +92,10 @@ func (s *shell) paint() {
 		}
 		application.InvokeSync(func() {
 			line.SetLabel(frontend.Text("menu." + words))
+			open.SetLabel(frontend.Text("menu.open"))
+			kills.SetLabel(frontend.Text("menu.kills"))
+			settings.SetLabel(frontend.Text("menu.settings"))
+			quit.SetLabel(frontend.Text("menu.quit"))
 			kills.SetEnabled(status.Account.KillsURL != "")
 			kills.SetHidden(forced(status))
 			settings.SetHidden(forced(status))
@@ -106,11 +112,11 @@ func (s *shell) paint() {
 			tray.SetIcon(light)
 			tray.SetDarkModeIcon(dark)
 		}
-		if words != shownTip {
-			shownTip = words
-			tray.SetTooltip(frontend.Text("tray." + words))
+		if text := frontend.Text("tray." + words); text != tip {
+			tip = text
+			tray.SetTooltip(tip)
 		}
-		s.app.Event.Emit("state", s.state(status))
+		s.app.Event.Emit("state", state)
 		s.tellAboutUpdate(before, status)
 		before = status
 

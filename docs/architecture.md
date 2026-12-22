@@ -260,8 +260,13 @@ a cookie for a year, else the best match for the browser's languages, else Engli
 texts of its language. [`tests/Feature/LanguageFilesTest.php`](../tests/Feature/LanguageFilesTest.php)
 fails when a text is missing in one language or has lost a placeholder.
 
-The app's window is in English. Its texts are in one file,
-[`windows-app/frontend/src/texts.json`](../windows-app/frontend/src/texts.json).
+The Windows app speaks the same languages: that of Windows, or the one chosen in its settings.
+Its texts, the installer's too, are in one file per language,
+[`windows-app/frontend/src/texts/`](../windows-app/frontend/src/texts/), where a language
+leaves out what is the same as in English. The app tells the site its language
+(`Accept-Language`), so that the site's own words in the window come in it too.
+[`text_test.go`](../windows-app/frontend/text_test.go) fails when the app and the site differ
+in their languages, when a text is missing, or when a text names a button by another name.
 
 ## Where each part lives
 

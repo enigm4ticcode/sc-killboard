@@ -21,6 +21,9 @@ export interface State {
     update: Update | null;
     startWithWindows: boolean;
     notifications: boolean;
+    /** The language to show, and the one the person chose: "" is the language of Windows. */
+    language: string;
+    languageChoice: string;
     setupDone: boolean;
 }
 
@@ -65,6 +68,7 @@ export type Method =
     | 'FinishSetup'
     | 'SetStartWithWindows'
     | 'SetNotifications'
+    | 'SetLanguage'
     | 'SetLogOnly'
     | 'OpenPage'
     | 'OpenKill'

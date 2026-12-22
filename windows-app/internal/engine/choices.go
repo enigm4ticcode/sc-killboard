@@ -47,6 +47,11 @@ func (e *Engine) SetStartWithWindows(on bool) error {
 	return e.choose(func(s *settings.Settings) { s.StartWithWindows = on })
 }
 
+// SetLanguage remembers the language of the window, "" for the one of Windows. Speaking it is the shell's job.
+func (e *Engine) SetLanguage(code string) error {
+	return e.choose(func(s *settings.Settings) { s.Language = code })
+}
+
 // FinishSetup remembers that the person has been through the first start.
 func (e *Engine) FinishSetup() error {
 	return e.choose(func(s *settings.Settings) { s.SetupDone = true })

@@ -1,12 +1,16 @@
 // Command resources prepares what build/Dockerfile needs besides the code: the icon, version and manifest that
-// become part of the .exe, and the text on the installer's first page.
+// become part of the .exe, and the texts of the installer in every language.
 //
 //	go run ./build/resources 1.0.0
 package main
 
 import (
+	"fmt"
 	"log"
+	"maps"
 	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/tc-hib/winres"
@@ -18,7 +22,8 @@ import (
 const (
 	iconFile   = "cmd/sc-killboard/icons/app.ico"
 	objectFile = "cmd/sc-killboard/rsrc_windows_amd64.syso" // "go build" adds it to the .exe
-	noticeFile = "build/notice.txt"
+
+	textsFolder = "build/texts" // for build/installer.nsi
 
 	// Wails looks for the icon of its windows under this number.
 	iconID = winres.ID(3)
@@ -31,7 +36,7 @@ func main() {
 	if err := writeObject(os.Args[1]); err != nil {
 		log.Fatal(err)
 	}
-	if err := writeNotice(); err != nil {
+	if err := writeInstallerTexts(); err != nil {
 		log.Fatal(err)
 	}
 }
@@ -87,10 +92,59 @@ func writeObject(appVersion string) error {
 	return object.Close()
 }
 
-// writeNotice writes the notice the fankit asks for, in the form the installer reads: Windows lines, and a mark
-// that says the text is UTF-8.
-func writeNotice() error {
-	notice := frontend.Text("settings.fan_project") + "\n\n" + frontend.Text("settings.fan") + "\n"
+// The languages of the installer by the names NSIS has for them, first the one for a Windows in none of these. Windows
+// has more kinds of Chinese than these two, and gets the first.
+var installerLanguages = []struct{ code, name string }{
+	{"en", "English"},
+	{"de", "German"},
+	{"es", "Spanish"},
+	{"fr", "French"},
+	{"ko", "Korean"},
+	{"ru", "Russian"},
+	{"uk", "Ukrainian"},
+	{"zh-TW", "TradChinese"},
+	{"zh-CN", "SimpChinese"},
+}
 
-	return os.WriteFile(noticeFile, []byte("\ufeff"+strings.ReplaceAll(notice, "\n", "\r\n")), 0o644)
+// writeInstallerTexts writes texts.nsh, which gives installer.nsi its languages and a string for every text
+// "installer.<name>", and the notice the fankit asks for in each language.
+func writeInstallerTexts() error {
+	if err := os.MkdirAll(textsFolder, 0o755); err != nil {
+		return err
+	}
+
+	if len(installerLanguages) != len(frontend.Languages()) {
+		return fmt.Errorf("the installer has %d languages and the app %d", len(installerLanguages), len(frontend.Languages()))
+	}
+
+	var script strings.Builder
+	for _, language := range installerLanguages {
+		texts := frontend.Texts(language.code)
+		constant := "${LANG_" + strings.ToUpper(language.name) + "}"
+		notice := "notice-" + language.code + ".txt"
+
+		fmt.Fprintf(&script, "!insertmacro MUI_LANGUAGE \"%s\"\n", language.name)
+		fmt.Fprintf(&script, "LicenseLangString notice %s \"%s\"\n", constant, notice)
+		for _, key := range slices.Sorted(maps.Keys(texts)) {
+			if name, found := strings.CutPrefix(key, "installer."); found {
+				fmt.Fprintf(&script, "LangString %s %s \"%s\"\n", name, constant, quoted(texts[key]))
+			}
+		}
+
+		if err := writeText(notice, texts["settings.fan_project"]+"\n\n"+texts["settings.fan"]+"\n"); err != nil {
+			return err
+		}
+	}
+
+	return writeText("texts.nsh", script.String())
+}
+
+// quoted is a text between double quotes in a script of NSIS.
+func quoted(text string) string {
+	return strings.NewReplacer("$", "$$", `"`, `$\"`, "\n", `$\n`).Replace(text)
+}
+
+// writeText writes a file the way NSIS reads it: Windows lines, and a mark that says the text is UTF-8.
+func writeText(name, text string) error {
+	return os.WriteFile(filepath.Join(textsFolder, name), []byte("\ufeff"+strings.ReplaceAll(text, "\n", "\r\n")), 0o644)
 }

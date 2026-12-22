@@ -59,8 +59,6 @@ class KillIngestor
     /** The end of the class names of the wrecks the game puts out for salvage contracts, and removes afterwards. */
     private const SALVAGE_WRECK = '_Unmanned_Salvage';
 
-    private const AT_CONTROLS_MESSAGE = 'The pilot credited with this ship had just been at its controls, so it is not on the board.';
-
     private const DATE_FORMAT = 'Y-m-d\TH:i:s.v\Z';
 
     public function __construct(
@@ -155,7 +153,7 @@ class KillIngestor
     }
 
     /**
-     * Why a destroyed ship does not belong on the board, or null when it does.
+     * Why a destroyed ship does not belong on the board, in the language of the app that reports it, or null when it does.
      *
      * @param  array<string, mixed>  $item
      */
@@ -166,13 +164,13 @@ class KillIngestor
 
         return match (true) {
             $item['reason'] === self::REMOVED_BY_THE_GAME,
-            str_ends_with($item['vehicle_class'], self::SALVAGE_WRECK) => 'The game removed this ship itself, so nobody destroyed it.',
-            $item['owner_id'] === '0' => 'This ship belonged to nobody.',
+            str_ends_with($item['vehicle_class'], self::SALVAGE_WRECK) => __('site.report.removed_by_game'),
+            $item['owner_id'] === '0' => __('site.report.nobodys_ship'),
             $killer['game_id'] === '0',
-            $killer['game_id'] !== $reporter->gameId && NpcNames::matches($killer['name']) => 'The killer was not a player.',
-            $killer['game_id'] === $item['owner_id'] => 'Nobody else destroyed this ship, so it is not on the board.',
-            $destroyedAt->isBefore(now()->subDays(config('killboard.ingest.max_age_days'))) => 'This happened too long ago.',
-            $destroyedAt->isAfter(now()->addMinutes(self::CLOCK_SKEW_MINUTES)) => 'The time of this kill is in the future. Check the clock of this PC.',
+            $killer['game_id'] !== $reporter->gameId && NpcNames::matches($killer['name']) => __('site.report.not_a_player'),
+            $killer['game_id'] === $item['owner_id'] => __('site.report.nobody_else'),
+            $destroyedAt->isBefore(now()->subDays(config('killboard.ingest.max_age_days'))) => __('site.report.too_old'),
+            $destroyedAt->isAfter(now()->addMinutes(self::CLOCK_SKEW_MINUTES)) => __('site.report.in_the_future'),
             default => null,
         };
     }
@@ -429,7 +427,7 @@ class KillIngestor
     private function answer(array $item, string $status, Kill $kill): array
     {
         return $kill->standing === KillStanding::AtControls
-            ? $this->result($item, 'ignored', message: self::AT_CONTROLS_MESSAGE)
+            ? $this->result($item, 'ignored', message: __('site.report.at_controls'))
             : $this->result($item, $status, $kill->id);
     }
 

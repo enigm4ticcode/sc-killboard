@@ -83,6 +83,9 @@ func (e *StatusError) Error() string {
 
 // Client is the killboard's API as this app sees it.
 type Client struct {
+	// Language is the language the site's own words come in; nil stands for English. Set it before the first request.
+	Language func() string
+
 	base    *url.URL
 	version string
 	http    *http.Client
@@ -283,6 +286,9 @@ func (c *Client) call(ctx context.Context, method, path, token string, request, 
 		return 0, err
 	}
 	httpRequest.Header.Set("Accept", "application/json")
+	if c.Language != nil {
+		httpRequest.Header.Set("Accept-Language", c.Language())
+	}
 	httpRequest.Header.Set("User-Agent", "SC-Killboard-App/"+c.version+" ("+runtime.GOOS+")")
 	if body != nil {
 		httpRequest.Header.Set("Content-Type", "application/json")

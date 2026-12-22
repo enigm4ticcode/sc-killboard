@@ -335,13 +335,13 @@ func (e *Engine) settleKill(result api.Result) (kill Kill, fresh bool) {
 	return Kill{}, false
 }
 
-// givenUp says on the list that kills are too old for the site. These are its own words for such kills.
+// givenUp says on the list that kills are too old for the site.
 func (e *Engine) givenUp(keys []string) {
 	e.log.Warn("kills were too old to be sent any more", "count", len(keys))
 
 	e.mu.Lock()
 	for _, key := range keys {
-		e.settleKill(api.Result{Key: key, Status: api.StatusIgnored, Message: "This happened too long ago."})
+		e.settleKill(api.Result{Key: key, Status: api.StatusIgnored, Message: e.options.TooOld()})
 	}
 	e.mu.Unlock()
 	e.change()

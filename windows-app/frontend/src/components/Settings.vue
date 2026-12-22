@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import { useAction, useApp } from '../app';
 import community from '../assets/made-by-the-community.webp';
+import languages from '../languages.json';
 import { t, type TextKey } from '../text';
 import UpdateNote from './UpdateNote.vue';
 
@@ -10,6 +11,7 @@ const log = useAction();
 const telemetry = useAction();
 const source = useAction();
 const choice = useAction();
+const language = useAction();
 const account = useAction();
 
 /** What to say about the telemetry; null when the button to turn it on says it all. */
@@ -34,6 +36,14 @@ const sure = ref(false);
 async function disconnect(): Promise<void> {
     await account.run('Disconnect');
     sure.value = false;
+}
+
+async function speak(event: Event): Promise<void> {
+    const list = event.target as HTMLSelectElement;
+    await language.run('SetLanguage', list.value);
+    if (language.failure.value) {
+        list.value = state.languageChoice;
+    }
 }
 
 /** A choice that could not be saved is not made, so the checkbox goes back. */
@@ -106,6 +116,15 @@ async function set(method: 'SetStartWithWindows' | 'SetNotifications' | 'SetLogO
         </section>
 
         <section class="block">
+            <h2><label for="language">{{ t('settings.language') }}</label></h2>
+            <select id="language" :value="state.languageChoice" :disabled="language.busy.value" @change="speak">
+                <option value="">{{ t('settings.language_windows') }}</option>
+                <option v-for="(name, code) in languages" :key="code" :value="code" :lang="code">{{ name }}</option>
+            </select>
+            <p v-if="language.failure.value" class="failure" role="alert">{{ language.failure.value }}</p>
+        </section>
+
+        <section class="block">
             <h2>{{ t('settings.account') }}</h2>
             <template v-if="state.account.state === 'connected'">
                 <p>{{ state.account.name ? t('connect.done', { name: state.account.name }) : t('connect.done_nameless') }}</p>
@@ -129,7 +148,7 @@ async function set(method: 'SetStartWithWindows' | 'SetNotifications' | 'SetLogO
                 <img :src="community" alt="Star Citizen, made by the community" width="72" height="72" />
                 <div>
                     <p>{{ t('settings.fan_project') }}</p>
-                    <p>{{ t('settings.fan') }}</p>
+                    <p lang="en">{{ t('settings.fan') }}</p>
                 </div>
             </div>
         </section>

@@ -626,12 +626,12 @@ func TestChoosingTheGameByHand(t *testing.T) {
 	}
 	p.until(t, "the newest log again", func(s Status) bool { return s.GameLog.Path == ptu && s.GameLog.Automatic })
 
-	if err := errors.Join(p.SetNotifications(false), p.SetStartWithWindows(false)); err != nil {
+	if err := errors.Join(p.SetNotifications(false), p.SetStartWithWindows(false), p.SetLanguage("de")); err != nil {
 		t.Fatal(err)
 	}
 	p.Stop()
 	p.start(t, b, nil)
-	if status := p.Status(); status.Notifications || status.StartWithWindows {
+	if status := p.Status(); status.Notifications || status.StartWithWindows || status.LanguageChoice != "de" {
 		t.Fatal("the choices are not remembered")
 	}
 }

@@ -136,6 +136,18 @@ it('leaves out a ship that nobody else destroyed', function (string $reason, arr
     'a self-destruct, told by a witness' => ['SelfDestruct', ORRIN],
 ]);
 
+it('says why it leaves a kill out in the language of the app', function (string $language, string $message): void {
+    $this->withHeader('Accept-Language', $language);
+
+    reportKills(User::factory()->create(), VEX, destroyed(['owner_id' => '0']))
+        ->assertOk()
+        ->assertJsonPath('results.0.message', $message);
+})->with([
+    'German' => ['de', 'Dieses Schiff hat niemandem gehört.'],
+    'traditional Chinese' => ['zh-TW', '這艘船艦不屬於任何人。'],
+    'an app from before it had languages' => ['', 'This ship belonged to nobody.'],
+]);
+
 it('ignores what does not belong on the board', function (array $changes): void {
     reportKills(User::factory()->create(), VEX, destroyed($changes))
         ->assertOk()

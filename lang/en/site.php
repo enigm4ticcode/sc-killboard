@@ -152,6 +152,15 @@ return [
     'kill.copied' => 'Link copied',
     'kill.also' => 'More from {pilot} around that time',
 
+    // Why a kill the app reported is not on the board. The app shows these words.
+    'report.removed_by_game' => 'The game removed this ship itself, so nobody destroyed it.',
+    'report.nobodys_ship' => 'This ship belonged to nobody.',
+    'report.not_a_player' => 'The killer was not a player.',
+    'report.nobody_else' => 'Nobody else destroyed this ship, so it is not on the board.',
+    'report.too_old' => 'This happened too long ago.',
+    'report.in_the_future' => 'The time of this kill is in the future. Check the clock of this PC.',
+    'report.at_controls' => 'The pilot credited with this ship had just been at its controls, so it is not on the board.',
+
     'reason.Combat' => 'Shot down',
     'reason.SelfDestruct' => 'Self-destruct',
     'reason.Collision' => 'Collision',

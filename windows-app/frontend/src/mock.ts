@@ -2,7 +2,7 @@ import type { Bridge, Kill, State, Update } from './bridge';
 
 /**
  * The page without the app, for "npm run dev": http://localhost:5173/?state=recording shows one of the states
- * below, and the buttons do what they would do. Pilots and ids are made up. Not part of a build.
+ * below, "&language=de" in another language, and the buttons do what they would do. Pilots and ids are made up. Not part of a build.
  */
 const kill = (change: Partial<Kill>, minutes: number): Kill => ({
     key: String(minutes),
@@ -53,6 +53,8 @@ const ready: State = {
     update: null,
     startWithWindows: true,
     notifications: true,
+    language: new URLSearchParams(location.search).get('language') ?? 'en',
+    languageChoice: '',
     setupDone: true,
 };
 
@@ -162,6 +164,9 @@ export const mock: Bridge = {
                 break;
             case 'SetLogOnly':
                 change({ telemetry: { ...ready.telemetry, logOnly: Boolean(args[0]) } });
+                break;
+            case 'SetLanguage':
+                change({ languageChoice: String(args[0]), language: String(args[0]) || 'en' });
                 break;
             case 'SetNotifications':
                 change({ notifications: Boolean(args[0]) });

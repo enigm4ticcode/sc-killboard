@@ -69,6 +69,10 @@ ul {
     background: linear-gradient(var(--panel-top), var(--panel-end));
 }
 
+.note > button {
+    margin-top: 0.5rem;
+}
+
 .failure {
     font-weight: 600;
 }
@@ -260,6 +264,17 @@ button:disabled {
     flex: none;
     margin: 0;
     accent-color: var(--ice);
+}
+
+select {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.375rem 0.75rem;
+    border: 1px solid var(--edge);
+    border-radius: 0;
+    background: var(--field);
+    color: inherit;
+    font: inherit;
 }
 
 /* First start: a route with a waypoint for every step */
