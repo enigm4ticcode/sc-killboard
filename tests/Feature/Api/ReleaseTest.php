@@ -1,5 +1,6 @@
 <?php
 
+use App\Jobs\CopyInstaller;
 use App\Jobs\RefreshAppReleases;
 use App\Models\AppLink;
 use App\Services\AppReleases;
@@ -12,6 +13,7 @@ use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia;
 
 const GITHUB_RELEASES = 'api.github.com/repos/enigm4ticcode/sc-killboard/releases*';
+const INSTALLER_COPY = 'account.r2.example.com/sample-bucket/SC-Killboard-Setup-0.3.0.exe';
 
 beforeEach(function (): void {
     // What fly.toml says, which stands in until GitHub has answered.
@@ -169,6 +171,66 @@ it('shows the newest release on the download page', function (): void {
 
     $this->withoutVite()->get('/app')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
         ->where('release', ['version' => '0.3.0', 'url' => installerAsset('0.3.0')['browser_download_url']]));
+});
+
+describe('the copy for the Microsoft Store', function (): void {
+    beforeEach(function (): void {
+        config()->set('services.pictures', ['endpoint' => 'https://account.r2.example.com', 'key' => 'test-key', 'secret' => 'test-secret']);
+        config()->set('killboard.pictures.bucket', 'sample-bucket');
+    });
+
+    it('is the very installer from GitHub, under an address that never changes', function (): void {
+        Http::fake([
+            GITHUB_RELEASES => Http::response([githubRelease('0.3.0'), githubRelease('0.2.0')]),
+            'github.com/*' => Http::response('installer 0.3.0'),
+            INSTALLER_COPY => Http::sequence()->push('', 404)->push('')->push(''),
+        ]);
+
+        RefreshAppReleases::dispatchSync();
+        RefreshAppReleases::dispatchSync();
+
+        // The second time the copy is there, and nothing is downloaded or written again.
+        expect(Http::recorded(fn (Request $request): bool => ! str_contains($request->url(), 'api.github.com'))->map(fn (array $pair): string => $pair[0]->method().' '.$pair[0]->url())->values()->all())->toBe([
+            'HEAD https://'.INSTALLER_COPY,
+            'GET '.installerAsset('0.3.0')['browser_download_url'],
+            'PUT https://'.INSTALLER_COPY,
+            'HEAD https://'.INSTALLER_COPY,
+        ]);
+        Http::assertSent(fn (Request $request): bool => $request->method() === 'PUT' && $request->body() === 'installer 0.3.0'
+            && $request->hasHeader('If-None-Match', '*')
+            && $request->hasHeader('x-amz-content-sha256', hash('sha256', 'installer 0.3.0')));
+    });
+
+    it('is not made from a file that does not match its checksum', function (): void {
+        Http::fake([
+            GITHUB_RELEASES => Http::response([githubRelease('0.3.0')]),
+            'github.com/*' => Http::response('something else'),
+            INSTALLER_COPY => Http::response('', 404),
+        ]);
+
+        expect(fn () => RefreshAppReleases::dispatchSync())->toThrow(UnexpectedValueException::class);
+
+        Http::assertNotSent(fn (Request $request): bool => $request->method() === 'PUT');
+        $this->getJson('/api/app/v1/release')->assertJson(['version' => '0.3.0']);
+    });
+
+    it('is left as it is when another machine was faster', function (): void {
+        Http::fake([INSTALLER_COPY => Http::sequence()->push('', 404)->push('', 412), 'github.com/*' => Http::response('installer 0.3.0')]);
+
+        CopyInstaller::dispatchSync('0.3.0', installerAsset('0.3.0')['browser_download_url'], hash('sha256', 'installer 0.3.0'));
+
+        Http::assertSentCount(3);
+    });
+
+    it('fails loudly when the bucket refuses it', function (array $answers): void {
+        Http::fake([INSTALLER_COPY => Http::sequence($answers), 'github.com/*' => Http::response('installer 0.3.0')]);
+
+        expect(fn () => CopyInstaller::dispatchSync('0.3.0', installerAsset('0.3.0')['browser_download_url'], hash('sha256', 'installer 0.3.0')))
+            ->toThrow(RequestException::class);
+    })->with([
+        'at the question' => fn (): array => [Http::response('', 403)],
+        'at the upload' => fn (): array => [Http::response('', 404), Http::response('', 503)],
+    ]);
 });
 
 it('asks GitHub every ten minutes, from one machine', function (): void {
