@@ -29,6 +29,8 @@ FROM --platform=$BUILDPLATFORM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74
 # NSIS's version is fixed, so that the same source gives the same installer. When Debian replaces it, the build stops
 # here: raise both numbers to the new version.
 RUN apt-get update && apt-get install --yes --no-install-recommends nsis=3.11-1 nsis-common=3.11-1
+# Its plug-ins are not signed, so the installer must not carry one (see installer.nsi).
+RUN find /usr/share/nsis/Plugins -name '*.dll' -delete
 
 # The uninstaller on its own, so that a release can sign it as it signs the app (see installer.nsi). makensis writes it
 # while it makes an installer, which is not kept.

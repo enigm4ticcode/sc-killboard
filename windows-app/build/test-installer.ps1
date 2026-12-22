@@ -52,6 +52,7 @@ public delegate bool Each(System.IntPtr window, System.IntPtr parameter);
 [DllImport("user32.dll")] public static extern bool IsWindowVisible(System.IntPtr window);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(System.IntPtr window, System.Text.StringBuilder text, int count);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(System.IntPtr window, System.Text.StringBuilder text, int count);
+[DllImport("ntdll.dll")] public static extern int NtSuspendProcess(System.IntPtr process);
 '@
 
 # Says what there is when the window is missing, so that the reason can be found from here.
@@ -79,6 +80,10 @@ Assert ((Invoke-Program (Resolve-Path $Installer) '/S' 300) -eq 0) 'the installe
 Assert (Test-Path "$folder\$name.exe") 'the app is installed'
 Assert (Test-Path "$([Environment]::GetFolderPath('Programs'))\$name.lnk") 'the start menu has an entry'
 Assert (Test-Path $uninstallKey) 'Windows lists the app'
+Assert ((Get-ItemProperty $uninstallKey).Publisher -eq 'ENIGM4') 'Windows names who made it'
+$size = [int] ((Get-ChildItem $folder -File | Measure-Object Length -Sum).Sum / 1KB)
+$listed = (Get-ItemProperty $uninstallKey).EstimatedSize
+Assert ([math]::Abs($listed - $size) -le 2) "Windows lists its size ($listed KB of $size KB)"
 if ($Signed) {
     foreach ($program in (Resolve-Path $Installer).Path, "$folder\$name.exe", "$folder\uninstall.exe") {
         $status = (Get-AuthenticodeSignature $program).Status
@@ -123,6 +128,14 @@ Assert (@(Get-Process $name).Count -eq 1) 'one copy runs'
 Assert ((Invoke-Program (Resolve-Path $Installer) '/S' 300) -eq 0) 'installing again over the running app works'
 Start-Sleep 10
 Assert (@(Get-Process $name -ErrorAction SilentlyContinue).Count -eq 1) 'the app runs again'
+
+# An app that hangs can't close itself. The installer ends it and goes on.
+$hanging = Get-Process $name
+Assert ([Native.Windows]::NtSuspendProcess($hanging.Handle) -eq 0) 'the app hangs'
+Assert ((Invoke-Program (Resolve-Path $Installer) '/S' 300) -eq 0) 'installing again over an app that hangs works'
+Start-Sleep 10
+$running = @(Get-Process $name -ErrorAction SilentlyContinue)
+Assert ($running.Count -eq 1 -and $running[0].Id -ne $hanging.Id) 'a new copy of the app runs in its place'
 
 # The uninstaller goes on from a copy of itself, so its end says nothing.
 $null = Invoke-Program "$folder\uninstall.exe" '/S' 60
