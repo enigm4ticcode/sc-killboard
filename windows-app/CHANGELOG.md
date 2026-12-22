@@ -10,6 +10,18 @@ numbers keep to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The first start asks whether SC Killboard should start with Windows, and it does so only if
+  you say yes. Until now it started with Windows unless you turned that off in the settings.
+  If you have set up the app already, your choice stays as it is.
+
+### Added
+
+- The uninstaller carries the Windows signature too, like the app and its installer, as the
+  Microsoft Store asks of every program in an installer. The release's notes give its
+  checksum before signing, so that you can build it yourself and compare.
+
 ## [0.4.0] - 2026-12-19
 
 ### Added
