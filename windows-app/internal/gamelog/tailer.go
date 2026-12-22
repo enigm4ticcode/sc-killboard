@@ -66,6 +66,9 @@ func NewTailer(path string) *Tailer {
 // Path is the file being read.
 func (t *Tailer) Path() string { return t.path }
 
+// Waits tells whether nothing is read yet, because the game may still be starting: see mayBeStarting.
+func (t *Tailer) Waits() bool { return !t.started && t.GameRuns && t.start.mayBeStarting() }
+
 // Poll reads what was added since the last call. onNewLog is called when the game started another log, before
 // its first line. onLine gets each complete line without its ending; the bytes are only valid during the call.
 func (t *Tailer) Poll(ctx context.Context, onNewLog func(), onLine func(line []byte)) error {
@@ -94,7 +97,7 @@ func (t *Tailer) Poll(ctx context.Context, onNewLog func(), onLine func(line []b
 		if err := t.start.look(ctx, file); err != nil {
 			return err
 		}
-		if t.GameRuns && t.start.mayBeStarting() {
+		if t.Waits() {
 			for _, entry := range t.start.header {
 				if t.OnHeader != nil {
 					t.OnHeader(entry)

@@ -108,7 +108,7 @@ const { state: copyState, copy } = useCopy();
                                     ></RichText
                                 >
                             </p>
-                            <Link v-if="pilot?.organization" :href="pilot.organization.url" class="link">{{ pilot.organization.name }}</Link>
+                            <Link v-if="pilot?.organization" :href="pilot.organization.url" class="link wrap-anywhere">{{ pilot.organization.name }}</Link>
                             <p v-if="!pilot" class="mt-1 max-w-[34rem]">{{ t('kill.unknown_victim_note') }}</p>
                         </div>
                         <ShipPicture v-if="ship" :ship="ship" class="cut hidden h-20 w-36 shrink-0 lg:block" />

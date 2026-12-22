@@ -932,6 +932,61 @@ func TestTheAppIsOpenedWhileTheGameLoads(t *testing.T) {
 	}
 }
 
+// The first start of the app offers the telemetry while the game still loads. It answers only from the game's next start,
+// so the app asks for that restart, however long the game takes to load, and does not give the telemetry up.
+func TestTelemetryIsSwitchedOnWhileTheGameLoads(t *testing.T) {
+	// Nothing listens there until the game is started again.
+	server := &fakegame.Telemetry{}
+	address, err := server.Start("127.0.0.1:0", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server.Stop()
+	b := newBoard(t)
+	var running atomic.Bool
+	running.Store(true)
+	p := startPC(t, b, func(o *Options) { o.TelemetryAddress, o.GameRunning = address, running.Load })
+	p.connect(t, b)
+	log := install(t, p, "LIVE")
+	loading := func() string {
+		now := time.Now()
+
+		return fakegame.Header(now, "LIVE", fakegame.Version4, "sc-alpha-4.10.0") + fakegame.Line(now, fakegame.Mode("SC_Frontend"))
+	}
+	write(t, log, loading())
+	signal(p.look)
+	p.until(t, "the telemetry is offered", func(s Status) bool { return s.Telemetry.CanSwitchOn })
+	if err := p.EnableTelemetry(); err != nil {
+		t.Fatal(err)
+	}
+	asksForRestart := func() {
+		t.Helper()
+		p.untilProblem(t, ProblemRestartGame)
+		time.Sleep(telemetryStartup + 5*lookEvery)
+		if status := p.Status(); status.Problem == nil || status.Problem.Code != ProblemRestartGame || status.Telemetry.Paused {
+			t.Fatalf("got %+v, %+v", status.Problem, status.Telemetry)
+		}
+	}
+	asksForRestart()
+	write(t, log, fakegame.Line(time.Now(), fakegame.Login(fakegame.Vex))+fakegame.Line(time.Now(), fakegame.Mode("SC_Default")))
+	p.until(t, "the pilot is known", func(s Status) bool { return s.Pilot != nil })
+	asksForRestart()
+
+	running.Store(false)
+	p.until(t, "the game closed", func(s Status) bool { return !s.GameRunning })
+	if _, err := server.Start(address, true); err != nil {
+		t.Fatal(err)
+	}
+	defer server.Stop()
+	if err := os.WriteFile(log, []byte(loading()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	running.Store(true)
+	p.until(t, "the telemetry answers", func(s Status) bool {
+		return s.Telemetry.State == telemetry.Waiting && !s.Telemetry.Paused && s.Problem == nil
+	})
+}
+
 // A person leaves for the menu, closes the game and updates the app. The last log is that of the menu, and it may name
 // the program again. Nothing is starting then, so the evening's kills are read at once.
 func TestTheAppIsUpdatedRightAfterTheGame(t *testing.T) {
@@ -1118,9 +1173,17 @@ func TestAnAppStartedInALaterSessionKnowsWhenTheGameStarted(t *testing.T) {
 	if err := errors.Join(os.WriteFile(config, []byte("grpc.client.server.enabled = 1\r\n"), 0o644), os.Chtimes(config, between, between)); err != nil {
 		t.Fatal(err)
 	}
-	write(t, log, header(now)+fakegame.Line(now, fakegame.Mode("SC_Default")))
+	// In the menu the log looks like that of a game that has just started. The app does not give the telemetry up before
+	// it knows better.
+	write(t, log, header(now)+fakegame.Line(now, fakegame.Mode("SC_Frontend")))
 	signal(p.look)
+	p.until(t, "the version is known", func(s Status) bool { return s.GameLog.Version != "" })
+	time.Sleep(telemetryStartup + 5*lookEvery)
+	if status := p.Status(); status.Telemetry.Paused || status.Pilot != nil {
+		t.Fatalf("got %+v, %+v", status.Telemetry, status.Pilot)
+	}
 
+	write(t, log, fakegame.Line(now, fakegame.Mode("SC_Default")))
 	p.untilProblem(t, ProblemRestartGame)
 	time.Sleep(telemetryStartup + 5*lookEvery)
 	if status := p.Status(); status.Problem == nil || status.Problem.Code != ProblemRestartGame || status.Telemetry.Paused {

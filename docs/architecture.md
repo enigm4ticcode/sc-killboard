@@ -77,12 +77,12 @@ are kept in Cloudflare R2.
    `127.0.0.1:2942`, on this PC only, and reads one frame every half second at most
    ([`internal/telemetry/client.go`](../windows-app/internal/telemetry/client.go)). Telemetry
    adds the ship the pilot flew and a more exact place. Kills always come from `Game.log`. When
-   the telemetry does not answer for two minutes, the app stops asking: until the game ends when
-   it is not switched on, and until the person asks again when it is. A game that refuses the
-   passphrase does answer, and the app says that a restart of the game helps. When `user.cfg` and
-   the game's options hold different ones, the app tries both, each once. The person can
-   choose to use `Game.log` alone, and so can the site for every app at once, with
-   `KILLBOARD_LOG_ONLY` (README, "Without telemetry").
+   the telemetry does not answer for two minutes in a game that has loaded, the app stops
+   asking: until the game ends when it is not switched on, and until the person asks again when
+   it is. A game that refuses the passphrase does answer, and the app says that a restart of the
+   game helps. When `user.cfg` and the game's options hold different ones, the app tries both,
+   each once. The person can choose to use `Game.log` alone, and so can the site for every app
+   at once, with `KILLBOARD_LOG_ONLY` (README, "Without telemetry").
 4. **The tracker makes reports.** [`internal/tracker/tracker.go`](../windows-app/internal/tracker/tracker.go)
    joins the log and the telemetry by time. A destroyed ship becomes a report when it was
    destroyed for good, was not removed by the game itself, belonged to a player, was credited to

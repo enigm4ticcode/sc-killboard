@@ -953,7 +953,6 @@
         padding-inline: 0.3125rem;
         font-size: 0.8125rem;
         line-height: 1.4;
-        white-space: nowrap;
     }
     .kill-tag.is-suspicious {
         border-color: var(--ink);
@@ -1265,8 +1264,10 @@
         outline: 2px solid var(--arc-2);
         outline-offset: -4px;
     }
+    /* In one line: a second one would cover the note that there is no picture. */
     .pane-words > .kill-tag {
         margin-bottom: 0.25rem;
+        white-space: nowrap;
     }
     .pane-who {
         margin-top: 0.125rem;
@@ -1291,6 +1292,14 @@
     @media (max-width: 25rem), (min-width: 64rem) and (max-width: 79.99rem) {
         .pane {
             min-height: 11.5rem;
+        }
+    }
+    @media (max-width: 21rem) {
+        .pane {
+            min-height: 12.5rem;
+        }
+        .pane-words > .kill-tag {
+            font-size: 0.75rem;
         }
     }
 

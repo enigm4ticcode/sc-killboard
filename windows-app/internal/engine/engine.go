@@ -346,6 +346,7 @@ func (e *Engine) followGame() {
 				// The first start of the app offers the telemetry, and for that it needs the version.
 				tailer.OnHeader = func(entry gamelog.Entry) {
 					e.mu.Lock()
+					e.gameRanAt(entry.Time)
 					e.tracker.Log(entry)
 					e.mu.Unlock()
 				}
@@ -373,7 +374,7 @@ func (e *Engine) followGame() {
 				stopTelemetry()
 				stopTelemetry = nil
 			}
-			if stopTelemetry != nil && e.telemetryGoneTooLong() {
+			if stopTelemetry != nil && e.telemetryGoneTooLong(tailer.Waits()) {
 				stopTelemetry()
 				stopTelemetry = nil
 				e.giveUpTelemetry()
@@ -409,6 +410,14 @@ func (e *Engine) followGame() {
 // logOnly tells whether Game.log is the only source, by the person's choice or the site's. e.mu is held.
 func (e *Engine) logOnly() bool { return e.settings.LogOnly || e.settings.LogOnlyForAll }
 
+// gameRanAt keeps the earliest time in the logs of the game's current run: that is when it started. While the app waits
+// for the pilot it knows only the last of these logs, and the ones before it are read afterwards. e.mu is held.
+func (e *Engine) gameRanAt(at time.Time) {
+	if e.gameStarted.IsZero() || at.Before(e.gameStarted) {
+		e.gameStarted = at
+	}
+}
+
 // restartNeeded tells whether the telemetry was switched on after the game started: then it answers only from the
 // game's next start. e.mu is held.
 func (e *Engine) restartNeeded() bool {
@@ -418,7 +427,10 @@ func (e *Engine) restartNeeded() bool {
 // telemetryGoneTooLong tells whether the telemetry has not answered for so long while the game runs that asking on
 // is no use. It waits for a restart of the game that the telemetry needs, also when the game refuses the passphrase:
 // that is an answer, and the next start of the game settles it.
-func (e *Engine) telemetryGoneTooLong() bool {
+//
+// It waits as well while the log leaves open whether the game is still starting. A game that loads may not answer yet,
+// and one that has run for hours may have started before the telemetry was switched on.
+func (e *Engine) telemetryGoneTooLong(starting bool) bool {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 
@@ -427,7 +439,7 @@ func (e *Engine) telemetryGoneTooLong() bool {
 		e.telemetryAsked = time.Time{}
 		return false
 	}
-	if e.telemetryAsked.IsZero() || e.restartNeeded() {
+	if e.telemetryAsked.IsZero() || starting || e.restartNeeded() {
 		e.telemetryAsked = time.Now()
 		return false
 	}
@@ -522,9 +534,7 @@ func (e *Engine) readLog(tailer *gamelog.Tailer, failures int) int {
 		}
 		e.mu.Lock()
 		defer e.mu.Unlock()
-		if e.gameStarted.IsZero() {
-			e.gameStarted = entry.Time
-		}
+		e.gameRanAt(entry.Time)
 		e.tracker.Log(entry)
 		news = true
 	}
