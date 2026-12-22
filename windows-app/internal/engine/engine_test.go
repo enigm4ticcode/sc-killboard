@@ -228,6 +228,18 @@ func (p *pc) untilProblem(t *testing.T, code string) Status {
 	})
 }
 
+// allSent tells whether the site has answered for every kill found. A kill is listed a moment before it is queued,
+// so an empty queue alone can come too early.
+func allSent(s Status) bool {
+	for _, kill := range s.Kills {
+		if kill.Status == KillWaiting {
+			return false
+		}
+	}
+
+	return s.Waiting == 0
+}
+
 func install(t *testing.T, p *pc, channel string) string {
 	t.Helper()
 	path, err := fakegame.Install(p.root, channel)
@@ -293,7 +305,7 @@ func TestTheWholeEvening(t *testing.T) {
 			if problem := p.Status().Problem; problem != nil {
 				t.Errorf("telemetry answers, but the problem is %+v", problem)
 			}
-			status := p.until(t, "all kills sent", func(s Status) bool { return len(s.Kills) == fakegame.StoryReports && s.Waiting == 0 })
+			status := p.until(t, "all kills sent", func(s Status) bool { return len(s.Kills) == fakegame.StoryReports && allSent(s) })
 
 			if status.Pilot == nil || *status.Pilot != (Pilot{"Sample_Vex", true}) || status.GameLog.Channel != "LIVE" || status.GameLog.Version != version || !status.GameLog.Automatic {
 				t.Errorf("got %+v and %+v", status.Pilot, status.GameLog)
@@ -545,7 +557,7 @@ func TestProblemsWithTheSite(t *testing.T) {
 	}
 	p.Stop()
 	p.start(t, b, nil)
-	p.until(t, "sent after the start", func(s Status) bool { return len(s.Kills) == 3 && s.Waiting == 0 && s.Problem == nil })
+	p.until(t, "sent after the start", func(s Status) bool { return len(s.Kills) == 3 && allSent(s) && s.Problem == nil })
 
 	b.set(func() { b.token = "2|another-token" })
 	kill("04")
@@ -553,7 +565,7 @@ func TestProblemsWithTheSite(t *testing.T) {
 		t.Fatalf("got %+v", got)
 	}
 	p.connect(t, b)
-	p.until(t, "sent after connecting again", func(s Status) bool { return s.Waiting == 0 })
+	p.until(t, "sent after connecting again", allSent)
 	if got := len(b.recorded()); got != 4 {
 		t.Fatalf("%d kills on the board, want 4", got)
 	}
@@ -790,7 +802,7 @@ func TestEverySessionHasItsOwnLog(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	status := p.until(t, "the kills of every session", func(s Status) bool { return len(s.Kills) == 3 && s.Waiting == 0 })
+	status := p.until(t, "the kills of every session", func(s Status) bool { return len(s.Kills) == 3 && allSent(s) })
 	if status.Problem != nil && !status.Problem.Optional || status.Pilot == nil || status.Pilot.Name != fakegame.Vex.Name || status.GameLog.Channel != "LIVE" {
 		t.Fatalf("got %+v, %+v, %+v", status.Problem, status.Pilot, status.GameLog)
 	}
@@ -946,7 +958,7 @@ func TestOldKillsDoNotPopUp(t *testing.T) {
 	long := time.Now().Add(-time.Hour)
 	write(t, log, evening(fakegame.Version4, "sc-alpha-4.10.0")+fakegame.Line(long, fakegame.Destroyed(victim("01"), fakegame.Maru.ID, "Combat", fakegame.Vex)))
 	signal(p.look)
-	p.until(t, "sent", func(s Status) bool { return len(s.Kills) == 1 && s.Waiting == 0 })
+	p.until(t, "sent", func(s Status) bool { return len(s.Kills) == 1 && allSent(s) })
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if len(p.news) != 0 {
