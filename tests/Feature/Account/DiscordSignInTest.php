@@ -2,6 +2,7 @@
 
 use App\Models\AppLink;
 use App\Models\User;
+use App\Services\Terms;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
@@ -56,12 +57,16 @@ it('waits only a few seconds for Discord', function (): void {
     expect($client->getConfig('connect_timeout'))->toBe(3)->and($client->getConfig('timeout'))->toBe(5);
 });
 
-it('creates the account on the first sign-in', function (): void {
+it('creates the account on the first sign-in, once the person agrees to the terms of use', function (): void {
     Socialite::fake('discord', discordUser());
     $this->get('/sign-in');
     $before = session()->getId();
 
-    $this->get('/sign-in/discord/callback?code=x')->assertRedirect(route('app'));
+    $this->get('/sign-in/discord/callback?code=x')->assertRedirect(route('agree'));
+    $this->assertGuest();
+    expect(User::query()->count())->toBe(0);
+
+    $this->post('/agree', ['version' => Terms::version()])->assertRedirect(route('app'));
 
     $user = User::query()->sole();
 
@@ -86,7 +91,8 @@ it('understands what Discord really sends', function (): void {
 
     $this->withSession(['state' => 'made-up-state'])
         ->get('/sign-in/discord/callback?code=x&state=made-up-state')
-        ->assertRedirect(route('app'));
+        ->assertRedirect(route('agree'));
+    $this->post('/agree', ['version' => Terms::version()])->assertRedirect(route('app'));
 
     expect(User::query()->sole())
         ->discord_id->toBe('200000000000000001')
@@ -124,7 +130,9 @@ it('returns to the PC that was being connected', function (): void {
 
     $this->get('/connect?code=KRT-4827')->assertRedirect(route('sign-in'));
     $this->get('/sign-in')->assertOk();
-    $this->get('/sign-in/discord/callback?code=x')->assertRedirect(route('connect', ['code' => 'KRT-4827']));
+    $this->get('/sign-in/discord/callback?code=x')->assertRedirect(route('agree'));
+    $this->get('/agree')->assertOk();
+    $this->post('/agree', ['version' => Terms::version()])->assertRedirect(route('connect', ['code' => 'KRT-4827']));
 });
 
 it('goes back to the sign-in page when Discord says no', function (string $query, string $error): void {

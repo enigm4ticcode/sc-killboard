@@ -105,6 +105,7 @@ func TestTextsNameTheButtonsRight(t *testing.T) {
 			"problem.link_expired_text": texts["connect.button"],
 			"notify.update_text":        texts["update.button"],
 			"installer.press":           strings.TrimSuffix(strings.Replace(texts["installer.button"], "&", "", 1), "(I)"),
+			"consent.statement":         texts["consent.yes"],
 			"connect.compare":           websiteText(t, code, "connect.button"),
 		} {
 			if !strings.Contains(texts[key], button) {

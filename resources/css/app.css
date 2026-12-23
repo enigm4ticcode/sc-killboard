@@ -690,8 +690,8 @@
     }
 
     /*
-     * The legal page. First the three things most people come to find out, said large; then the chapters, which
-     * fill two columns from the top down, as a printed page does.
+     * The legal page and the terms of use. First the three things most people come to find out, said large; then the
+     * chapters, which fill two columns from the top down, as a printed page does.
      */
     .promises {
         display: grid;
@@ -727,6 +727,10 @@
     }
     .chapters h2 {
         font-size: 1.375rem;
+    }
+    /* A page's name in quotation marks is long enough to need two lines on a phone. */
+    .chapters .glued {
+        white-space: normal;
     }
     /* The chapter somebody jumped to lights up, so that the eye finds it. */
     .chapters > section:target {

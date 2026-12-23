@@ -1,10 +1,11 @@
 # Installs the app without questions, checks that it runs, and removes it again. The workflow runs this on a clean
 # Windows. On a PC in use it also removes the settings of an app that was there before.
 #
-#   build\test-installer.ps1 SC-Killboard-Setup-1.0.0.exe [-Signed]
+#   build\test-installer.ps1 SC-Killboard-Setup-1.0.0.exe [-Signed] [-Picture page.png]
 #
 # With -Signed, for a release, it also checks that the installer and every program it installs carry a valid signature.
-param([Parameter(Mandatory)] [string] $Installer, [switch] $Signed)
+# With -Picture it keeps a picture of the installer's page, for people to look at.
+param([Parameter(Mandatory)] [string] $Installer, [switch] $Signed, [string] $Picture)
 
 $ErrorActionPreference = 'Stop'
 $name = 'SC Killboard'
@@ -52,6 +53,12 @@ public delegate bool Each(System.IntPtr window, System.IntPtr parameter);
 [DllImport("user32.dll")] public static extern bool IsWindowVisible(System.IntPtr window);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(System.IntPtr window, System.Text.StringBuilder text, int count);
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetClassName(System.IntPtr window, System.Text.StringBuilder text, int count);
+[DllImport("user32.dll")] public static extern System.IntPtr GetDlgItem(System.IntPtr window, int id);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern System.IntPtr FindWindowEx(System.IntPtr parent, System.IntPtr after, string kind, string title);
+[DllImport("user32.dll")] public static extern bool IsWindowEnabled(System.IntPtr window);
+[DllImport("user32.dll")] public static extern bool PostMessage(System.IntPtr window, uint message, System.IntPtr first, System.IntPtr second);
+[DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr window);
+[DllImport("user32.dll")] public static extern bool GetWindowRect(System.IntPtr window, int[] sides);
 [DllImport("ntdll.dll")] public static extern int NtSuspendProcess(System.IntPtr process);
 '@
 
@@ -91,19 +98,81 @@ if ($Signed) {
     }
 }
 
-# The first start takes longest: the browser part of Windows sets itself up.
-$running = @()
-foreach ($i in 1..12) {
-    Start-Sleep 5
-    $running = @(Get-Process $name -ErrorAction SilentlyContinue)
-    if ($running.Count -eq 1 -and $running[0].MainWindowTitle -eq $name) { break }
+# The app that runs, once its window is there. The first start takes longest: the browser part of Windows sets itself up.
+function Wait-Window([string] $when) {
+    $running = @()
+    foreach ($i in 1..12) {
+        Start-Sleep 5
+        $running = @(Get-Process $name -ErrorAction SilentlyContinue)
+        if ($running.Count -eq 1 -and $running[0].MainWindowTitle -eq $name) { break }
+    }
+    Assert ($running.Count -eq 1) "the app runs $when"
+    if ($running[0].MainWindowTitle -ne $name) {
+        Write-Host 'The window did not appear within a minute. What there is:'
+        Show-Windows (Get-Family $running[0].Id)
+    }
+    Assert ($running[0].MainWindowTitle -eq $name) 'its window is open'
+    return $running
 }
-Assert ($running.Count -eq 1) 'the app runs after the installation'
-if ($running[0].MainWindowTitle -ne $name) {
-    Write-Host 'The window did not appear within a minute. What there is:'
-    Show-Windows (Get-Family $running[0].Id)
+
+# An installer without questions has asked nobody about the terms of use, so the app asks. Closing its window is a no.
+$asking = @(Wait-Window 'after the installation')
+Assert ($asking[0].CloseMainWindow()) 'the window with the question can be closed'
+Assert ($asking[0].WaitForExit(30000)) 'the app ends when nobody has agreed to the terms of use'
+Start-Process "$folder\$name.exe" '--hidden'
+$asking = @(Wait-Window 'hidden, and asks again')
+Assert ($asking[0].CloseMainWindow()) 'the window can be closed again'
+Assert ($asking[0].WaitForExit(30000)) 'the app ends again'
+
+# A control of the installer: in its window or, with -OnPage, in the page that the window holds. The two use some numbers
+# both: 1034 is the box to tick on the page and the background of the header in the window.
+function Get-Control([Diagnostics.Process] $setup, [int] $id, [switch] $OnPage) {
+    foreach ($i in 1..150) {
+        $setup.Refresh() # while it unpacks itself, the installer may show another window first
+        $parent = $setup.MainWindowHandle
+        if ($OnPage -and $parent -ne [IntPtr]::Zero) {
+            $parent = [Native.Windows]::FindWindowEx($parent, [IntPtr]::Zero, '#32770', [NullString]::Value)
+        }
+        if ($parent -ne [IntPtr]::Zero) {
+            $control = [Native.Windows]::GetDlgItem($parent, $id)
+            if ($control -ne [IntPtr]::Zero) { return $control }
+        }
+        Start-Sleep -Milliseconds 200
+    }
+    Show-Windows (Get-Family $setup.Id)
+    throw "Failed: the installer has no control $id"
 }
-Assert ($running[0].MainWindowTitle -eq $name) 'its window is open'
+
+function Save-Picture([IntPtr] $window, [string] $file) {
+    try {
+        Add-Type -AssemblyName System.Drawing
+        $null = [Native.Windows]::SetForegroundWindow($window)
+        Start-Sleep 1
+        $sides = [int[]]::new(4)
+        $null = [Native.Windows]::GetWindowRect($window, $sides)
+        $image = [System.Drawing.Bitmap]::new($sides[2] - $sides[0], $sides[3] - $sides[1])
+        [System.Drawing.Graphics]::FromImage($image).CopyFromScreen($sides[0], $sides[1], 0, 0, $image.Size)
+        $image.Save((Join-Path $PWD $file))
+    } catch {
+        Write-Host "There is no picture of the installer: $_"
+    }
+}
+
+# With its page the installer installs only for somebody who ticks the box, and then the app does not ask again.
+$click = 0x00F5
+$setup = Start-Process (Resolve-Path $Installer) -PassThru
+$null = $setup.Handle
+$box = Get-Control $setup 1034 -OnPage
+$install = Get-Control $setup 1
+if ($Picture) { Save-Picture $setup.MainWindowHandle $Picture }
+Assert (-not [Native.Windows]::IsWindowEnabled($install)) 'nothing can be installed before the box is ticked'
+$null = [Native.Windows]::SetForegroundWindow($setup.MainWindowHandle) # Windows may ignore a click in a window behind others
+$null = [Native.Windows]::PostMessage($box, $click, [IntPtr]::Zero, [IntPtr]::Zero)
+Start-Sleep 1
+Assert ([Native.Windows]::IsWindowEnabled($install)) 'once it is ticked, it can'
+$null = [Native.Windows]::PostMessage($install, $click, [IntPtr]::Zero, [IntPtr]::Zero)
+Assert ($setup.WaitForExit(300000)) 'the installer ends by itself'
+$running = @(Wait-Window 'once somebody has agreed')
 Assert (-not (Select-String -Path $log -Pattern 'level=ERROR', 'panic:', 'fatal error:' -Quiet)) 'its log has no errors'
 
 # What the app costs the PC: first with its window, then the way it runs while somebody plays, without it.

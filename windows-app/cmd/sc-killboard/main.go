@@ -34,6 +34,7 @@ const (
 	argHidden     = "--hidden"     // started by Windows: only the tray icon
 	argQuit       = "--quit"       // closes the running copy
 	argDisconnect = "--disconnect" // forgets the account on this PC
+	argAgreed     = "--agreed"     // started by the installer, where the person has agreed to the terms of use
 )
 
 //go:embed icons/tray-*.ico
@@ -118,6 +119,10 @@ func main() {
 			logger.Error("the saved connection cannot be removed", "error", err)
 		}
 		return
+	}
+
+	if slices.Contains(os.Args[1:], argAgreed) {
+		s.agreed()
 	}
 
 	frontend.Speak(languageOf(s.engine.Status().LanguageChoice))

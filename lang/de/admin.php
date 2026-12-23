@@ -58,6 +58,9 @@ return [
     'account.deleted' => 'Vom Kontoinhaber gelöscht. Was dieses Konto gemeldet hatte, steht noch auf dem Killboard.',
     'account.closed' => 'Vom Kontoinhaber gelöscht. Was davon noch da ist, erhält den Bann aufrecht.',
     'account.joined' => 'Registriert: {time}.',
+    'account.agreed_site' => 'Den Bedingungen vom {version} auf dieser Website zugestimmt: {time}.',
+    'account.agreed_app' => 'Den Bedingungen vom {version} in der App ({app}) zugestimmt: {time}.',
+    'account.not_agreed' => 'Hat den aktuellen Nutzungsbedingungen nicht zugestimmt.',
     'account.discord' => 'Discord-Profil öffnen',
     'account.pilots' => 'Piloten: {pilots}',
     'account.verified' => '{pilot} (verifiziert)',
@@ -174,6 +177,7 @@ return [
     'did.channel.removed_log' => 'Discord-Kanal für das Protokoll entfernt',
     'did.channel.joined' => 'Discord-Kanal von Konto {number} beigetreten',
     'did.channel.left' => 'Nicht mehr im Discord-Kanal von Konto {number}',
+    'did.channel.taken_over' => 'Discord-Kanal von Konto {number} übernommen',
 
     'notice.banned' => '{name} ist gebannt.',
     'notice.pages_follow' => 'Die Seiten des Killboards ziehen innerhalb weniger Minuten nach.',

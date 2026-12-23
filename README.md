@@ -17,7 +17,7 @@
 
 A killboard for Star Citizen: who destroyed whose ship, where, and in what. Player versus player only.
 
-Kills arrive while you play. A small Windows app sits in the tray, reads the game's `Game.log` and its local telemetry as they are written, and reports each kill. Nothing is typed in and no log is ever uploaded: only the finished kill leaves the PC.
+Kills arrive while you play. A small Windows app sits in the tray, reads the game's `Game.log` as it is written, and reports each kill. Nothing is typed in and no log is ever uploaded: only the finished kill leaves the PC.
 
 Is it safe to use? [SECURITY.md](SECURITY.md#what-the-app-does-to-stay-safe) lists what the app reads, writes and sends, how to check the installer you downloaded, and how to report a security problem privately, and [docs/security-model.md](docs/security-model.md) how the site and the app are kept safe. To help, see [CONTRIBUTING.md](CONTRIBUTING.md). [GOVERNANCE.md](GOVERNANCE.md) says who decides, the [Code of Conduct](CODE_OF_CONDUCT.md) holds for everybody here, and the [roadmap](ROADMAP.md) says what is planned for the next year.
 
@@ -195,13 +195,11 @@ To have somebody help you, look them up under `/admin` and make them a sub-admin
 
 The log keeps the numbers of accounts and no names, and is deleted after a year. What was posted in Discord stays there until you delete it. That goes for feedback too: when somebody deletes their account, their feedback is gone here and not there.
 
-### Without telemetry
+### Game.log only
 
-Kills always come from Game.log; the game's telemetry only adds the ship flown and a more exact place. Should CIG take it away from players, this makes every app leave it alone within the hour, without an update:
+Kills come from Game.log, and so do their ships and places. The game's telemetry is not used. The app has code that reads it, which could add the ship flown and a more exact place more often, but the site keeps that switched off in every app until Cloud Imperium Games has made clear whether a tool may send facts from telemetry to a site like this one. The terms of use name Game.log as the only source, and neither the site nor the app mentions telemetry.
 
-```bash
-fly secrets set -a sc-killboard KILLBOARD_LOG_ONLY=true
-```
+Should CIG allow it: change the terms and their date, so that everybody is asked again ([docs/architecture.md](docs/architecture.md#who-has-agreed-to-the-terms-of-use)), [docs/security-model.md](docs/security-model.md) and this section, announce it on the site, and then set `KILLBOARD_LOG_ONLY=false` with `fly secrets set`. The apps follow within the hour, without an update.
 
 ### False kills and removal requests
 

@@ -48,6 +48,9 @@ func problemNotice(status engine.Status) (notice, bool) {
 	}
 
 	switch code := status.Problem.Code; code {
+	case engine.ProblemTerms:
+		// Somebody who has never agreed sees the question in the window, which opens by itself.
+		return notice{"problem", frontend.Text("consent.title_changed"), frontend.Text("notify.problem_text")}, status.Terms.Changed
 	case engine.ProblemReconnect, engine.ProblemNameTaken, engine.ProblemLogUnknown, engine.ProblemLogNotUnderstood, engine.ProblemLogUnreadable:
 		return notice{"problem", frontend.Text("problem." + code), frontend.Text("notify.problem_text")}, true
 	case engine.ProblemBanned, engine.ProblemPilotBanned:

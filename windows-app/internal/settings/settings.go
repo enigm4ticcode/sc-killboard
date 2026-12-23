@@ -17,9 +17,9 @@ type Settings struct {
 	GameLogPath string `json:"game_log_path"`
 	// LogOnly means that the game's telemetry is not used at all.
 	LogOnly bool `json:"log_only"`
-	// LogOnlyForAll is the same, decided by the site for everybody. It is kept for the next start, when the site may
-	// not answer at once.
-	LogOnlyForAll bool `json:"log_only_for_all"`
+	// TelemetryAllowed means that the site lets the apps use the game's telemetry. Without the site's word Game.log is
+	// the only source for everybody. It is kept for the next start, when the site may not answer at once.
+	TelemetryAllowed bool `json:"telemetry_allowed,omitempty"`
 	// TelemetryPaused means that the game's telemetry is switched on and did not answer, so the app stopped asking until
 	// the person asks it to try again. Game.log is the only source meanwhile.
 	TelemetryPaused  bool `json:"telemetry_paused,omitempty"`
@@ -27,6 +27,9 @@ type Settings struct {
 	Notifications    bool `json:"notifications"`
 	// Language is the code of the language the person chose. Empty means that the app speaks the language of Windows.
 	Language string `json:"language,omitempty"`
+	// AgreedTerms is the date of the terms of use the person agreed to in this app, such as "2026-12-23". Empty means that
+	// they have not, and then the app neither reads nor sends anything.
+	AgreedTerms string `json:"agreed_terms,omitempty"`
 	// SetupDone means that the person has been through the first start.
 	SetupDone bool `json:"setup_done"`
 	// ToldAboutTray means that the person knows that the app goes on without its window.

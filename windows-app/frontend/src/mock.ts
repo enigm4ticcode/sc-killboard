@@ -40,15 +40,19 @@ const offered = (change: Partial<Update> = {}): Update => ({
 
 const folder = 'C:\\Program Files\\Roberts Space Industries\\StarCitizen\\LIVE\\Game.log';
 
-const both = { logOnly: false, logOnlyForAll: false, paused: false };
+// Game.log is the only source as long as the site allows no telemetry. The states with "telemetry" in their names show what
+// comes back when it does.
+const logOnly: State['telemetry'] = { state: 'off', switchedOn: false, canSwitchOn: false, logOnly: true, logOnlyForAll: true, paused: false };
+const telemetry: State['telemetry'] = { ...logOnly, switchedOn: true, logOnly: false, logOnlyForAll: false };
 
 const ready: State = {
+    terms: { agreed: true, changed: false },
     mood: 'waiting',
     version: '1.0.0',
     account: { state: 'connected', name: 'Orrin', killsUrl: 'https://killboard.invalid/kills', link: null },
     pilot: { name: 'Sample_Vex', verified: true },
     gameLog: { state: 'reading', path: folder, automatic: true, channel: 'LIVE' },
-    telemetry: { state: 'off', switchedOn: true, canSwitchOn: false, ...both },
+    telemetry: logOnly,
     kills,
     problem: null,
     update: null,
@@ -64,7 +68,6 @@ const first: State = {
     mood: 'attention',
     account: { state: 'disconnected', name: '', killsUrl: '', link: null },
     pilot: null,
-    telemetry: { state: 'off', switchedOn: false, canSwitchOn: true, ...both },
     kills: [],
     problem: { code: 'not_connected', url: '', optional: false },
     setupDone: false,
@@ -81,17 +84,20 @@ const problem = (code: string, change: Partial<State> = {}): State => ({
 const note = (code: string, change: Partial<State> = {}): State => ({ ...ready, problem: { code, url: '', optional: true }, ...change });
 
 const states: Record<string, State> = {
+    terms: { ...first, terms: { agreed: false, changed: false }, problem: { code: 'terms', url: '', optional: false } },
+    'terms-changed': problem('terms', { terms: { agreed: false, changed: true } }),
     'setup-connect': first,
     'setup-code': { ...first, account: linking, problem: null },
     'setup-expired': { ...first, problem: { code: 'link_expired', url: '', optional: false } },
     'setup-searching': { ...first, account: ready.account, gameLog: { ...missing, state: 'searching' }, problem: null },
     'setup-find': { ...first, account: ready.account, gameLog: missing, problem: { code: 'game_not_found', url: '', optional: false } },
-    'setup-telemetry': { ...first, account: ready.account, problem: { code: 'telemetry_off', url: '', optional: true } },
-    'setup-telemetry-locked': { ...first, account: ready.account, telemetry: { ...ready.telemetry, state: 'locked' }, problem: { code: 'telemetry_locked', url: '', optional: true } },
+    'setup-telemetry': { ...first, account: ready.account, telemetry: { ...telemetry, switchedOn: false, canSwitchOn: true }, problem: { code: 'telemetry_off', url: '', optional: true } },
+    'setup-telemetry-locked': { ...first, account: ready.account, telemetry: { ...telemetry, state: 'locked' }, problem: { code: 'telemetry_locked', url: '', optional: true } },
     // The question whether to start with Windows comes first; answering it leads to the last step.
     'setup-ready': { ...first, account: ready.account, telemetry: ready.telemetry, problem: null },
     'setup-update': { ...first, problem: { code: 'update_required', url: 'https://killboard.invalid/app', optional: false }, update: offered({ forced: true }) },
-    recording: { ...ready, mood: 'recording', telemetry: { state: 'live', switchedOn: true, canSwitchOn: false, ...both } },
+    recording: { ...ready, mood: 'recording', telemetry: logOnly },
+    'recording-telemetry': { ...ready, mood: 'recording', telemetry: { ...telemetry, state: 'live' } },
     waiting: ready,
     empty: { ...ready, kills: [], pilot: null },
     update: { ...ready, update: offered() },
@@ -120,25 +126,24 @@ const states: Record<string, State> = {
     pilot_banned: problem('pilot_banned', { problem: { code: 'pilot_banned', url: '', optional: false, until: new Date(Date.now() + 86_400_000).toISOString() } }),
     name_taken: problem('name_taken'),
     offline: note('offline', { mood: 'recording' }),
-    restart_game: note('restart_game', { mood: 'recording' }),
-    telemetry_locked: note('telemetry_locked', { mood: 'recording', telemetry: { state: 'locked', switchedOn: true, canSwitchOn: false, ...both } }),
-    telemetry_lost: note('telemetry_lost', { mood: 'recording', telemetry: { state: 'off', switchedOn: true, canSwitchOn: false, ...both, paused: true } }),
-    'settings-off': { ...ready, telemetry: first.telemetry, gameLog: { ...ready.gameLog, automatic: false, path: 'D:\\Games\\StarCitizen\\PTU\\Game.log' }, update: offered() },
-    'settings-log-only': { ...ready, telemetry: { ...first.telemetry, canSwitchOn: false, logOnly: true } },
-    'settings-log-only-for-all': { ...ready, telemetry: { ...first.telemetry, canSwitchOn: false, logOnly: true, logOnlyForAll: true } },
-    'setup-log-only': { ...first, account: ready.account, telemetry: { ...first.telemetry, canSwitchOn: false, logOnly: true, logOnlyForAll: true }, problem: null },
+    'telemetry-restart_game': note('restart_game', { mood: 'recording', telemetry }),
+    telemetry_locked: note('telemetry_locked', { mood: 'recording', telemetry: { ...telemetry, state: 'locked' } }),
+    telemetry_lost: note('telemetry_lost', { mood: 'recording', telemetry: { ...telemetry, paused: true } }),
+    'settings-off': { ...ready, gameLog: { ...ready.gameLog, automatic: false, path: 'D:\\Games\\StarCitizen\\PTU\\Game.log' }, update: offered() },
+    'settings-telemetry-off': { ...ready, telemetry: { ...telemetry, switchedOn: false, canSwitchOn: true } },
+    'settings-telemetry-log-only': { ...ready, telemetry: { ...telemetry, logOnly: true } },
 };
 
 const wanted = new URLSearchParams(location.search);
-let current = states[wanted.get('state') ?? 'setup-connect'] ?? ready;
+let current = states[wanted.get('state') ?? 'terms'] ?? ready;
 let tell: (state: State) => void = () => {};
 const change = (next: Partial<State>) => tell((current = { ...current, ...next }));
 
 /** The app knows the game's folder first, and a moment later what the log in it says. */
 function find(automatic: boolean): void {
-    const { telemetry } = current;
-    change({ gameLog: { ...ready.gameLog, state: 'waiting', automatic }, telemetry: { ...telemetry, canSwitchOn: false }, problem: null });
-    setTimeout(() => change({ gameLog: { ...ready.gameLog, automatic }, telemetry }), 300);
+    const before = current.telemetry;
+    change({ gameLog: { ...ready.gameLog, state: 'waiting', automatic }, telemetry: { ...before, canSwitchOn: false }, problem: null });
+    setTimeout(() => change({ gameLog: { ...ready.gameLog, automatic }, telemetry: before }), 300);
 }
 
 export const mock: Bridge = {
@@ -154,6 +159,9 @@ export const mock: Bridge = {
             throw failure;
         }
         switch (method) {
+            case 'AgreeToTerms':
+                change({ terms: { agreed: true, changed: false }, problem: current.setupDone ? null : first.problem });
+                break;
             case 'Connect':
                 change({ account: linking, problem: null });
                 setTimeout(() => change({ account: ready.account }), 3000);
@@ -168,7 +176,7 @@ export const mock: Bridge = {
                 find(true);
                 break;
             case 'EnableTelemetry':
-                change({ telemetry: ready.telemetry, problem: null });
+                change({ telemetry, problem: null });
                 break;
             case 'RetryTelemetry':
                 change({ telemetry: { ...current.telemetry, state: 'waiting', paused: false }, problem: null });
@@ -180,7 +188,7 @@ export const mock: Bridge = {
                 change({ startWithWindows: Boolean(args[0]) });
                 break;
             case 'SetLogOnly':
-                change({ telemetry: { ...ready.telemetry, logOnly: Boolean(args[0]) } });
+                change({ telemetry: { ...telemetry, logOnly: Boolean(args[0]) } });
                 break;
             case 'SetLanguage':
                 change({ languageChoice: String(args[0]), language: String(args[0]) || 'en' });

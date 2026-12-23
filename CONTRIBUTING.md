@@ -46,8 +46,8 @@ Docker, and how to run its tests. The Windows app is in [`windows-app/`](windows
   [changelog](windows-app/CHANGELOG.md).
 - **Every text in every language.** The site speaks nine languages, and each text is in
   `lang/<language>/site.php` for each of them: `en`, `de`, `es`, `fr`, `ko`, `ru`, `uk`,
-  `zh-CN` and `zh-TW`. `tests/Feature/LanguageFilesTest.php` fails when one is missing or
-  has lost a placeholder.
+  `zh-CN` and `zh-TW`; the terms of use are beside it in `terms.php`.
+  `tests/Feature/LanguageFilesTest.php` fails when one is missing or has lost a placeholder.
 - **Plain words.** A page says what a button does and what to do next, in words a player
   understands without knowing how the site is built.
 - **Nothing of CIG's beyond the fankit.** Star Citizen's names, logos and pictures belong to

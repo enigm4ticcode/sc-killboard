@@ -33,14 +33,17 @@ one is a security problem: [SECURITY.md](../SECURITY.md#what-counts) says how to
    takes.
 2. **The app connects only where this list says.**
    - The site built into it, `https://sc-killboard.com`, over HTTPS.
-   - The game on this PC, at `127.0.0.1:2942`, while the game runs and its telemetry is used.
+   - The game on this PC, at `127.0.0.1:2942`, only if its telemetry is used. The site has
+     switched that off in every app until Cloud Imperium Games has made clear whether facts from
+     it may be sent. The terms of use name `Game.log` as the only source.
    - When you press Update: this repository's releases on GitHub, and the addresses GitHub
      sends the download on to, over HTTPS only.
 
-   A page it shows you, such as a kill, opens in your own browser, and only when the site named
-   an `https://` address. On a PC without WebView2, the installer starts Microsoft's WebView2
+   A page it shows you, such as a kill or the terms of use, opens in your own browser. It is one
+   of the site's own pages, or the site named its `https://` address. On a PC without WebView2, the installer starts Microsoft's WebView2
    installer, which comes with it and downloads WebView2.
-3. **The telemetry passphrase stays on your PC.** The app reads it from the game's own options,
+3. **The telemetry passphrase stays on your PC.** While the telemetry is off (rule 2), the app
+   does not use it. Otherwise it reads it from the game's own options,
    or from the game's `user.cfg` when you have written it there, each time it connects to the
    game. It keeps it in memory only, sends it to the game at `127.0.0.1` and nowhere else, and
    writes it into no file and log of its own.
@@ -87,7 +90,8 @@ one is a security problem: [SECURITY.md](../SECURITY.md#what-counts) says how to
 11. **You can undo what you started.** You can disconnect each PC on the account page or in
     the app. You can delete your account: its tokens, sessions, open codes, feedback and channels
     in Discord go at once, your pilots are released, and the kills you reported keep only a random
-    number, so that false ones can still be removed together. While you are banned, your Discord
+    number, so that false ones can still be removed together. That you agreed to the terms of use stays
+    on record for three years, under a code made from your Discord account number. While you are banned, your Discord
     account number and your pilots stay until the ban is over, or a new sign-in would end it.
 12. **Your kills go to Discord only where you chose.** The site posts them only in a channel that
     you chose yourself, signed in, on a page of Discord's own, or in one of another player who
@@ -97,8 +101,13 @@ one is a security problem: [SECURITY.md](../SECURITY.md#what-counts) says how to
     to nobody, the players you invite included. Only kills that your own app reported are posted,
     and those of players you invited, so nobody else can fill your channel. You see who they are
     and can remove each of them; whoever has your link sees your name at Discord, and you see the
-    names of those who agreed and of their pilots. When you stop it, the site forgets the webhook
+    names of those who agreed and of their pilots. You can hand the channel over to one of them, who
+    has to agree; the webhook stays with the site. When you stop it, the site forgets the webhook
     and has Discord delete it.
+13. **Nothing happens before you agree.** The site makes no account, and the app reads no log and sends
+    nothing, before you have agreed to the [terms of use](https://sc-killboard.com/terms) and to your kills
+    being shared. The site takes no kill from an account that has not. When the terms change in a way that
+    matters, you are asked again.
 
 ## What you cannot expect
 
@@ -200,8 +209,8 @@ on 22 December 2026, and invitations to a channel on 23 December 2026.
    against narrow patterns and never run. It reads `Game.log`, and the finished logs in
    `logbackups` beside it, with the file opened for reading and shared; the game's options file
    and `user.cfg` for two values, whether the telemetry is switched on and its passphrase; the
-   RSI Launcher's log for the folders the game is in; and the telemetry at `127.0.0.1` only. It
-   makes one call to the telemetry,
+   RSI Launcher's log for the folders the game is in; and the telemetry at `127.0.0.1` only, which
+   the site has switched off in every app. It makes one call to the telemetry,
    the one that streams it. In the game's folder it writes only `user.cfg` and its backup, and only
    when the person asks ([`internal/game/`](../windows-app/internal/game/),
    [`internal/telemetry/client.go`](../windows-app/internal/telemetry/client.go)).
@@ -249,7 +258,7 @@ site and the app apply each.
 
 | Principle | How it is applied |
 | --- | --- |
-| Economy of mechanism | One machine, one web application, one app. The app's API has six routes. The admin pages do what comes up often: look up, ban, and remove false kills. Making a full admin, taking a pilot off the board and going back to a backup take a command on the machine ([`app/Console/Commands/`](../app/Console/Commands/)). Posting in Discord needs no bot, only webhooks. One signing scheme. Every request body, apart from those of the admin pages, is checked in one class of [`app/Http/Requests/`](../app/Http/Requests/), every rate limit is in [`RateLimitServiceProvider`](../app/Providers/RateLimitServiceProvider.php). |
+| Economy of mechanism | One machine, one web application, one app. The app's API has seven routes. The admin pages do what comes up often: look up, ban, and remove false kills. Making a full admin, taking a pilot off the board and going back to a backup take a command on the machine ([`app/Console/Commands/`](../app/Console/Commands/)). Posting in Discord needs no bot, only webhooks. One signing scheme. Every request body, apart from those of the admin pages, is checked in one class of [`app/Http/Requests/`](../app/Http/Requests/), every rate limit is in [`RateLimitServiceProvider`](../app/Providers/RateLimitServiceProvider.php). |
 | Fail-safe defaults | Every page that changes data needs a sign-in. Apart from connecting and asking for the newest version, the app's API takes a bearer token and nothing else. A token with a key and no valid signature gets `401`. An app below the minimum version gets `426` and sends nothing more. A kill is unconfirmed until both sides have sent it. An admin page does not exist for whoever has no role. A picture host that is not listed is not asked. The app refuses an address without HTTPS, and a telemetry address that is not on this PC. An update is installed only when its checksum matches. The image build stops when a `.env` file would be in it. The rendering server listens on `127.0.0.1` only. |
 | Complete mediation | Every request of the app's API about a session or kills passes the token, its right to report kills, the signature and the rate limit, in that order ([`routes/app-api.php`](../routes/app-api.php)). Every kill is judged again from its stored reports whenever one is added or removed. The connect page checks the code, its time and who may still approve it every time it is opened or sent. Account actions find a token or a channel only among the person's own. Every request to an admin page passes [`OnlyAdmins`](../app/Http/Middleware/OnlyAdmins.php), and every report the look for a ban ([`Bans`](../app/Services/Kills/Bans.php)). Every answer passes [`SecurityHeaders`](../app/Http/Middleware/SecurityHeaders.php), which runs for every request. |
 | Least privilege | A token may only report kills (`ability:report-kills`). Sign-in asks Discord for `identify` only, and the choice of a channel for `webhook.incoming` only, which lets the site post in that one channel and read nothing there. A sub-admin can only look up, ban and unban. The app and its installer run as the person, without administrator rights. On the machine every process of the application runs as `www-data`, root owns the code, and only `storage`, `bootstrap/cache` and `public/ship-images` are writable ([`Dockerfile`](../Dockerfile)). Workflows may at most read the repository. Only the job that publishes the app's release may write to it; CodeQL and the Scorecard may write their findings, and the Scorecard may sign its results. Each R2 token is for one bucket (README, "Backups" and "Pilot pictures"). |
@@ -488,7 +497,7 @@ how each is countered. CWE is MITRE's list of kinds of weakness, and each has a 
 
 ### The assurance case
 
-The top claim: the site and the app keep promises 1 to 12 against the threats above. Each row is
+The top claim: the site and the app keep promises 1 to 13 against the threats above. Each row is
 one promise: the claim, the argument why it holds, and the evidence in the code and the tests.
 
 | Claim | Argument | Evidence |
@@ -505,6 +514,7 @@ one promise: the claim, the argument why it holds, and the evidence in the code 
 | 10. Signing in shares little; reading shares nothing. | Socialite is asked for the scope `identify` only, and the account stores three fields from it. A session starts only when there is something to remember. | [`DiscordSignInController`](../app/Http/Controllers/DiscordSignInController.php), [`User`](../app/Models/User.php), [`StartSessionWhenNeeded`](../app/Http/Middleware/StartSessionWhenNeeded.php). Tests: [`DiscordSignInTest`](../tests/Feature/Account/DiscordSignInTest.php) "asks Discord for the public profile and nothing else", [`SessionWhenNeededTest`](../tests/Feature/Hosting/SessionWhenNeededTest.php) "sets no cookie for a visitor who is not signed in"; `smoke.sh`. |
 | 11. You can undo what you started. | Disconnecting deletes the token; deleting the account deletes tokens, links, sessions, feedback and channels in one transaction and keeps only a random number on the reports; during a ban it keeps what the ban needs, and a daily job deletes that when the ban is over. | [`AccountController`](../app/Http/Controllers/AccountController.php), [`AccountRemoval`](../app/Services/AccountRemoval.php), [`SessionController`](../app/Http/Controllers/Api/SessionController.php), `Disconnect` in [`internal/engine/account.go`](../windows-app/internal/engine/account.go). Tests: [`AccountTest`](../tests/Feature/Account/AccountTest.php) "disconnects an app", "does not disconnect an app of somebody else", "deletes the account but not the history"; [`BanTest`](../tests/Feature/BanTest.php) "outlives the account when its owner deletes it, with nothing about the person but what it needs"; [`SessionTest`](../tests/Feature/Api/SessionTest.php) "disconnects only the app that asks". |
 | 12. Kills go to Discord only where their player chose. | A channel is added only by the answer to a choice that this session and this account asked for, or when the signed-in player agrees to an invitation; whether a guest is still one is looked up again before each message; only a kill that the player's own app has just reported as theirs is posted; the secret half of the webhook is encrypted, hidden from every page and left out of every error. | [`ChannelPicker`](../app/Services/Discord/ChannelPicker.php), [`ChosenChannel`](../app/Services/Discord/ChosenChannel.php), [`Invitations`](../app/Services/Discord/Invitations.php), [`KillAnnouncer`](../app/Services/Discord/KillAnnouncer.php), `isTheirNewKill` in [`KillIngestor`](../app/Services/Kills/KillIngestor.php), [`DiscordChannel`](../app/Models/DiscordChannel.php), [`DiscordApi`](../app/Services/Discord/DiscordApi.php). Tests: [`PostKillsTest`](../tests/Feature/Discord/PostKillsTest.php) "posts a new kill in every channel its pilot has chosen, and in nobody else's", "posts only what the killer's own app says"; [`InvitationTest`](../tests/Feature/Discord/InvitationTest.php) "lets nobody join who has no use for it or no room, and says why", "no longer posts the kills of a guest who left while the message waited", "sends a guest away for good: the link they came with ends too". |
+| 13. Nothing happens before you agree. | The account of somebody new is made by the answer itself; a middleware for every page holds an account that has not agreed; the kill route refuses it. In the app everything that reads or sends starts in one place, after the answer is saved. | [`AgreementController`](../app/Http/Controllers/AgreementController.php), [`AsksForAgreement`](../app/Http/Middleware/AsksForAgreement.php), [`KillReportController`](../app/Http/Controllers/Api/KillReportController.php), [`internal/engine/terms.go`](../windows-app/internal/engine/terms.go). Tests: [`AgreementTest`](../tests/Feature/Account/AgreementTest.php) "keeps nothing of a new person who does not agree", "lets an account do nothing before it agrees", "gives the session a new number once it waits for an answer, so that nobody else can give it"; [`KillReportTest`](../tests/Feature/Api/KillReportTest.php) "takes no kill from an account that has not agreed to the terms of use"; `TestNothingIsReadOrSentBeforeThePersonAgrees`, `TestNewTermsAreAskedAboutAndKillsWaitForTheAnswer`; [`build/test-installer.ps1`](../windows-app/build/test-installer.ps1). |
 
 How the evidence stays current:
 

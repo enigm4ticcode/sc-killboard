@@ -11,6 +11,7 @@ import (
 
 // Status is everything the window and the tray icon show.
 type Status struct {
+	Terms            Terms     `json:"terms"`
 	Account          Account   `json:"account"`
 	Pilot            *Pilot    `json:"pilot"` // null until the log says who is playing
 	GameRunning      bool      `json:"gameRunning"`
@@ -85,7 +86,8 @@ type Telemetry struct {
 	CanSwitchOn bool `json:"canSwitchOn"`
 	// LogOnly means that the app does not use telemetry: Game.log is the only source.
 	LogOnly bool `json:"logOnly"`
-	// LogOnlyForAll means that the site decided so for everybody. Then the person's own choice changes nothing.
+	// LogOnlyForAll means that the site has not allowed telemetry. Then the window does not mention it at all, and the
+	// person's own choice changes nothing.
 	LogOnlyForAll bool `json:"logOnlyForAll"`
 	// Paused means that the telemetry is switched on and did not answer, so the app stopped asking until RetryTelemetry.
 	Paused bool `json:"paused"`
@@ -120,6 +122,7 @@ type Problem struct {
 // The codes of Problem, most important first. The package comment says what each one asks for.
 const (
 	ProblemUpdateRequired   = "update_required"
+	ProblemTerms            = "terms"
 	ProblemLinkExpired      = "link_expired"
 	ProblemReconnect        = "reconnect"
 	ProblemNotConnected     = "not_connected"
@@ -164,6 +167,7 @@ func (e *Engine) Status() Status {
 	defer e.mu.Unlock()
 
 	status := Status{
+		Terms:       Terms{Agreed: e.termsAgreed(), Changed: !e.termsAgreed() && e.settings.AgreedTerms != ""},
 		Account:     Account{State: Disconnected, KillsURL: e.session.KillsURL},
 		GameRunning: e.gameRunning,
 		GameLog: GameLog{
@@ -180,7 +184,7 @@ func (e *Engine) Status() Status {
 			CanSwitchOn: !e.logOnly() && e.gameFolder != "" && e.tracker.Release() != "" && !e.telemetryOn &&
 				(e.telemetryState == telemetry.Off || e.telemetryState == telemetry.NotOffered),
 			LogOnly:       e.logOnly(),
-			LogOnlyForAll: e.settings.LogOnlyForAll,
+			LogOnlyForAll: !e.settings.TelemetryAllowed,
 			Paused:        e.settings.TelemetryPaused && !e.logOnly(),
 		},
 		Waiting:          waiting,
@@ -223,6 +227,8 @@ func (e *Engine) problem(status Status, restartNeeded bool) *Problem {
 			problem.Message = e.updateRequired.Message
 		}
 		return problem
+	case !status.Terms.Agreed:
+		return &Problem{Code: ProblemTerms}
 	case status.Account.State == Linking:
 		return nil // one thing at a time: the person is in the browser now
 	case e.linkExpired:

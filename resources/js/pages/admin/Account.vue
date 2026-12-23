@@ -9,7 +9,7 @@ import RichText from '@/components/RichText.vue';
 import TimeAgo from '@/components/TimeAgo.vue';
 import { useText } from '@/composables/useText';
 import { useTime } from '@/composables/useTime';
-import type { AdminAccount, AdminPilot, JudgedKill, LogLine } from '@/types/admin';
+import type { AdminAccount, AdminPilot, Agreement, JudgedKill, LogLine } from '@/types/admin';
 import type { ConnectedApp } from '@/types/models';
 
 const props = defineProps<{
@@ -19,6 +19,9 @@ const props = defineProps<{
     lengths: string[];
     pilots: AdminPilot[];
     apps: ConnectedApp[];
+    /** When they agreed to which terms of use, newest first. */
+    agreements: Agreement[];
+    hasAgreed: boolean;
     reports: number;
     alone: number;
     suspiciousCount: number;
@@ -74,6 +77,14 @@ const length = computed(() => ({ name: 'length', text: t('admin.ban.length'), op
                             ><template #time><TimeAgo :at="app.lastUsedAt ?? app.connectedAt" /></template
                         ></RichText>
                     </p>
+                    <p v-for="agreement in agreements" :key="agreement.id">
+                        <RichText :text="agreement.app === null ? 'admin.account.agreed_site' : 'admin.account.agreed_app'"
+                            ><template #version>{{ agreement.version }}</template
+                            ><template #app>{{ agreement.app }}</template
+                            ><template #time><TimeAgo :at="agreement.at" /></template
+                        ></RichText>
+                    </p>
+                    <p v-if="account.number !== null && !hasAgreed">{{ t('admin.account.not_agreed') }}</p>
                 </div>
             </div>
             <div v-if="account.number !== null && !account.role" class="mt-6 flex flex-wrap items-start gap-4 border-t border-seam pt-5">

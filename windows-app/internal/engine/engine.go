@@ -22,6 +22,7 @@
 // Call Start before StartLink.
 //
 //	Status() Status                      the current state, the same value OnStatus gets
+//	AgreeToTerms() error                 the person agrees to the terms of use. Before that nothing is read or sent
 //	StartLink(ctx) (Link, error)         ask the site for a code; open Link.ConnectURL in the browser right away.
 //	                                     The status becomes "linking", then "connected" by itself
 //	CancelLink()                         stop waiting for the approval
@@ -49,6 +50,8 @@
 // Status.Problem is the one thing to show. Its codes, and what the person can do:
 //
 //	update_required     this version is too old for the site           button: Update, or else URL (Status.Update)
+//	terms               the person has not agreed to the terms of use  ask them, AgreeToTerms, or end the app. Shown
+//	                                                                   instead of everything else (Status.Terms)
 //	link_expired        nobody approved the code in 15 minutes         button: StartLink
 //	reconnect           the site forgot this PC ("Connect this PC again")  button: StartLink
 //	not_connected       first start                                    button: StartLink
@@ -172,6 +175,9 @@ type Engine struct {
 
 	mu       sync.Mutex
 	settings settings.Settings
+	begun    bool // the person has agreed to the terms of use, and the work has started
+
+	termsHeld bool // kills wait because the terms of use are not agreed to, here or as far as the site knows
 
 	token       string
 	revoked     bool
@@ -290,16 +296,19 @@ func New(options Options) (*Engine, error) {
 	return e, nil
 }
 
+// Page is the address of one of the site's own pages, such as "/terms".
+func (e *Engine) Page(path string) string { return e.api.Page(path) }
+
 func (e *Engine) settingsPath() string { return filepath.Join(e.options.Folder, "settings.json") }
 
-// Start begins the work. An engine runs once.
+// Start begins the work, or waits for AgreeToTerms with it: until the person has agreed to the terms of use, nothing is
+// read and nothing is sent. An engine runs once.
 func (e *Engine) Start() {
+	e.mu.Lock()
 	e.ctx, e.cancel = context.WithCancel(context.Background())
+	e.mu.Unlock()
 	e.work.Go(func() { e.publish(e.ctx.Done()) })
-	e.work.Go(e.followGame)
-	e.work.Go(e.keepSession)
-	e.work.Go(e.keepUpdated)
-	e.work.Go(func() { e.sender.Run(e.ctx) })
+	e.begin()
 }
 
 // Stop ends all work and waits for it. Kills that are not sent yet are on disk.
@@ -412,7 +421,7 @@ func (e *Engine) followGame() {
 }
 
 // logOnly tells whether Game.log is the only source, by the person's choice or the site's. e.mu is held.
-func (e *Engine) logOnly() bool { return e.settings.LogOnly || e.settings.LogOnlyForAll }
+func (e *Engine) logOnly() bool { return e.settings.LogOnly || !e.settings.TelemetryAllowed }
 
 // gameRanAt keeps the earliest time in the logs of the game's current run: that is when it started. While the app waits
 // for the pilot it knows only the last of these logs, and the ones before it are read afterwards. e.mu is held.
@@ -607,6 +616,12 @@ func (e *Engine) countLine(line []byte) {
 func (e *Engine) checkTelemetrySetting() {
 	e.mu.Lock()
 	folder, release := e.gameFolder, e.tracker.Release()
+	if !e.settings.TelemetryAllowed {
+		// Then the app does not open the game's settings at all.
+		e.telemetryOn, e.telemetryChanged = false, time.Time{}
+		e.mu.Unlock()
+		return
+	}
 	e.mu.Unlock()
 
 	on, changed := false, time.Time{}

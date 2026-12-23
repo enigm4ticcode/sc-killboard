@@ -167,13 +167,30 @@ export interface DiscordChannel extends PostingPlace {
     addedAt: string;
     /** The whole address others can join it with, once there is one. */
     invitation: string | null;
-    /** The pilots are how the messages in Discord name them. */
-    guests: { id: number; name: string; pilots: string[] }[];
+    guests: ChannelGuest[];
 }
 
-/** A channel that somebody else chose, and invited this player to. */
+export interface ChannelGuest {
+    id: number;
+    name: string;
+    /** How the messages in Discord name them. */
+    pilots: string[];
+    /** Whether the channel is offered to them, to take it over. */
+    offered: boolean;
+}
+
+/** A channel that somebody else runs, and this player was invited to. */
 export interface JoinedChannel extends PostingPlace {
     owner: string;
+    offered: boolean;
+}
+
+/** One they had joined, and that is no more. */
+export interface EndedChannel {
+    id: number;
+    name: string;
+    /** Null when whoever ran it has deleted their account. */
+    owner: string | null;
 }
 
 export type ServerStatus = 'operational' | 'degraded' | 'maintenance' | 'outage' | 'unknown';

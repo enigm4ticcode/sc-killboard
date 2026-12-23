@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\AdminRole;
+use App\Enums\AgreedIn;
 use App\Enums\AuditAction;
 use App\Enums\BanLength;
 use App\Enums\KillStanding;
@@ -10,6 +11,7 @@ use App\Models\AuditEntry;
 use App\Models\Kill;
 use App\Models\KillReport;
 use App\Models\Player;
+use App\Models\TermsAgreement;
 use App\Models\User;
 use App\Services\AccountRemoval;
 use Illuminate\Support\Facades\DB;
@@ -396,4 +398,19 @@ it('asks the database the same few things for a page full of users', function ()
     User::factory()->count(20)->has(Player::factory()->count(2))->create();
 
     expect($count())->toBe($few);
+});
+
+it('shows which terms of use somebody agreed to, where and when', function (): void {
+    $vex = User::factory()->create();
+    TermsAgreement::factory()->for($vex)->create(['version' => '2026-01-01', 'given_in' => AgreedIn::Site]);
+    TermsAgreement::factory()->for($vex)->create(['version' => '2026-12-23', 'given_in' => AgreedIn::App, 'app_version' => '0.7.0']);
+    TermsAgreement::factory()->for(User::factory())->create();
+
+    $this->get("/admin/accounts/{$vex->id}")->assertInertia(fn (Page $page) => $page->where('hasAgreed', true)
+        ->has('agreements', 2)
+        ->where('agreements.0.version', '2026-12-23')->where('agreements.0.app', '0.7.0')
+        ->where('agreements.1.version', '2026-01-01')->where('agreements.1.app', null));
+
+    $this->get('/admin/accounts/'.User::factory()->hasNotAgreed()->create()->id)
+        ->assertInertia(fn (Page $page) => $page->where('hasAgreed', false)->where('agreements', []));
 });

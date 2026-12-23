@@ -56,6 +56,9 @@ return [
     'account.deleted' => '用户已删除这个账号。此前上报的内容仍在网站上。',
     'account.closed' => '用户已删除这个账号。留下的信息只用来让封禁继续有效。',
     'account.joined' => '加入时间：{time}',
+    'account.agreed_site' => '在本站同意 {version} 版条款：{time}',
+    'account.agreed_app' => '在应用（{app}）中同意 {version} 版条款：{time}',
+    'account.not_agreed' => '尚未同意当前的使用条款。',
     'account.discord' => '打开其 Discord 个人资料',
     'account.pilots' => '飞行员：{pilots}',
     'account.verified' => '{pilot}（已认证）',
@@ -166,6 +169,7 @@ return [
     'did.channel.removed_log' => '已移除发布日志的 Discord 频道',
     'did.channel.joined' => '已加入账号 {number} 的 Discord 频道',
     'did.channel.left' => '已不在账号 {number} 的 Discord 频道中',
+    'did.channel.taken_over' => '接手了账号 {number} 的 Discord 频道',
 
     'notice.banned' => '{name} 已被封禁。',
     'notice.pages_follow' => '网站上的页面会在几分钟内更新。',

@@ -3,7 +3,9 @@
 use App\Enums\ChannelPurpose;
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\Admin;
+use App\Http\Controllers\AgreementController;
 use App\Http\Controllers\AppPageController;
+use App\Http\Controllers\ChannelHandoverController;
 use App\Http\Controllers\ChannelInvitationController;
 use App\Http\Controllers\ConnectAppController;
 use App\Http\Controllers\DiscordChannelController;
@@ -20,6 +22,7 @@ use App\Http\Controllers\PreferencesController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SearchSuggestionController;
 use App\Http\Controllers\ShipController;
+use App\Http\Controllers\TermsController;
 use App\Http\Controllers\VerifyPilotController;
 use Illuminate\Support\Facades\Route;
 
@@ -42,6 +45,7 @@ Route::get('/search', SearchController::class)->middleware('throttle:search')->n
 Route::get('/search/suggestions', SearchSuggestionController::class)->middleware('throttle:suggestions')->name('search.suggestions');
 Route::get('/app', AppPageController::class)->name('app');
 Route::get('/legal', LegalController::class)->name('legal');
+Route::get('/terms', TermsController::class)->name('terms');
 Route::post('/preferences', PreferencesController::class)->name('preferences');
 Route::get('/feedback', [FeedbackController::class, 'show'])->name('feedback');
 
@@ -51,6 +55,13 @@ Route::middleware('throttle:sign-in')->group(function (): void {
     Route::get('/sign-in/discord/callback', [DiscordSignInController::class, 'callback'])->name('sign-in.callback');
     Route::get('/feedback/sign-in', [FeedbackController::class, 'signIn'])->name('feedback.sign-in');
     Route::get('/join/{code}/sign-in', [ChannelInvitationController::class, 'signIn'])->name('join.sign-in');
+});
+
+// Whoever comes here is on the way in: no account yet, or not allowed to use it before they agree (AsksForAgreement).
+Route::middleware('throttle:agree')->group(function (): void {
+    Route::get('/agree', [AgreementController::class, 'show'])->name('agree');
+    Route::post('/agree', [AgreementController::class, 'store'])->name('agree.store');
+    Route::delete('/agree', [AgreementController::class, 'destroy'])->name('agree.destroy');
 });
 
 Route::middleware('auth')->group(function (): void {
@@ -64,12 +75,18 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/account/discord/choose', [DiscordChannelController::class, 'choose'])->middleware('not-banned')->name('account.discord.choose');
         Route::post('/join/{code}', [ChannelInvitationController::class, 'store'])->middleware('not-banned')->name('join.store');
 
+        Route::delete('/account/discord/ended/{ended}', [DiscordChannelController::class, 'clear'])->whereNumber('ended')->name('account.discord.clear');
+
         Route::prefix('/account/discord/{channel}')->whereNumber(['channel', 'guest'])->group(function (): void {
             Route::patch('/', [DiscordChannelController::class, 'rename'])->middleware('not-banned')->name('account.discord.rename');
             Route::delete('/', [DiscordChannelController::class, 'destroy'])->name('account.discord.destroy');
             Route::post('/invitation', [DiscordChannelController::class, 'invite'])->middleware('not-banned')->name('account.discord.invite');
             Route::delete('/guests/{guest}', [DiscordChannelController::class, 'dismiss'])->name('account.discord.dismiss');
             Route::delete('/visit', [DiscordChannelController::class, 'leave'])->name('account.discord.leave');
+            Route::post('/guests/{guest}/offer', [ChannelHandoverController::class, 'offer'])->middleware('not-banned')->name('account.discord.offer');
+            Route::delete('/offer', [ChannelHandoverController::class, 'takeBack'])->name('account.discord.offer.take-back');
+            Route::post('/visit/offer', [ChannelHandoverController::class, 'accept'])->middleware('not-banned')->name('account.discord.offer.accept');
+            Route::delete('/visit/offer', [ChannelHandoverController::class, 'decline'])->name('account.discord.offer.decline');
         });
     });
 

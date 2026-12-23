@@ -6,6 +6,7 @@ use App\Jobs\RelayToOwner;
 use App\Jobs\RenameKillPlaces;
 use App\Models\AppLink;
 use App\Models\AuditEntry;
+use App\Models\EndedChannel;
 use App\Models\Place;
 use App\Models\Ship;
 use App\Services\AccountRemoval;
@@ -15,6 +16,7 @@ use App\Services\Discord\OwnerRelay;
 use App\Services\Kills\Bans;
 use App\Services\Pictures\Pictures;
 use App\Services\Places\PlaceRenamer;
+use App\Services\Terms;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
 
@@ -60,6 +62,11 @@ Schedule::job(new RelayToOwner)->everyMinute()->onOneServer()
 
 Schedule::call(fn () => AuditEntry::query()->where('created_at', '<', now()->subDays(AuditLog::KEEP_DAYS))->delete())
     ->name('delete old log entries')->dailyAt('04:05')->onOneServer();
+
+Schedule::call(fn () => EndedChannel::query()->where('created_at', '<', now()->subDays(EndedChannel::KEEP_DAYS))->delete())
+    ->name('delete old notices of ended channels')->dailyAt('04:10')->onOneServer();
+
+Schedule::call(fn () => Terms::forget())->name('delete old agreements to the terms of use')->dailyAt('04:10')->onOneServer();
 
 Schedule::call(function (): void {
     app(AccountRemoval::class)->finish();

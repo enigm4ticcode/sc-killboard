@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\AuditAction;
 use App\Models\ChannelGuest;
 use App\Models\DiscordChannel;
+use App\Models\EndedChannel;
 use App\Models\Player;
 use App\Services\AccountRemoval;
 use App\Services\Audit\AuditLog;
@@ -56,13 +57,21 @@ class AccountController extends Controller
                         // The messages in Discord name the pilot, so the pilots tell who sent one.
                         'guests' => $channel->guests->map(fn (ChannelGuest $guest): array => [
                             'id' => $guest->id, 'name' => $guest->user->name, 'pilots' => $guest->user->players->pluck('name')->sort()->values(),
+                            'offered' => $guest->offered_at !== null,
                         ]),
                     ]),
                 'joined' => $user->channelVisits()
                     ->with('channel.user:id,name')
                     ->oldest('id')
                     ->get()
-                    ->map(fn (ChannelGuest $visit): array => [...$this->channel($visit->channel), 'owner' => $visit->channel->user->name]),
+                    ->map(fn (ChannelGuest $visit): array => [
+                        ...$this->channel($visit->channel), 'owner' => $visit->channel->user->name, 'offered' => $visit->offered_at !== null,
+                    ]),
+                'ended' => $user->endedChannels()
+                    ->with('owner:id,name')
+                    ->oldest('id')
+                    ->get()
+                    ->map(fn (EndedChannel $ended): array => ['id' => $ended->id, 'name' => $ended->name, 'owner' => $ended->owner?->name]),
                 'most' => Channels::MOST,
             ],
         ]);

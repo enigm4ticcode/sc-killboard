@@ -2,6 +2,8 @@ import { Call, Events } from '@wailsio/runtime';
 
 /** What the Go side sends: engine.Status (internal/engine/status.go) with the mood and the version of the app. */
 export interface State {
+    /** Until they agree to the terms of use, the question is all the window shows. `changed`: they agreed to earlier ones. */
+    terms: { agreed: boolean; changed: boolean };
     mood: 'recording' | 'waiting' | 'attention';
     version: string;
     account: { state: 'disconnected' | 'linking' | 'connected'; name: string; killsUrl: string; link: { code: string } | null };
@@ -61,6 +63,8 @@ export interface Problem {
 
 /** The methods of Bridge in cmd/sc-killboard/bridge.go. None of them returns anything; the state tells the result. */
 export type Method =
+    | 'AgreeToTerms'
+    | 'DeclineTerms'
     | 'Connect'
     | 'Disconnect'
     | 'ChooseGameLog'

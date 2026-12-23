@@ -58,6 +58,9 @@ return [
     'account.deleted' => 'La eliminó su titular. Lo que había notificado sigue en SC Killboard.',
     'account.closed' => 'La eliminó su titular. Lo que queda de ella mantiene el baneo.',
     'account.joined' => 'Alta: {time}.',
+    'account.agreed_site' => 'Aceptó las condiciones del {version} en este sitio: {time}.',
+    'account.agreed_app' => 'Aceptó las condiciones del {version} en la app ({app}): {time}.',
+    'account.not_agreed' => 'No ha aceptado las condiciones de uso actuales.',
     'account.discord' => 'Abrir su perfil de Discord',
     'account.pilots' => 'Pilotos: {pilots}',
     'account.verified' => '{pilot} (verificado)',
@@ -174,6 +177,7 @@ return [
     'did.channel.removed_log' => 'Canal de Discord para el registro quitado',
     'did.channel.joined' => 'Se unió al canal de Discord de la cuenta {number}',
     'did.channel.left' => 'Ya no está en el canal de Discord de la cuenta {number}',
+    'did.channel.taken_over' => 'Ha asumido el canal de Discord de la cuenta {number}',
 
     'notice.banned' => 'La cuenta de {name} está baneada.',
     'notice.pages_follow' => 'Las páginas de SC Killboard se actualizan en unos minutos.',

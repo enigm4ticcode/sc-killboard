@@ -96,3 +96,11 @@ export interface SiteChannel {
     /** Whether what is wrong with it can be put right in Discord, without choosing it again. */
     canStay: boolean;
 }
+
+/** That somebody agreed to the terms of use: on the site, or in the app when "app" names its version. */
+export interface Agreement {
+    id: number;
+    version: string;
+    app: string | null;
+    at: string;
+}

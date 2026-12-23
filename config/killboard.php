@@ -48,10 +48,15 @@ return [
         'releases_url' => 'https://api.github.com/repos/enigm4ticcode/sc-killboard/releases',
         'github_timeout' => 10,
         'link_minutes' => 15,
-        // Every app then uses Game.log alone and leaves the game's telemetry out: for the day CIG takes it away from
-        // players. Kills come from Game.log anyway; telemetry adds the ship flown and a more exact place.
-        'log_only' => (bool) env('KILLBOARD_LOG_ONLY', false),
+        // Every app uses Game.log alone and leaves the game's telemetry out, until Cloud Imperium Games has made clear
+        // whether facts from it may be sent to a site. The terms of use name Game.log as the only source
+        // (lang/en/terms.php, "sharing_1"): change them first before you switch this off (README, "Game.log only").
+        'log_only' => (bool) env('KILLBOARD_LOG_ONLY', true),
     ],
+
+    // The date of the terms of use (lang/*/terms.php, "updated"). A later date asks everybody to agree again, on the site
+    // and in the app, so move it only for a change that matters to people.
+    'terms_version' => '2026-12-23',
 
     'ingest' => [
         'max_reports' => 50,

@@ -107,7 +107,8 @@ var installerLanguages = []struct{ code, name string }{
 }
 
 // writeInstallerTexts writes texts.nsh, which gives installer.nsi its languages and a string for every text
-// "installer.<name>", and the notice the fankit asks for in each language.
+// "installer.<name>", and what the installer shows in each language: the terms of use in short,
+// and the notice the fankit asks for.
 func writeInstallerTexts() error {
 	if err := os.MkdirAll(textsFolder, 0o755); err != nil {
 		return err
@@ -131,7 +132,12 @@ func writeInstallerTexts() error {
 			}
 		}
 
-		if err := writeText(notice, texts["settings.fan_project"]+"\n\n"+texts["settings.fan"]+"\n"); err != nil {
+		// What the app asks when the person has not answered here (Consent.vue).
+		var shown []string
+		for _, key := range []string{"consent.reads", "consent.public", "consent.risk", "consent.age", "consent.address", "settings.fan_project", "settings.fan"} {
+			shown = append(shown, texts[key])
+		}
+		if err := writeText(notice, strings.Join(shown, "\n\n")+"\n"); err != nil {
 			return err
 		}
 	}

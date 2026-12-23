@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Enums\AdminRole;
 use App\Models\User;
+use App\Services\Terms;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
 
@@ -22,6 +23,7 @@ class UserFactory extends Factory
             'name' => fake()->userName(),
             'avatar' => null,
             'remember_token' => Str::random(10),
+            'terms_version' => Terms::version(),
         ];
     }
 
@@ -31,5 +33,13 @@ class UserFactory extends Factory
     public function admin(AdminRole $role = AdminRole::Full): static
     {
         return $this->state(['admin_role' => $role]);
+    }
+
+    /**
+     * Somebody who has not agreed to the terms of use, or only to earlier ones.
+     */
+    public function hasNotAgreed(?string $earlier = null): static
+    {
+        return $this->state(['terms_version' => $earlier]);
     }
 }

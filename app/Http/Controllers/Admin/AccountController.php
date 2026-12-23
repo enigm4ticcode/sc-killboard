@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Enums\AdminRole;
+use App\Enums\AgreedIn;
 use App\Enums\BanLength;
 use App\Enums\ChannelPurpose;
 use App\Enums\KillStanding;
@@ -10,6 +11,7 @@ use App\Http\Controllers\Concerns\ReadsQueryText;
 use App\Models\AuditEntry;
 use App\Models\Kill;
 use App\Models\Player;
+use App\Models\TermsAgreement;
 use App\Models\User;
 use App\Services\Audit\AuditText;
 use App\Services\Board;
@@ -17,6 +19,7 @@ use App\Services\Discord\Channels;
 use App\Services\Kills\Moderation;
 use App\Services\Kills\ReportingAccount;
 use App\Services\Kills\SuspiciousAccounts;
+use App\Services\Terms;
 use App\Support\AdminText;
 use App\Support\Present;
 use Illuminate\Database\Eloquent\Builder;
@@ -100,6 +103,13 @@ class AccountController extends AdminController
                 'connectedAt' => $token->created_at->toJSON(),
                 'lastUsedAt' => $token->last_used_at?->toJSON(),
             ]),
+            'agreements' => $user === null ? [] : $user->termsAgreements()->whereNull('account_deleted_at')->latest('id')->get()->map(fn (TermsAgreement $agreement): array => [
+                'id' => $agreement->id,
+                'version' => $agreement->version,
+                'app' => $agreement->given_in === AgreedIn::App ? (string) $agreement->app_version : null,
+                'at' => $agreement->agreed_at->toJSON(),
+            ]),
+            'hasAgreed' => $user !== null && Terms::areAgreedBy($user),
             'reports' => $known->reports()->count(),
             // Kills that nobody else has told the site about: they go with this account's reports.
             'alone' => $known->reports()->whereHas('kill', fn (Builder $kill) => $kill->where('reports_count', 1))->count(),

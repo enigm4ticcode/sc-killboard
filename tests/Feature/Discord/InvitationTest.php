@@ -124,10 +124,10 @@ it('lets somebody join once, and shows it to both', function (): void {
 
     $this->get('/account')->assertInertia(fn (Page $page) => $page
         ->where('discord.channels', [])
-        ->where('discord.joined', [['id' => $this->channel->id, 'name' => 'Sample Wing', 'url' => $this->channel->url(), 'works' => true, 'owner' => 'Rhea']]));
+        ->where('discord.joined', [['id' => $this->channel->id, 'name' => 'Sample Wing', 'url' => $this->channel->url(), 'works' => true, 'owner' => 'Rhea', 'offered' => false]]));
     $this->actingAs($this->rhea)->get('/account')->assertInertia(fn (Page $page) => $page
         ->where('discord.joined', [])
-        ->where('discord.channels.0.guests', [['id' => $guest->id, 'name' => 'Maru', 'pilots' => ['Maru_Sample', 'Vex_99']]]));
+        ->where('discord.channels.0.guests', [['id' => $guest->id, 'name' => 'Maru', 'pilots' => ['Maru_Sample', 'Vex_99'], 'offered' => false]]));
 });
 
 it('sends whoever has joined without the app to the page with it', function (): void {

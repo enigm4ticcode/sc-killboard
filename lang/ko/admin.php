@@ -56,6 +56,9 @@ return [
     'account.deleted' => '사용자가 삭제한 계정이에요. 이 계정으로 보고한 내용은 SC Killboard에 그대로 있어요.',
     'account.closed' => '사용자가 삭제한 계정이에요. 정지를 유지하는 데 필요한 정보만 남아 있어요.',
     'account.joined' => '가입: {time}',
+    'account.agreed_site' => '{version} 약관에 사이트에서 동의: {time}',
+    'account.agreed_app' => '{version} 약관에 앱({app})에서 동의: {time}',
+    'account.not_agreed' => '현재 이용약관에 동의하지 않았어요.',
     'account.discord' => 'Discord 프로필 열기',
     'account.pilots' => '파일럿: {pilots}',
     'account.verified' => '{pilot}(인증됨)',
@@ -166,6 +169,7 @@ return [
     'did.channel.removed_log' => '로그를 올리던 Discord 채널 해제',
     'did.channel.joined' => '계정 {number}의 Discord 채널에 참여',
     'did.channel.left' => '더 이상 계정 {number}의 Discord 채널에 없음',
+    'did.channel.taken_over' => '계정 {number}의 Discord 채널을 넘겨받음',
 
     'notice.banned' => '{name} 님을 정지했어요.',
     'notice.pages_follow' => 'SC Killboard의 페이지에는 몇 분 안에 반영돼요.',

@@ -369,13 +369,16 @@ it('is forgotten when no kill from that time can be reported any more', function
 
 it('takes over the bans from the version before, and gives them back', function (): void {
     $migration = require database_path('migrations/2026_12_22_000003_create_discord_and_admin_tables.php');
-    // Taken back first, as a rollback does: it builds on the tables of the other.
+    // Taken back first, as a rollback does: they build on the tables of the other.
+    $handover = require database_path('migrations/2026_12_23_000002_let_players_hand_over_discord_channels.php');
     $later = require database_path('migrations/2026_12_23_000001_let_players_share_discord_channels.php');
+    $handover->down();
     $later->down();
     $migration->down();
     DB::table('users')->where('id', $this->vex->id)->update(['banned_at' => now()->subDay()]);
     $migration->up();
     $later->up();
+    $handover->up();
 
     sendKill($this->vex, ['Sample_Vex', '101'], '1')->assertJsonPath('ban.until', null);
     expect(Ban::query()->sole())->user_id->toBe($this->vex->id)->player_id->toBeNull()->person->toBe($this->vex->limitKey());
@@ -383,6 +386,7 @@ it('takes over the bans from the version before, and gives them back', function 
     // The version before knows no end. Who may play again must not be banned for good by it.
     ban($this->maru, BanLength::OneDay);
     $this->travel(25)->hours();
+    $handover->down();
     $later->down();
     $migration->down();
     expect(DB::table('users')->whereNotNull('banned_at')->pluck('id')->all())->toBe([$this->vex->id]);

@@ -32,6 +32,7 @@ function speak(event: Event): void {
                 <p class="flex flex-wrap gap-x-6 gap-y-2 font-semibold lg:grid">
                     <Link href="/app" class="link">{{ t('nav.app') }}</Link>
                     <Link href="/legal" class="link">{{ t('nav.legal') }}</Link>
+                    <Link href="/terms" class="link">{{ t('nav.terms') }}</Link>
                     <Link href="/feedback" class="link">{{ t('nav.feedback') }}</Link>
                     <a :href="page.props.links.github" class="link" rel="noopener">{{ t('nav.github') }}</a>
                 </p>

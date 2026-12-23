@@ -21,6 +21,21 @@ func TestSettingsAreKept(t *testing.T) {
 	}
 }
 
+// The first start comes before the site's first word, and versions before 0.7.0 kept "log_only_for_all": false.
+func TestTelemetryIsOffUntilTheSiteAllowsIt(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.json")
+	if got, _ := Load(path); got.TelemetryAllowed {
+		t.Error("telemetry is used before the site allowed it")
+	}
+
+	if err := os.WriteFile(path, []byte(`{"log_only":false,"log_only_for_all":false,"setup_done":true}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := Load(path); got.TelemetryAllowed || !got.SetupDone {
+		t.Errorf("the settings of an older version: got %+v", got)
+	}
+}
+
 func TestABrokenFileMeansTheDefaults(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
 	for _, content := range []string{"", "{", "[]", `{"notifications":"maybe"}`, `{"game_log_path":"x"`, "\x00\x00\x00"} {

@@ -27,4 +27,5 @@ enum AuditAction: string
     case ChannelRemoved = 'channel.removed';
     case ChannelJoined = 'channel.joined';
     case ChannelLeft = 'channel.left';
+    case ChannelTakenOver = 'channel.taken_over';
 }

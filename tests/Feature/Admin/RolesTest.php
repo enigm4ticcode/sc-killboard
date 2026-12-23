@@ -6,6 +6,7 @@ use App\Http\Middleware\OnlyAdmins;
 use App\Models\AuditEntry;
 use App\Models\Player;
 use App\Models\User;
+use App\Services\Terms;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as DiscordUser;
 
@@ -98,6 +99,9 @@ it('keeps what somebody may do through a sign-in, and gives a new account nothin
     Socialite::fake('discord', (new DiscordUser)->setRaw($raw)->map(['id' => $discordId, 'name' => 'vex', 'admin_role' => 'full']));
 
     $this->get('/sign-in/discord/callback?code=x')->assertRedirect();
+    if ($role === null) {
+        $this->post('/agree', ['version' => Terms::version(), 'admin_role' => 'full'])->assertRedirect(route('app'));
+    }
 
     expect(User::query()->where('discord_id', $discordId)->sole()->admin_role)->toBe($role);
 })->with(['a sub-admin' => ['200000000000000001', AdminRole::Sub], 'somebody new' => ['200000000000000002', null]]);

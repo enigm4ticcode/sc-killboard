@@ -16,6 +16,10 @@ import (
 // by itself. While a code is still good, calling it again returns the same one.
 func (e *Engine) StartLink(ctx context.Context) (Link, error) {
 	e.mu.Lock()
+	if !e.termsAgreed() {
+		defer e.mu.Unlock()
+		return Link{}, api.ErrTermsRequired
+	}
 	if e.link != nil && time.Now().Before(e.link.ExpiresAt) {
 		defer e.mu.Unlock()
 		return *e.link, nil
@@ -158,7 +162,7 @@ func (e *Engine) keepSession() {
 				return
 			}
 			e.tellSession(token, session, err)
-			if err != nil {
+			if err != nil || !e.reportTerms(token) {
 				wait = sessionRetry
 			}
 		}
@@ -184,6 +188,7 @@ func (e *Engine) tellSession(token string, session api.Session, err error) {
 	switch {
 	case err == nil:
 		e.session = session
+		e.releaseKills()
 		e.obey(session.LogOnly)
 		if e.sessionKnowsMore(session) {
 			signal(e.checkUpdate)
@@ -227,10 +232,10 @@ func (e *Engine) refused(answer *api.UpdateRequiredError) {
 
 // obey remembers whether the site lets the app use telemetry. e.mu is held.
 func (e *Engine) obey(logOnly bool) {
-	if e.settings.LogOnlyForAll == logOnly {
+	if e.settings.TelemetryAllowed == !logOnly {
 		return
 	}
-	e.settings.LogOnlyForAll = logOnly
+	e.settings.TelemetryAllowed = !logOnly
 	if err := settings.Save(e.settingsPath(), e.settings); err != nil {
 		e.log.Error("the site's choice about telemetry cannot be saved, it lasts until the app closes", "error", err)
 	}
@@ -254,8 +259,11 @@ func (e *Engine) send(ctx context.Context, reports []api.Report) ([]api.Result, 
 	if token == "" {
 		return nil, api.ErrUnauthorized
 	}
-	if e.isForced() {
-		return nil, errStillForced
+	e.mu.Lock()
+	reason := e.mayNotSend()
+	e.mu.Unlock()
+	if reason != nil {
+		return nil, reason
 	}
 
 	results, ban, err := e.api.SendKills(ctx, token, reports)
@@ -318,6 +326,9 @@ func (e *Engine) answered(sent []api.Report, results []api.Result, err error) {
 		e.offline, tooOld = false, true
 	case errors.Is(err, api.ErrUnauthorized):
 		e.offline = false
+	case errors.Is(err, api.ErrTermsRequired):
+		e.offline, e.termsHeld = false, true
+		signal(e.refreshSession) // it says which terms
 	case errors.As(err, &refused), errors.As(err, &rateLimited):
 		e.offline = false
 		e.log.Warn("kills have to wait", "count", len(sent), "error", err)

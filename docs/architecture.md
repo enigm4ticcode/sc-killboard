@@ -19,9 +19,9 @@ read nothing there.
 | --- | --- | --- |
 | Website | [`routes/web.php`](../routes/web.php), [`app/Http/Controllers/`](../app/Http/Controllers/), [`resources/js/`](../resources/js/) | The feed, pilots, organizations, ships, places, rankings, search, the account page, the page that connects an app and the feedback page. Laravel 13 with Vue 3 pages through Inertia 3. Pages are rendered on the server first, by a small Node process. Sign-in is with Discord. |
 | Admin pages | [`routes/web.php`](../routes/web.php), [`app/Http/Controllers/Admin/`](../app/Http/Controllers/Admin/), [`resources/js/pages/admin/`](../resources/js/pages/admin/) | Under `/admin`, for the people who run the site: accounts and kills, bans, feedback, the log and the site's own channels in Discord. For everybody else who is signed in they do not exist. |
-| The app's API | [`routes/app-api.php`](../routes/app-api.php), [`app/Http/Controllers/Api/`](../app/Http/Controllers/Api/) | Six routes under `/api/app/v1`, private to the Windows app: connect a PC, fetch its token, ask for the newest app, read or end the session, and send kills. There is no public API. |
+| The app's API | [`routes/app-api.php`](../routes/app-api.php), [`app/Http/Controllers/Api/`](../app/Http/Controllers/Api/) | Seven routes under `/api/app/v1`, private to the Windows app: connect a PC, fetch its token, ask for the newest app, read or end the session, say that the terms of use are agreed to, and send kills. There is no public API. |
 | Small public answers | [`routes/stateless.php`](../routes/stateless.php) | `/live` (which version of the board's first page is the newest), ship pictures, the sitemaps and the health checks. No session and no cookies. |
-| Windows app | [`windows-app/`](../windows-app/) | Written in Go. Reads `Game.log` and, while the game runs, the game's telemetry on the same PC. Sends each finished kill to the site. The window is a small Vue page drawn by WebView2 (Wails 3). |
+| Windows app | [`windows-app/`](../windows-app/) | Written in Go. Reads the game's `Game.log`. Sends each finished kill to the site. The window is a small Vue page drawn by WebView2 (Wails 3). |
 | Background work | [`routes/console.php`](../routes/console.php), [`app/Jobs/`](../app/Jobs/), [`app/Console/Commands/`](../app/Console/Commands/) | A queue worker and a scheduler: ships, places, pilots' profiles and pictures, the newest app release, the game's server status, what goes to Discord, backups and clean-up. |
 | Database | [`database/migrations/`](../database/migrations/) | Postgres. It holds the data, and also the sessions, the queue, the shared cache and the ship pictures. |
 
@@ -37,7 +37,7 @@ are kept in Cloudflare R2.
  -----------                                    ------------------------------------
  Star Citizen                                   web server: Laravel Octane on FrankenPHP
    Game.log ----------------.                     pages <----------- browsers, HTTPS
-   telemetry, 127.0.0.1 ----+                     app API <--.
+   (telemetry: off) --------+                     app API <--.
                             v                     checks: token, PC signature,
  SC Killboard app                                 rate limits, version, every field
    tracker -> queue.json -- HTTPS, token and     |
@@ -75,16 +75,19 @@ are kept in Cloudflare R2.
    lines the board needs: who plays, the game's version and channel, the game mode, destroyed
    vehicles, lines about the place, and leaving the pilot seat. Every other line is dropped
    unread.
-3. **It reads the telemetry while the game runs.** The app connects to the game at
-   `127.0.0.1:2942`, on this PC only, and reads one frame every half second at most
+3. **It leaves the game's telemetry alone.** Its use is switched off in every app until Cloud
+   Imperium Games has made clear whether facts from telemetry may be sent to a site
+   (`KILLBOARD_LOG_ONLY`; README, "Game.log only"). An app that has not heard from the site yet
+   leaves it off too. The code is still there, and this is what it does when it is switched on:
+   the app connects to the game at `127.0.0.1:2942`, on this PC only, and reads one frame every
+   half second at most
    ([`internal/telemetry/client.go`](../windows-app/internal/telemetry/client.go)). Telemetry
    adds the ship the pilot flew and a more exact place. Kills always come from `Game.log`. When
    the telemetry does not answer for two minutes in a game that has loaded, the app stops
    asking: until the game ends when it is not switched on, and until the person asks again when
    it is. A game that refuses the passphrase does answer, and the app says that a restart of the
    game helps. When `user.cfg` and the game's options hold different ones, the app tries both,
-   each once. The person can choose to use `Game.log` alone, and so can the site for every app
-   at once, with `KILLBOARD_LOG_ONLY` (README, "Without telemetry").
+   each once. The person can still choose to use `Game.log` alone.
 4. **The tracker makes reports.** [`internal/tracker/tracker.go`](../windows-app/internal/tracker/tracker.go)
    joins the log and the telemetry by time. A destroyed ship becomes a report when it was
    destroyed for good, was not removed by the game itself, belonged to a player, was credited to
@@ -184,6 +187,33 @@ The account page lists the connected PCs, with when each was connected and last 
 disconnect each one. The app's own "Disconnect" deletes what it keeps and asks the site to
 delete the token (`DELETE /api/app/v1/session`).
 
+## Who has agreed to the terms of use
+
+Nobody uses an account or the app before they have agreed to the terms of use and to their kills being
+shared. Reading the board needs neither. The terms have a date (`terms_version` in
+[`config/killboard.php`](../config/killboard.php)), and an account has the date of the ones it agreed to
+([`Terms`](../app/Services/Terms.php)).
+
+- **On the site.** Somebody new comes back from Discord to the page `/agree`. What Discord said about
+  them waits in their session for 15 minutes, and the account is made when they press "I agree"
+  ([`SignIn`](../app/Services/SignIn.php), [`AgreementController`](../app/Http/Controllers/AgreementController.php)).
+  Somebody signed in whose account has not agreed, or only to earlier terms, is taken there from every page
+  ([`AsksForAgreement`](../app/Http/Middleware/AsksForAgreement.php)). Who says no is signed out.
+- **In the app.** The installer installs only once a box is ticked, and tells the app. After a silent
+  installation, which is how the Microsoft Store and the app's own updates install it, the app asks when it
+  opens. Before the answer it reads no log and asks the site nothing; "I don't agree" and closing the window
+  end it ([`internal/engine/terms.go`](../windows-app/internal/engine/terms.go)).
+- **Between the two.** The session names the terms that apply and whether the account has agreed. If it has
+  not and the person has agreed in the app, the app says so (`POST /api/app/v1/terms`). Kills from an account
+  that has not agreed get `403` with `terms_required`, and wait in the app.
+- **The proof.** Each answer is a row in `terms_agreements`: the account, the date of the terms, when, on the
+  site or in which version of the app, and in which language it was asked. After the account is deleted it stays
+  for three years, with a code made from the Discord account number instead of the account.
+
+To change the terms, edit `lang/*/terms.php`. For a change that matters to people, also move the date there and in
+`terms_version`: then everybody is asked again, on the site at the next page and in the app within the hour. The app's
+own date (`TermsVersion`) follows with its next release, and may be older than the site's but never newer.
+
 ## Bans
 
 A ban is for somebody who makes kills up or misuses the site. It is on an account and on its
@@ -253,7 +283,7 @@ delete the account and sign in anew. It stays as it is whoever gets the pilot or
   end with a new sign-in. The name, the picture, the PCs and everything else go at once, and the
   rest within a day after the ban is over
   ([`AccountRemoval`](../app/Services/AccountRemoval.php)). A ban for good keeps it for good.
-  Whoever signs in again before that has the old account back, with the ban.
+  Whoever signs in again before that, and agrees to the terms of use, has the old account back, with the ban.
 
 ## What goes to Discord
 
@@ -281,9 +311,13 @@ on which the channel was chosen.
   their own kills posted there too (`discord_channel_guests`), and can leave at any time. The player
   who invited them sees their names and those of their pilots, can remove each, which also makes a
   new link, and can make a new link that ends the old one. The kills go through that player's
-  webhook: when they stop the channel, it ends for everybody. Nobody is added by their
-  organization, because the board knows only a pilot's main one, and because everybody decides for
-  themselves.
+  webhook: when they stop the channel or delete their account, it ends for everybody, and the
+  account page of each guest says so and who ran it (`ended_channels`). So that it need not end,
+  they can offer the channel to one of the guests
+  ([`Handover`](../app/Services/Discord/Handover.php)). Whoever agrees runs it from then on, with
+  the same webhook, name, link and guests, and the player before them stays as a guest. Nobody is
+  added by their organization, because the board knows only a pilot's main one, and because
+  everybody decides for themselves.
 - **Many kills in one channel.** Discord takes only so many messages a minute from a webhook, and
   says when it has had enough. Then the site asks nothing more of that webhook for as long, and the
   messages that come for it stand in a line, one every two seconds
@@ -415,6 +449,7 @@ scheduler runs what [`routes/console.php`](../routes/console.php) lists:
 | Pilot pictures that wait for a copy (`pictures:catch-up`) | Every minute, while there are any |
 | Feedback and the log for the owner's channels in Discord | Every minute, while something waits and there is a channel for it |
 | Entries of the log older than a year | Daily at 04:05 |
+| Notices of ended channels that nobody has read for a year, and who agreed to the terms of accounts deleted three years ago | Daily at 04:10 |
 | Bans that are over, and what was kept for them of deleted accounts | Daily at 04:15 |
 | Expired links, cache entries, failed jobs older than 14 days, ended sessions, expired page data | Daily, hourly or every 5 minutes |
 
@@ -429,8 +464,10 @@ site, and verifying a pilot asks RSI for that pilot's profile.
   queue, the shared cache (rate limits, locks, the newest release) and the ship pictures. The
   webhooks of chosen channels (`discord_channels`, their secret half encrypted) stay until somebody
   stops the posts or deletes the account, who joined them (`discord_channel_guests`) until they
-  leave, are removed or delete the account, feedback (`feedback`) until the person deletes the
-  account, and the log (`audit_entries`) for a year.
+  leave, are removed or delete the account, the notice of a channel that ended (`ended_channels`)
+  until they have read it, for a year at most, feedback (`feedback`) until the person deletes the
+  account, the log (`audit_entries`) for a year, and who agreed to the terms of use
+  (`terms_agreements`) until three years after the account is deleted.
 - **The machine's disk**: the data of the pages, cached for a short time
   (`KILLBOARD_CACHE_STORE`, [`config/killboard.php`](../config/killboard.php)), and ship pictures
   already served once.
@@ -450,7 +487,10 @@ simplified and traditional characters. Every text is in `lang/<language>/site.ph
 `de`, `es`, `fr`, `ko`, `ru`, `uk`, `zh-CN` and `zh-TW` ([`lang/`](../lang/)), and
 [`config/killboard.php`](../config/killboard.php) lists them under `locales`. The texts of the admin
 pages, and of what the site posts in the owner's own channels, are beside it in `admin.php`; only the
-admin pages hand them to a browser ([`AdminText`](../app/Support/AdminText.php)).
+admin pages hand them to a browser ([`AdminText`](../app/Support/AdminText.php)). The terms of use
+are long, so they are in `terms.php` and only their own page gets them
+([`TermsController`](../app/Http/Controllers/TermsController.php)). Their English text counts, and
+what they promise about the app and the data has to stay true.
 [`SetLocale`](../app/Http/Middleware/SetLocale.php) uses the language the visitor chose, kept in
 a cookie for a year, else the best match for the browser's languages, else English.
 [`HandleInertiaRequests`](../app/Http/Middleware/HandleInertiaRequests.php) hands a page the
@@ -483,7 +523,7 @@ in their languages, when a text is missing, or when a text names a button by ano
 | [`app/Console/Commands/`](../app/Console/Commands/) | Commands for the owner: list the accounts with the most suspicious kills, remove false reports, ban an account and take that back, make an admin, release or remove a pilot, back up and restore |
 | [`config/killboard.php`](../config/killboard.php) | The killboard's own settings and limits; nothing secret |
 | [`database/`](../database/) | Migrations, factories, seeders and `data/ships.json` |
-| [`lang/`](../lang/) | The site's texts in nine languages, `admin.php` those of the admin pages |
+| [`lang/`](../lang/) | The site's texts in nine languages, `admin.php` those of the admin pages, `terms.php` the terms of use |
 | [`resources/js/`](../resources/js/) | The Vue pages, components and layout |
 | [`resources/views/app.blade.php`](../resources/views/app.blade.php) | The one HTML page around them |
 | [`Dockerfile`](../Dockerfile), [`docker/`](../docker/), [`fly.toml`](../fly.toml) | The production image, its processes and the Fly.io machine |

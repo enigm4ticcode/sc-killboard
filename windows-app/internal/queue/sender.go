@@ -153,7 +153,7 @@ func (s *Sender) deliver(ctx context.Context, failures *int) (wait time.Duration
 			}
 			s.Queue.postpone(batch, time.Now().Add(pause))
 			s.OnAnswer(batch, nil, err)
-		case errors.Is(err, api.ErrUnauthorized), errors.As(err, &update):
+		case errors.Is(err, api.ErrUnauthorized), errors.Is(err, api.ErrTermsRequired), errors.As(err, &update):
 			s.OnAnswer(batch, nil, err)
 			return 0, true
 		case errors.As(err, &rateLimited):

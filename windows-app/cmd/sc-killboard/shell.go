@@ -49,7 +49,8 @@ func (s *shell) start() {
 
 	go func() {
 		application.InvokeSync(func() {}) // the tray icon needs the main loop
-		if !s.hidden {
+		// Nothing happens before the person has agreed to the terms of use, so the question does not wait for a click.
+		if !s.hidden || !s.engine.Status().Terms.Agreed {
 			go s.open(false)
 		}
 		s.paint()
@@ -101,8 +102,8 @@ func (s *shell) paint() {
 			settings.SetLabel(frontend.Text("menu.settings"))
 			quit.SetLabel(frontend.Text("menu.quit"))
 			kills.SetEnabled(status.Account.KillsURL != "")
-			kills.SetHidden(forced(status))
-			settings.SetHidden(forced(status))
+			kills.SetHidden(forced(status) || !status.Terms.Agreed)
+			settings.SetHidden(forced(status) || !status.Terms.Agreed)
 		})
 		if shown == "" {
 			tray.SetMenu(menu)
@@ -185,8 +186,20 @@ func (s *shell) open(settings bool) {
 	s.engine.Retry()
 }
 
-// closed tells once that closing the window does not end the app.
+// agreed takes the installer's word that the person has agreed to the terms of use. If that fails, the window asks.
+func (s *shell) agreed() {
+	if err := s.engine.AgreeToTerms(); err != nil {
+		s.log.Error("the agreement to the terms cannot be saved", "error", err)
+	}
+}
+
+// closed tells once that closing the window does not end the app. Without the person's agreement to the terms of use it
+// does: there is nothing the app could do.
 func (s *shell) closed() {
+	if s.app.Context().Err() == nil && !s.engine.Status().Terms.Agreed {
+		go s.app.Quit()
+		return
+	}
 	if s.app.Context().Err() == nil && s.engine.TellAboutTray() {
 		s.notices <- notice{"tray", frontend.Text("notify.tray"), frontend.Text("notify.tray_text")}
 	}
@@ -217,6 +230,9 @@ func (s *shell) startedAgain(args []string) {
 	case slices.Contains(args, argQuit):
 		s.app.Quit()
 	case slices.Contains(args, argHidden), slices.Contains(args, argDisconnect):
+	case slices.Contains(args, argAgreed):
+		s.agreed()
+		s.open(false)
 	default:
 		s.open(false)
 	}

@@ -35,6 +35,12 @@ func (b *Bridge) ServiceStartup(context.Context, application.ServiceOptions) err
 // State is the current state. Later ones arrive as "state" events.
 func (b *Bridge) State() State { return b.shell.state(b.shell.engine.Status()) }
 
+// AgreeToTerms remembers that the person has agreed to the terms of use. Only then does the app read or send anything.
+func (b *Bridge) AgreeToTerms() error { return b.shell.engine.AgreeToTerms() }
+
+// DeclineTerms ends the app: without the agreement it can do nothing.
+func (b *Bridge) DeclineTerms() { go b.shell.app.Quit() }
+
 // Connect gets a code and opens the page where the person approves it. While a code is good it opens that page again.
 func (b *Bridge) Connect(ctx context.Context) error {
 	link, err := b.shell.engine.StartLink(ctx)
@@ -124,7 +130,8 @@ func (b *Bridge) SetLanguage(code string) error {
 	return b.shell.engine.SetLanguage(code)
 }
 
-// OpenPage shows one of the pages the state knows in the browser. The page in the window never names an address.
+// OpenPage shows one of the pages the state knows, or one that is always there, in the browser. The page in the window
+// never names an address.
 func (b *Bridge) OpenPage(which string) error {
 	status := b.shell.engine.Status()
 	switch {
@@ -134,6 +141,8 @@ func (b *Bridge) OpenPage(which string) error {
 		return b.shell.openPage(status.Problem.URL)
 	case which == "update" && status.Update != nil:
 		return b.shell.openPage(status.Update.URL)
+	case which == "terms", which == "legal":
+		return b.shell.openPage(b.shell.engine.Page("/" + which))
 	default:
 		return errNoPage
 	}

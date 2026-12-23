@@ -56,6 +56,9 @@ return [
     'account.deleted' => '使用者已刪除這個帳號。先前回報的內容仍在網站上。',
     'account.closed' => '使用者已刪除這個帳號。留下的資料只用來讓停權繼續有效。',
     'account.joined' => '加入時間：{time}',
+    'account.agreed_site' => '在本站同意 {version} 版條款：{time}',
+    'account.agreed_app' => '在應用程式（{app}）中同意 {version} 版條款：{time}',
+    'account.not_agreed' => '尚未同意目前的使用條款。',
     'account.discord' => '開啟其 Discord 個人檔案',
     'account.pilots' => '飛行員：{pilots}',
     'account.verified' => '{pilot}（已驗證）',
@@ -166,6 +169,7 @@ return [
     'did.channel.removed_log' => '已移除發布日誌的 Discord 頻道',
     'did.channel.joined' => '已加入帳號 {number} 的 Discord 頻道',
     'did.channel.left' => '已不在帳號 {number} 的 Discord 頻道中',
+    'did.channel.taken_over' => '接手了帳號 {number} 的 Discord 頻道',
 
     'notice.banned' => '{name} 已被停權。',
     'notice.pages_follow' => '網站上的頁面會在幾分鐘內更新。',

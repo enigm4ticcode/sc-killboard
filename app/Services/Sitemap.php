@@ -32,6 +32,7 @@ class Sitemap
         ['leaderboards', ['kills' => 'confirmed']],
         ['app', []],
         ['legal', []],
+        ['terms', []],
     ];
 
     private const string XML_NAMESPACE = 'http://www.sitemaps.org/schemas/sitemap/0.9';

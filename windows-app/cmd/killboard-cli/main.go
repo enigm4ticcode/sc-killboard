@@ -26,6 +26,7 @@ func main() {
 	flag.StringVar(&options.Folder, "data", "", "folder for settings and waiting kills (default: the app's own)")
 	flag.StringVar(&options.TelemetryAddress, "telemetry", "", "address of the game's telemetry (default 127.0.0.1:2942)")
 	gameDir := flag.String("game-dir", "", "look for the game in this StarCitizen folder only")
+	agree := flag.Bool("agree", false, "agree to the terms of use, https://sc-killboard.com/terms; without it nothing is read or sent")
 	link := flag.Bool("link", false, "connect this PC to an account")
 	enableTelemetry := flag.Bool("enable-telemetry", false, "write the telemetry setting into the game's user.cfg")
 	verbose := flag.Bool("v", false, "print technical messages")
@@ -46,12 +47,12 @@ func main() {
 		fmt.Printf("%s KILL   %s %s by %s: %s\n", time.Now().Format(time.TimeOnly), kill.Role, kill.ShipClass, kill.Killer, kill.URL)
 	}
 
-	if err := run(options, *link, *enableTelemetry, *duration); err != nil {
+	if err := run(options, *agree, *link, *enableTelemetry, *duration); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func run(options engine.Options, link, enableTelemetry bool, duration time.Duration) error {
+func run(options engine.Options, agree, link, enableTelemetry bool, duration time.Duration) error {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer cancel()
 	if duration > 0 {
@@ -62,6 +63,11 @@ func run(options engine.Options, link, enableTelemetry bool, duration time.Durat
 	e, err := engine.New(options)
 	if err != nil {
 		return err
+	}
+	if agree {
+		if err := e.AgreeToTerms(); err != nil {
+			return err
+		}
 	}
 	e.Start()
 	defer e.Stop()

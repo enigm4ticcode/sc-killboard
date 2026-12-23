@@ -50,8 +50,9 @@ class PostKills implements ShouldQueue
     public function handle(DiscordApi $discord, Channels $channels): void
     {
         $channel = DiscordChannel::query()->working()
-            // A guest may have left since, or been sent away.
-            ->when($this->guestId !== null, fn (Builder $channels) => $channels->whereHas('guests', fn (Builder $guests) => $guests->where('user_id', $this->guestId)))
+            // A guest may have left since, or been sent away. One who has taken the channel over is none any more.
+            ->when($this->guestId !== null, fn (Builder $channels) => $channels->where(fn (Builder $channels) => $channels->where('user_id', $this->guestId)
+                ->orWhereHas('guests', fn (Builder $guests) => $guests->where('user_id', $this->guestId))))
             ->find($this->channelId);
         // Not those that were taken off the board since.
         $kills = Kill::query()->onTheBoard()->with(Board::KILL_RELATIONS)->whereKey($this->killIds)

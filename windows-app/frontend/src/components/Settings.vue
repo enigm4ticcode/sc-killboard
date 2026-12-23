@@ -13,6 +13,7 @@ const source = useAction();
 const choice = useAction();
 const language = useAction();
 const account = useAction();
+const pages = useAction();
 
 /** What to say about the telemetry; null when the button to turn it on says it all. */
 const telemetryIs = computed<TextKey | null>(() => {
@@ -95,30 +96,27 @@ async function set(method: 'SetStartWithWindows' | 'SetNotifications' | 'SetLogO
             <p v-if="log.failure.value" class="failure" role="alert">{{ log.failure.value }}</p>
         </section>
 
-        <section class="block">
+        <section v-if="!state.telemetry.logOnlyForAll" class="block">
             <h2>{{ t('settings.telemetry') }}</h2>
             <p class="second">{{ t('settings.telemetry_text') }}</p>
-            <p v-if="state.telemetry.logOnlyForAll">{{ t('settings.log_only_for_all') }}</p>
-            <template v-else>
-                <template v-if="!state.telemetry.logOnly">
-                    <p v-if="telemetryIs">{{ t(telemetryIs) }}</p>
-                    <button v-if="telemetryIs === 'settings.telemetry_paused'" type="button" class="quiet" :disabled="telemetry.busy.value" @click="telemetry.run('RetryTelemetry')">
-                        {{ t('action.retry_telemetry') }}
+            <template v-if="!state.telemetry.logOnly">
+                <p v-if="telemetryIs">{{ t(telemetryIs) }}</p>
+                <button v-if="telemetryIs === 'settings.telemetry_paused'" type="button" class="quiet" :disabled="telemetry.busy.value" @click="telemetry.run('RetryTelemetry')">
+                    {{ t('action.retry_telemetry') }}
+                </button>
+                <template v-else-if="!telemetryIs">
+                    <p class="second">{{ t('settings.telemetry_file') }}</p>
+                    <button type="button" class="quiet" :disabled="telemetry.busy.value" @click="telemetry.run('EnableTelemetry')">
+                        {{ t('settings.telemetry_on') }}
                     </button>
-                    <template v-else-if="!telemetryIs">
-                        <p class="second">{{ t('settings.telemetry_file') }}</p>
-                        <button type="button" class="quiet" :disabled="telemetry.busy.value" @click="telemetry.run('EnableTelemetry')">
-                            {{ t('settings.telemetry_on') }}
-                        </button>
-                    </template>
-                    <p v-if="telemetry.failure.value" class="failure" role="alert">{{ telemetry.failure.value }}</p>
                 </template>
-                <label class="check">
-                    <input type="checkbox" :checked="state.telemetry.logOnly" @change="set('SetLogOnly', $event, source)" />
-                    {{ t('settings.log_only') }}
-                </label>
-                <p v-if="source.failure.value" class="failure" role="alert">{{ source.failure.value }}</p>
+                <p v-if="telemetry.failure.value" class="failure" role="alert">{{ telemetry.failure.value }}</p>
             </template>
+            <label class="check">
+                <input type="checkbox" :checked="state.telemetry.logOnly" @change="set('SetLogOnly', $event, source)" />
+                {{ t('settings.log_only') }}
+            </label>
+            <p v-if="source.failure.value" class="failure" role="alert">{{ source.failure.value }}</p>
         </section>
 
         <section class="block">
@@ -162,6 +160,11 @@ async function set(method: 'SetStartWithWindows' | 'SetNotifications' | 'SetLogO
         <section class="block">
             <p>{{ t('settings.version', { version: state.version }) }}</p>
             <UpdateNote />
+            <p class="actions">
+                <button type="button" class="link" @click="pages.run('OpenPage', 'terms')">{{ t('settings.terms') }}</button>
+                <button type="button" class="link" @click="pages.run('OpenPage', 'legal')">{{ t('settings.legal') }}</button>
+            </p>
+            <p v-if="pages.failure.value" class="failure" role="alert">{{ pages.failure.value }}</p>
             <div class="fan">
                 <img :src="community" alt="Star Citizen, made by the community" width="72" height="72" />
                 <div>
