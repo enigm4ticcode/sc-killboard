@@ -29,9 +29,9 @@ class PlayerController extends Controller
         $show = $this->side($request);
         $facts = null;
 
-        // Four props share the facts, and a visitor who only asks for older kills needs none of them: read when the
+        // Five props share the facts, and a visitor who only asks for older kills needs none of them: read when the
         // first is asked for, and once.
-        $fact = function (string $name) use ($board, $player, &$facts): array {
+        $fact = function (string $name) use ($board, $player, &$facts): ?array {
             $facts ??= $board->pilotFacts($player);
 
             return $facts[$name];
@@ -39,6 +39,7 @@ class PlayerController extends Controller
 
         return Inertia::render('PlayerShow', [
             'pilot' => fn (): array => Present::pilot($player->loadMissing('organization')),
+            'ban' => fn (): ?array => $fact('ban'),
             'tally' => fn (): array => $fact('tally'),
             'marks' => fn (): array => $fact('marks'),
             'flown' => fn (): array => $fact('flown'),

@@ -208,19 +208,27 @@ delete the account and sign in anew. It stays as it is whoever gets the pilot or
   Every question the pages ask starts from the kills that are on the board
   ([`Kill::notHidden()`](../app/Models/Kill.php)), and that looks at `bans`, so they are back the
   moment the ban ends, however it ends. Pages that are kept follow within minutes; when a ban ends
-  by itself, the lists for search engines can take two hours. The ships the pilots lost stay: those are the kills of others. What others report about a banned pilot is stored
-  and is there after the ban; the app that sent it gets no address for the kill until then. Hidden
-  kills are judged like all others, and the admins see them. When somebody else shows that the pilot
-  is theirs, only what the banned account itself had reported as this pilot stays hidden
-  (`is_taken_over` in `bans`). `pilots:release` shows all of the pilot's kills again.
+  by itself, the lists for search engines can take two hours. The ships the pilots lost stay: those
+  are the kills of others. What others report about a banned pilot is stored and is there after the
+  ban; the app that sent it gets no address for the kill until then. Hidden kills are judged like all
+  others, and the admins see them. When somebody else shows that the pilot is theirs, only what the
+  banned account itself had reported as this pilot stays hidden (`is_taken_over` in `bans`).
+  `pilots:release` shows all of the pilot's kills again.
+- **What the pilot's page says.** "Banned", and that the kills are hidden while the ban lasts; not
+  until when. A name that nobody has verified can be somebody else's, whom the banned account had
+  wronged. The page of such a pilot says that an account that reported as the pilot is banned, and
+  leads to the page where the owner can verify the pilot. The label goes when another account has
+  verified the pilot. A pilot who was taken off the board has none, and neither has one that nobody
+  has verified once the false kills are removed: then nothing is hidden
+  ([`Board::pilotFacts()`](../app/Services/Board.php)).
 - **When only the name or only the number is the same.** That can be somebody the banned account
   had wronged: anybody can report under a name that nobody has claimed, or with a number they have
   read in their own log. The site answers as for every pilot that belongs to another account
-  (`409`), and does not say that there is a ban. The app keeps the kills. Whoever then shows on
-  their RSI profile that the pilot is theirs can go on with it, unless the banned account had shown
-  the same. Whoever had the number confirmed before is not asked. It can also be the banned person
-  under a new name, so the log says it to the admins (`pilot.from_banned`), for as long as the rows
-  in `bans` are there. `pilots:release` takes a pilot out of a ban.
+  (`409`), and the app does not say that there is a ban; the pilot's page does. The app keeps the
+  kills. Whoever then shows on their RSI profile that the pilot is theirs can go on with it, unless
+  the banned account had shown the same. Whoever had the number confirmed before is not asked. It
+  can also be the banned person under a new name, so the log says it to the admins
+  (`pilot.from_banned`), for as long as the rows in `bans` are there. `pilots:release` takes a pilot out of a ban.
 - **What it leaves.** The connected PCs stay connected. The person can sign in, look at everything,
   connect and disconnect PCs, stop the posts in Discord and delete the account. Every page tells them
   of the ban and when it ends ([`BanNotice.vue`](../resources/js/components/BanNotice.vue)). A ban

@@ -40,7 +40,7 @@ class BanAccount extends Command
 
         $pilots = $user->players()->orderBy('name_key')->pluck('name')->implode(', ') ?: 'none';
         $question = ($user->isBanned() ? "Account {$user->id} is banned already. " : '')
-            ."Ban {$user->name} (account {$user->id}) ".AdminText::say("length.{$length->value}", locale: 'en')."? Pilots: {$pilots}. Their kills are hidden while the ban lasts.";
+            ."Ban {$user->name} (account {$user->id}) ".AdminText::say("length.{$length->value}", locale: 'en')."? Pilots: {$pilots}. Their kills are hidden while the ban lasts, and their pages say that they are banned.";
 
         if (! $this->option('force') && ! confirm($question, default: false)) {
             return self::FAILURE;

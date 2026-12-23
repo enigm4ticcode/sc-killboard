@@ -145,7 +145,7 @@ it('bans an account and keeps its kills, and takes that back', function (): void
     $this->forger->update(['avatar' => 'https://cdn.discordapp.com/x.webp']);
     $kill = tell($this->forger, ['Forger_One', '666'], '1', ['Forger_One', '666'], '102');
     $account = ['account' => $this->forger->id];
-    $question = fn (string $length): string => "Ban Forger (account {$this->forger->id}) {$length}? Pilots: Forger_One. Their kills are hidden while the ban lasts.";
+    $question = fn (string $length): string => "Ban Forger (account {$this->forger->id}) {$length}? Pilots: Forger_One. Their kills are hidden while the ban lasts, and their pages say that they are banned.";
 
     $this->artisan('accounts:ban', $account)->expectsConfirmation($question('Forever'), 'no')->assertFailed();
     expect($this->forger->fresh()->banned_at)->toBeNull();

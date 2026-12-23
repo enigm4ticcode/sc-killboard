@@ -16,6 +16,7 @@ use App\Services\Board;
 use App\Services\Kills\Moderation;
 use App\Services\Kills\Pilots;
 use App\Services\Kills\SuspiciousAccounts;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -65,7 +66,8 @@ beforeEach(function (): void {
 });
 
 /**
- * What everybody sees on all of these pages, by address: the answer, and what it was made of.
+ * What everybody sees on all of these pages, by address: the answer, and what it was made of. The label on the page of
+ * a banned pilot is left out, because without a ban nothing is like it.
  *
  * @return array<string, array{int, mixed}>
  */
@@ -80,7 +82,7 @@ function everyPage(bool $isBuiltAnew = true): array
         $answer = test()->get($address);
         $page = $answer->original instanceof View ? json_decode(json_encode($answer->original->getData()['page']['props']), true) : $answer->getContent();
 
-        return [$address => [$answer->status(), $answer->status() === 200 ? $page : null]];
+        return [$address => [$answer->status(), $answer->status() === 200 ? (is_array($page) ? Arr::except($page, 'ban') : $page) : null]];
     })->all();
 }
 
@@ -154,6 +156,87 @@ it('tells the pages that are kept, at once or within a minute', function (): voi
     expect($board->feed('/kills')['data'])->toHaveCount(8)
         ->and($board->pilotFacts($this->vexPilot)['tally']['kills']['total'])->toBe(4)
         ->and($board->organizationFacts($this->vexPilot->organization)['pilots'])->toHaveCount(1);
+});
+
+/**
+ * What the page of Vex's pilot says about a ban, as anybody sees it.
+ *
+ * @return array{isProven: bool}|null
+ */
+function labelOfVex(): ?array
+{
+    return test()->get('/players/'.test()->vexPilot->fresh()->name)->assertOk()->inertiaProps('ban');
+}
+
+it('says on the page of a banned pilot that there is a ban, and whether the pilot can be somebody else’s', function (bool $isVerified): void {
+    $this->vexPilot->update(['verified_at' => $isVerified ? now() : null]);
+    expect(labelOfVex())->toBeNull();
+
+    banVex(BanLength::OneDay);
+    expect(labelOfVex())->toBe(['isProven' => $isVerified])
+        ->and($this->get('/players/Test-Maru')->inertiaProps('ban'))->toBeNull();
+
+    $this->travel(25)->hours();
+    expect(labelOfVex())->toBeNull();
+
+    banVex();
+    expect(labelOfVex())->toBe(['isProven' => $isVerified]);
+    app(Moderation::class)->unban($this->vex->fresh());
+    expect(labelOfVex())->toBeNull();
+})->with(['the pilot was verified' => [true], 'nobody has shown whose the pilot is' => [false]]);
+
+it('changes the label, the numbers and the list together when a ban ends by itself', function (int $before, int $after): void {
+    banVex(BanLength::OneDay);
+    $seen = function (): array {
+        $page = $this->get('/players/Sample_Vex?show=kills')->assertOk();
+
+        return [$page->inertiaProps('ban') !== null, $page->inertiaProps('tally.kills.total'), count($page->inertiaProps('feed.data'))];
+    };
+
+    $this->travel(86400 - $before)->seconds();
+    expect($seen())->toBe([true, 0, 0]);
+    $this->travel($before + $after)->seconds();
+    expect($seen())->toBe([false, 4, 5])->and($seen())->toBe([false, 4, 5]);
+})->with(['the numbers are still fresh' => [5, 1], 'the numbers are old, but would be shown once more' => [30, 500]]);
+
+it('says nothing of a ban when the false kills are gone and nobody has verified the pilot', function (): void {
+    Kill::query()->where('killer_id', $this->vexPilot->id)->whereKeyNot($this->hidden[0]->id)->delete();
+    reportedByVex($this->hidden[0]);
+    expect(labelOfVex())->toBeNull();
+
+    $this->artisan('reports:remove', ['kill' => $this->hidden[0]->id, '--ban' => true, '--force' => true])->assertSuccessful();
+
+    expect($this->vex->fresh()->isBanned())->toBeTrue()->and($this->vexPilot->fresh()->user_id)->toBe($this->vex->id)->and(labelOfVex())->toBeNull();
+    Cache::store(config('killboard.cache_store'))->flush();
+    $this->vexPilot->update(['verified_at' => now()]);
+    app(Moderation::class)->unban($this->vex->fresh());
+    banVex();
+    expect(labelOfVex())->toBe(['isProven' => true]);
+});
+
+it('takes the label off a pilot that is no longer the banned person’s', function (Closure $changesHands): void {
+    banVex();
+    expect(labelOfVex())->not->toBeNull();
+
+    $changesHands();
+
+    expect(labelOfVex())->toBeNull();
+})->with([
+    'the owner has verified the pilot' => [function (): void {
+        Http::fake(['robertsspaceindustries.com/*' => Http::response(rsiProfilePage(name: 'Sample_Vex', bio: '[sc-killboard:ABCDEFGHJK]'))]);
+        test()->actingAs(User::factory()->create(['rsi_code' => 'ABCDEFGHJK']))->post('/verify', ['pilot' => 'Sample_Vex'])->assertSessionHas('status', 'verify.done');
+    }],
+    'an admin has released the pilot' => [fn () => app(Moderation::class)->release(test()->vexPilot->fresh())],
+    'the pilot was taken off the board' => [fn () => app(Moderation::class)->anonymize(test()->vexPilot->fresh())],
+]);
+
+it('keeps the label when the banned person deletes the account', function (): void {
+    $this->vexPilot->update(['verified_at' => now()]);
+    banVex();
+
+    app(AccountRemoval::class)->remove($this->vex->fresh());
+
+    expect(labelOfVex())->toBe(['isProven' => true]);
 });
 
 it('says on their own page what the board says, and why', function (): void {

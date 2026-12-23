@@ -77,7 +77,7 @@ class VerifyPilotController extends Controller
             return $back->with('error', 'verify.code_missing');
         }
 
-        // Only now: nobody else is to find out here whether a pilot is banned.
+        // Only now: whoever has not shown the profile to be theirs hears about the code and nothing else.
         $known = $pilots->find($profile->name);
 
         if ($known !== null && $bans->holds($known, $user)) {
