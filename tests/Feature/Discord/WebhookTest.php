@@ -64,6 +64,7 @@ it('shows neither the secret nor the number of a webhook on a page', function (?
 })->with(['while it works' => [null], 'when it has stopped' => ['gone']]);
 
 it('writes no secret to the log, whatever goes wrong', function (Closure $trouble): void {
+    $this->withoutVite();
     $lines = [];
     // With the exceptions as text: that is how they get into the log.
     Event::listen(function (MessageLogged $line) use (&$lines): void {

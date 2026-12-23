@@ -21,6 +21,7 @@ use Illuminate\Testing\TestResponse;
 | Vex is banned in most of these. Maru plays by the rules. "Second" is another account of the person behind Vex.
 */
 beforeEach(function (): void {
+    $this->withoutVite();
     Queue::fake();
     $this->freezeSecond();
     $this->vex = User::factory()->create(['name' => 'Vex']);
