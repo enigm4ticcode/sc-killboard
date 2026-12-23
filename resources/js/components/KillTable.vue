@@ -8,16 +8,16 @@ import type { Kill } from '@/types/models';
 /** The kill table: one row per kill, newest first, under a heading for each day. */
 const props = defineProps<{ kills: Kill[]; label: string; sideOf?: (kill: Kill) => 'kill' | 'loss' }>();
 const { t } = useText();
-const { dayKey, dayName } = useTime();
+const { dayKey, dayName, dayDate } = useTime();
 
 const days = computed(() => {
-    const groups: { key: string; name: string; kills: Kill[] }[] = [];
+    const groups: { key: string; name: string; date: string; kills: Kill[] }[] = [];
 
     for (const kill of props.kills) {
         const key = dayKey(kill.destroyedAt);
 
         if (groups.at(-1)?.key !== key) {
-            groups.push({ key, name: dayName(kill.destroyedAt), kills: [] });
+            groups.push({ key, name: dayName(kill.destroyedAt), date: dayDate(kill.destroyedAt), kills: [] });
         }
 
         groups.at(-1)!.kills.push(kill);
@@ -44,7 +44,9 @@ const newestAtFirst = Math.max(0, ...props.kills.map((kill) => kill.id));
             </thead>
             <tbody v-for="day in days" :key="day.key" role="rowgroup">
                 <tr role="row" class="kills-day">
-                    <th role="rowheader" scope="rowgroup" colspan="5" aria-colspan="5" class="display" data-allow-mismatch>{{ day.name }}</th>
+                    <th role="rowheader" scope="rowgroup" colspan="5" aria-colspan="5"
+                        ><span class="display" data-allow-mismatch>{{ day.name }}</span> <span v-if="day.date" class="ml-1.5 font-normal text-ink-2" data-allow-mismatch>{{ day.date }}</span></th
+                    >
                 </tr>
                 <KillRow v-for="kill in day.kills" :key="kill.id" :kill="kill" :side="sideOf?.(kill)" :class="{ arrived: kill.id > newestAtFirst }" />
             </tbody>

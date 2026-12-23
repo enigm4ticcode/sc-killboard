@@ -188,6 +188,8 @@ return [
     'did.channel.removed_kills' => 'Канал Discord для фрагов отключён',
     'did.channel.removed_feedback' => 'Канал Discord для обращений отключён',
     'did.channel.removed_log' => 'Канал Discord для журнала отключён',
+    'did.channel.joined' => 'Присоединение к каналу Discord аккаунта {number}',
+    'did.channel.left' => 'Больше не в канале Discord аккаунта {number}',
 
     'notice.banned' => 'Аккаунт {name} забанен.',
     'notice.pages_follow' => 'Страницы сайта обновятся в течение нескольких минут.',

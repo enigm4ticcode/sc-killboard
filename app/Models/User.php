@@ -93,13 +93,23 @@ class User extends Authenticatable
     }
 
     /**
-     * The channels in Discord that get this person's new kills.
+     * The channels in Discord this person has chosen for their new kills.
      *
      * @return HasMany<DiscordChannel, $this>
      */
     public function discordChannels(): HasMany
     {
         return $this->hasMany(DiscordChannel::class);
+    }
+
+    /**
+     * Where they are a guest: channels of others, who invited them.
+     *
+     * @return HasMany<ChannelGuest, $this>
+     */
+    public function channelVisits(): HasMany
+    {
+        return $this->hasMany(ChannelGuest::class);
     }
 
     /**

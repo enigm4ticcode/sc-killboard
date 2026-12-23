@@ -5,6 +5,7 @@ import EntityPage from '@/components/EntityPage.vue';
 import PageHead from '@/components/PageHead.vue';
 import Portrait from '@/components/Portrait.vue';
 import RankList from '@/components/RankList.vue';
+import RsiLink from '@/components/RsiLink.vue';
 import ScoreLine from '@/components/ScoreLine.vue';
 import { placeRanks, shipRanks } from '@/composables/useRanks';
 import { useText } from '@/composables/useText';
@@ -47,6 +48,8 @@ const sideOf = (kill: Kill) => (kill.killer?.name === props.pilot.name ? 'kill' 
     <PageHead
         :title="t('head.pilot.title', { pilot: pilot.name })"
         :description="t('head.pilot.description', { pilot: pilot.name, ...scores })"
+        :image="pilot.avatar"
+        card
     />
     <!-- Outside the window: the ship this pilot flies most, of those that have a picture. -->
     <EntityPage
@@ -62,7 +65,11 @@ const sideOf = (kill: Kill) => (kill.killer?.name === props.pilot.name ? 'kill' 
         <template #portrait><Portrait :name="pilot.name" :image="pilot.avatar" class="size-20 text-4xl md:size-28 md:text-6xl [--cut:1rem]" /></template>
         <template #facts>
             <span v-if="ban" class="kill-tag is-banned">{{ t('pilot.banned') }}</span>
-            <Link v-if="pilot.organization" :href="pilot.organization.url" class="link">{{ pilot.organization.name }}</Link>
+            <span v-if="pilot.organization" class="flex items-baseline gap-x-2">
+                <Link :href="pilot.organization.url" class="link">{{ pilot.organization.name }}</Link>
+                <RsiLink :organization="pilot.organization" short />
+            </span>
+            <RsiLink :pilot="pilot.name" />
             <span v-if="pilot.verified" class="font-semibold">{{ t('pilot.verified') }}</span>
             <Link v-else-if="isViewer && !ban" :href="`/verify?pilot=${pilot.name}`" class="link">{{ t('pilot.verify') }}</Link>
             <Link v-if="page.props.auth?.isAdmin" :href="`/admin?q=${encodeURIComponent(pilot.name)}`" class="link">{{ t('nav.admin') }}</Link>

@@ -11,8 +11,10 @@ use App\Support\StructuredData;
 use Illuminate\Support\Str;
 
 /**
- * Kills as a player's channel in Discord shows them. Every name leads to its page on the board: the kill itself, both
- * pilots, their organizations, both ships, the place and the star system.
+ * Kills as a player's channel in Discord shows them, each as a small card: what happened, where and when, the picture
+ * of the destroyed ship, and both sides beside each other. Every name leads to its page on the board: the kill itself, both
+ * pilots, their organizations, both ships, the place and the star system. Beside the pilots and organizations is a
+ * second link, to their page at RSI.
  *
  * It says nothing about how the board counts a kill. Most are unconfirmed when they are new, and whatever else the
  * site makes of one is on its page.
@@ -24,6 +26,8 @@ final class KillMessage
      * names there can be, and one more does not.
      */
     public const int MOST = 2;
+
+    private const string RSI = 'https://robertsspaceindustries.com/en';
 
     /**
      * @param  iterable<Kill>  $kills  with Board::KILL_RELATIONS loaded
@@ -51,45 +55,50 @@ final class KillMessage
         return array_filter([
             'title' => Str::limit(DiscordText::plain(StructuredData::killName($kill, $locale)), 250),
             'url' => DiscordText::address($shown['url']),
+            // Discord writes date and time in the language and the time zone of whoever reads it.
+            'description' => self::place($kill, $text)."\n<t:{$kill->destroyed_at->getTimestamp()}:f>",
             'color' => SiteMessage::GREEN,
-            'timestamp' => $shown['destroyedAt'],
             'thumbnail' => $shown['ship']['image'] === null ? null : ['url' => DiscordText::address($shown['ship']['image']['large'])],
             'fields' => [
-                self::field($text('table.killer'), [
-                    self::pilot($kill->killer, $text('pilot.unknown')),
-                    $kill->killerShip === null ? null : strtr($text('kill.flying'), ['{ship}' => self::ship($kill->killerShip)]),
-                    self::organization($kill->killer?->organization),
-                ]),
-                self::field($text('table.victim'), [
-                    self::pilot($kill->victim, $text('pilot.unknown')),
-                    self::organization($kill->victim?->organization),
-                ]),
-                self::field($text('table.ship'), [self::ship($kill->ship)]),
-                self::field($text('table.where'), [self::place($kill, $text)]),
+                self::side($text, 'table.killer', $kill->killer, $kill->killerShip),
+                self::side($text, 'table.victim', $kill->victim, $kill->ship),
             ],
             'footer' => $shown['testServer'] === null ? null : ['text' => strtr($text('kill.test_server'), ['{name}' => $shown['testServer']])],
         ]);
     }
 
     /**
-     * @param  list<string|null>  $lines
+     * One pilot with their ship and their organization. The two sides stand beside each other.
+     *
+     * @param  callable(string): string  $text
      * @return array{name: string, value: string, inline: true}
      */
-    private static function field(string $name, array $lines): array
+    private static function side(callable $text, string $label, ?Player $pilot, ?Ship $ship): array
     {
-        return ['name' => $name, 'value' => implode("\n", array_filter($lines)), 'inline' => true];
+        return ['name' => $text($label), 'inline' => true, 'value' => implode("\n", array_filter([
+            self::pilot($pilot, $text('pilot.unknown')),
+            $ship === null ? null : self::ship($ship),
+            self::organization($pilot?->organization),
+        ]))];
     }
 
     private static function pilot(?Player $pilot, string $unknown): string
     {
-        return $pilot === null ? $unknown : DiscordText::link($pilot->name, route('players.show', $pilot->name, absolute: false));
+        return $pilot === null ? "**{$unknown}**" : self::withRsi(
+            '**'.DiscordText::link($pilot->name, route('players.show', $pilot->name, absolute: false)).'**', 'citizens', $pilot->name,
+        );
     }
 
     private static function organization(?Organization $organization): ?string
     {
-        return $organization === null ? null : DiscordText::link(
+        return $organization === null ? null : self::withRsi(DiscordText::link(
             Str::limit($organization->name, 60), route('organizations.show', $organization->spectrum_id, absolute: false),
-        );
+        ), 'orgs', $organization->spectrum_id);
+    }
+
+    private static function withRsi(string $link, string $kind, string $name): string
+    {
+        return $link.' ('.DiscordText::link('RSI', self::RSI."/{$kind}/".rawurlencode($name)).')';
     }
 
     private static function ship(Ship $ship): string

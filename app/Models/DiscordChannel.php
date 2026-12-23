@@ -11,16 +11,17 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * A channel in Discord the site may post to, through a webhook: an address that lets whoever knows it post in that one
  * channel and do nothing else. The secret half of it, "token", is stored encrypted and never leaves the server.
  *
- * A channel with a user gets that player's new kills. One without is the site's own (ChannelPurpose). "is_ours" is a
+ * A channel with a user gets that player's new kills, and those of everybody the player has invited. One without is the site's own (ChannelPurpose). "is_ours" is a
  * webhook that Discord made for this site when somebody chose the channel, so the site deletes it again; one that a
  * person made by hand is theirs.
  */
-#[Fillable(['user_id', 'purpose', 'webhook_id', 'token', 'is_ours', 'guild_id', 'channel_id', 'locale', 'failure', 'last_entry_id'])]
+#[Fillable(['user_id', 'purpose', 'webhook_id', 'token', 'is_ours', 'guild_id', 'channel_id', 'name', 'invitation', 'locale', 'failure', 'last_entry_id'])]
 #[Hidden(['webhook_id', 'token'])]
 class DiscordChannel extends Model
 {
@@ -53,6 +54,27 @@ class DiscordChannel extends Model
     }
 
     /**
+     * Whose kills go there besides those of the player who chose it.
+     *
+     * @return HasMany<ChannelGuest, $this>
+     */
+    public function guests(): HasMany
+    {
+        return $this->hasMany(ChannelGuest::class);
+    }
+
+    /**
+     * The channels that get the kills of a player: their own, and those they were invited to.
+     *
+     * @param  Builder<DiscordChannel>  $query
+     */
+    public function scopeForKillsOf(Builder $query, User $user): void
+    {
+        $query->where(fn (Builder $query) => $query->where('user_id', $user->id)
+            ->orWhereIn('id', ChannelGuest::query()->where('user_id', $user->id)->select('discord_channel_id')));
+    }
+
+    /**
      * Channels Discord still lets the site post in, as far as the site knows.
      *
      * @param  Builder<DiscordChannel>  $query
@@ -60,6 +82,14 @@ class DiscordChannel extends Model
     public function scopeWorking(Builder $query): void
     {
         $query->whereNull('failure');
+    }
+
+    /**
+     * Whether this is a certain channel in Discord. Two players can have chosen the same one, each with a webhook.
+     */
+    public function isSamePlaceAs(?string $channelId): bool
+    {
+        return $channelId !== null && $this->channel_id === $channelId;
     }
 
     public function webhook(): Webhook

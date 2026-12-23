@@ -6,6 +6,7 @@ use App\Enums\ChannelPurpose;
 use App\Http\Middleware\OnlyAdmins;
 use App\Jobs\DeleteWebhook;
 use App\Models\AuditEntry;
+use App\Models\ChannelGuest;
 use App\Models\DiscordChannel;
 use App\Models\User;
 use App\Services\Discord\Channels;
@@ -243,19 +244,34 @@ it('puts a channel that had stopped working in order when it is chosen again', f
     Queue::fake();
     $user = User::factory()->create();
     // As many as are possible, and one of them has stopped: choosing it again makes them no more.
-    DiscordChannel::factory()->for($user)->count(Channels::MOST - 2)->create();
-    $stopped = DiscordChannel::factory()->for($user)->create(['channel_id' => CHOSEN_WEBHOOK['channel_id'], 'failure' => 'gone']);
-    $state = goAndChoose($user);
-    DiscordChannel::factory()->for($user)->create();
+    DiscordChannel::factory()->for($user)->count(Channels::MOST - 1)->create();
+    $stopped = DiscordChannel::factory()->for($user)->shared('Sample Wing')->create(['channel_id' => CHOSEN_WEBHOOK['channel_id'], 'failure' => 'gone']);
+    ChannelGuest::factory()->for($stopped, 'channel')->create();
 
-    comeBack($state)->assertSessionHas('status', 'discord.added');
+    comeBack(goAndChoose($user))->assertSessionHas('status', 'discord.mended');
 
-    $this->assertModelMissing($stopped);
     assertWebhookIsDeleted($stopped->webhook_id);
+    Queue::assertPushed(DeleteWebhook::class, 1);
+    // It keeps its name, its link and whoever has joined.
     expect($user->discordChannels()->count())->toBe(Channels::MOST)
-        ->and($user->discordChannels()->where('channel_id', CHOSEN_WEBHOOK['channel_id'])->sole())
-        ->webhook_id->toBe(CHOSEN_WEBHOOK['id'])->failure->toBeNull();
+        ->and($stopped->fresh())
+        ->webhook_id->toBe(CHOSEN_WEBHOOK['id'])->token->toBe(CHOSEN_WEBHOOK['token'])->failure->toBeNull()
+        ->name->toBe('Sample Wing')->invitation->toBe($stopped->invitation)
+        ->and($stopped->guests()->count())->toBe(1);
 });
+
+it('ends an invitation to the same channel that stopped working when a player chooses it on their own', function (bool $hadIt, string $outcome): void {
+    fakeDiscord();
+    $user = User::factory()->create();
+    DiscordChannel::factory()->for($user)->count($hadIt ? 1 : 0)->create(['channel_id' => CHOSEN_WEBHOOK['channel_id'], 'failure' => 'gone']);
+    $stopped = DiscordChannel::factory()->shared()->create(['channel_id' => CHOSEN_WEBHOOK['channel_id'], 'failure' => 'gone']);
+    [$visit, $elsewhere] = [ChannelGuest::factory()->for($user)->for($stopped, 'channel')->create(), ChannelGuest::factory()->for($user)->create()];
+
+    comeBack(goAndChoose($user))->assertSessionHas('status', $outcome);
+
+    $this->assertModelMissing($visit);
+    $this->assertModelExists($elsewhere);
+})->with(['for the first time' => [false, 'discord.added'], 'again, as theirs had stopped too' => [true, 'discord.mended']]);
 
 it('has room for a few channels only', function (): void {
     fakeDiscord();
@@ -271,6 +287,38 @@ it('has room for a few channels only', function (): void {
 
     expect($user->discordChannels()->count())->toBe(Channels::MOST)->and(messagesTo())->toBe([]);
     assertWebhookIsDeleted(CHOSEN_WEBHOOK['id']);
+});
+
+it('gives a channel the name a player writes, on one line', function (string $written, ?string $kept): void {
+    $channel = DiscordChannel::factory()->create();
+
+    $this->actingAs($channel->user)->patch("/account/discord/{$channel->id}", ['name' => $written])
+        ->assertRedirect(route('account'))->assertSessionHasNoErrors()->assertSessionHas('status', 'discord.named');
+
+    expect($channel->fresh()->name)->toBe($kept);
+    $this->get('/account')->assertInertia(fn (Page $page) => $page->where('discord.channels.0.name', $kept));
+})->with([
+    'a name' => ['  Sample   Wing ', 'Sample Wing'],
+    'the longest there can be' => [str_repeat('Ї', 40), str_repeat('Ї', 40)],
+    'signs that turn a text around, and lines' => ["Sample\u{202E}\u{2066}\nWing\0", 'Sample Wing'],
+    'nothing' => ['  ', null],
+]);
+
+it('refuses a name that is too long, none for a channel others know by it, one for somebody else\'s channel, and any from somebody who is banned', function (): void {
+    $channel = DiscordChannel::factory()->create(['name' => 'Before']);
+    $shared = DiscordChannel::factory()->for($channel->user)->shared('Shared')->create();
+    $others = DiscordChannel::factory()->create(['name' => 'Not theirs']);
+
+    $this->actingAs($channel->user);
+    $this->patch("/account/discord/{$channel->id}", ['name' => str_repeat('x', 41)])->assertSessionHasErrors(['name' => 'That name is too long. Please make it shorter.']);
+    $this->patch("/account/discord/{$channel->id}", ['name' => ['a list']])->assertSessionHasErrors('name');
+    $this->patch("/account/discord/{$shared->id}", ['name' => ' '])->assertSessionHasErrors(['name' => 'Please enter a name.']);
+    $this->patch("/account/discord/{$others->id}", ['name' => 'Taken over']);
+    // Those who were invited would read what somebody who is banned writes.
+    $channel->user->forceFill(['banned_at' => now()])->save();
+    $this->patch("/account/discord/{$shared->id}", ['name' => 'An insult'])->assertSessionHas('error', 'banned');
+
+    expect([$channel->fresh()->name, $shared->fresh()->name, $others->fresh()->name])->toBe(['Before', 'Shared', 'Not theirs']);
 });
 
 it('offers no channels while the sign-in with Discord is not set up', function (): void {

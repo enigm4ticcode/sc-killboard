@@ -172,6 +172,8 @@ return [
     'did.channel.removed_kills' => 'Discord channel for kills taken back',
     'did.channel.removed_feedback' => 'Discord channel for feedback taken back',
     'did.channel.removed_log' => 'Discord channel for the log taken back',
+    'did.channel.joined' => 'Joined the Discord channel of account {number}',
+    'did.channel.left' => 'No longer in the Discord channel of account {number}',
 
     'notice.banned' => '{name} is banned.',
     'notice.pages_follow' => 'The pages of the killboard follow within a few minutes.',

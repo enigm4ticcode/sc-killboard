@@ -172,6 +172,8 @@ return [
     'did.channel.removed_kills' => 'Canal de Discord para los derribos quitado',
     'did.channel.removed_feedback' => 'Canal de Discord para los comentarios quitado',
     'did.channel.removed_log' => 'Canal de Discord para el registro quitado',
+    'did.channel.joined' => 'Se unió al canal de Discord de la cuenta {number}',
+    'did.channel.left' => 'Ya no está en el canal de Discord de la cuenta {number}',
 
     'notice.banned' => 'La cuenta de {name} está baneada.',
     'notice.pages_follow' => 'Las páginas de SC Killboard se actualizan en unos minutos.',

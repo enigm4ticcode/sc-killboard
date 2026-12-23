@@ -25,4 +25,6 @@ enum AuditAction: string
     case FeedbackSent = 'feedback.sent';
     case ChannelAdded = 'channel.added';
     case ChannelRemoved = 'channel.removed';
+    case ChannelJoined = 'channel.joined';
+    case ChannelLeft = 'channel.left';
 }

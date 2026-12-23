@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Log;
  */
 class ChosenChannel
 {
-    public function __construct(private readonly DiscordApi $discord, private readonly Channels $channels) {}
+    public function __construct(private readonly DiscordApi $discord, private readonly Channels $channels, private readonly Invitations $invitations) {}
 
     /**
      * @param  User|null  $user  whose kills go there, or null for a channel of the site's own
@@ -48,7 +48,9 @@ class ChosenChannel
             return ChoiceOutcome::Failed;
         }
 
-        $outcome = $user === null ? null : $this->hasNoUse($user, $facts);
+        // One that stopped working and is chosen again.
+        $broken = $user?->discordChannels()->whereNotNull('failure')->where('channel_id', $facts['channel_id'] ?? null)->first();
+        $outcome = $user === null || $broken !== null ? null : $this->hasNoUse($user, $facts);
 
         if ($outcome === null && ! $this->takesMessages($webhook, $user)) {
             $outcome = ChoiceOutcome::Failed;
@@ -60,28 +62,33 @@ class ChosenChannel
             return $outcome;
         }
 
-        $this->channels->add($user, $purpose, $webhook, $facts, isOurs: true);
+        if ($broken !== null) {
+            $this->channels->mend($broken, $webhook, $facts);
+        }
 
-        return ChoiceOutcome::Added;
+        $channel = $broken ?? $this->channels->add($user, $purpose, $webhook, $facts, isOurs: true);
+
+        if ($user !== null) {
+            $this->invitations->endStopped($user, $channel->channel_id);
+        }
+
+        return $broken === null ? ChoiceOutcome::Added : ChoiceOutcome::Mended;
     }
 
     /**
-     * Why a player needs no further channel. One that stopped working and is chosen again takes the place of the old one.
+     * Why a player needs no further channel, or can have none.
      *
      * @param  array<string, mixed>  $facts
      */
     private function hasNoUse(User $user, array $facts): ?ChoiceOutcome
     {
-        $channels = $user->discordChannels()->get();
-        $same = $channels->filter(fn (DiscordChannel $channel): bool => $channel->channel_id === ($facts['channel_id'] ?? null));
+        $channels = DiscordChannel::query()->forKillsOf($user)->get();
 
-        if ($same->contains(fn (DiscordChannel $channel): bool => $channel->failure === null)) {
-            return ChoiceOutcome::Already;
-        }
-
-        $same->each($this->channels->remove(...));
-
-        return $channels->count() - $same->count() >= Channels::MOST ? ChoiceOutcome::TooMany : null;
+        return match (true) {
+            $channels->contains(fn (DiscordChannel $channel): bool => $channel->failure === null && $channel->isSamePlaceAs($facts['channel_id'] ?? null)) => ChoiceOutcome::Already,
+            $channels->count() >= Channels::MOST => ChoiceOutcome::TooMany,
+            default => null,
+        };
     }
 
     private function takesMessages(Webhook $webhook, ?User $user): bool

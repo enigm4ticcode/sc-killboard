@@ -172,6 +172,8 @@ return [
     'did.channel.removed_kills' => 'Discord-Kanal für Abschüsse entfernt',
     'did.channel.removed_feedback' => 'Discord-Kanal für das Feedback entfernt',
     'did.channel.removed_log' => 'Discord-Kanal für das Protokoll entfernt',
+    'did.channel.joined' => 'Discord-Kanal von Konto {number} beigetreten',
+    'did.channel.left' => 'Nicht mehr im Discord-Kanal von Konto {number}',
 
     'notice.banned' => '{name} ist gebannt.',
     'notice.pages_follow' => 'Die Seiten des Killboards ziehen innerhalb weniger Minuten nach.',

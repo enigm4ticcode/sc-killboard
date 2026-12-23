@@ -266,11 +266,29 @@ on which the channel was chosen.
   back only to addresses it was told of, so the answer comes to the address of the sign-in,
   `/sign-in/discord/callback`. A random state in the session tells the two apart
   ([`ChannelPicker`](../app/Services/Discord/ChannelPicker.php)). Discord makes a webhook for the
-  channel, the site posts a first message and keeps the webhook: five for each account at most.
-  From then on every new kill that the player's own app reports is posted there, with links to the
-  kill, the pilots, their organizations, the ships and the place
+  channel, the site posts a first message and keeps the webhook. An account can have ten channels
+  in any servers, as many as a pilot can have organizations at RSI; Discord does not say what a
+  channel is called, so the player can name each. From then on every new kill that the player's own
+  app reports is posted there as a small card: who destroyed whose ship, where and when, a picture
+  of the ship, and links to the kill, the ships and the place, and to both pilots and their
+  organizations here and at RSI
   ([`KillMessage`](../app/Services/Discord/KillMessage.php)). A kill that only others credit to the
   pilot is not, and neither is one that is over an hour old.
+- **Invitations to a channel.** Discord lets only those choose a channel who may manage webhooks in
+  that server, which most members of an organization may not. So a player who chose one can send
+  others a link, `/join/` and a random code
+  ([`Invitations`](../app/Services/Discord/Invitations.php)). Whoever follows it and agrees has
+  their own kills posted there too (`discord_channel_guests`), and can leave at any time. The player
+  who invited them sees their names and those of their pilots, can remove each, which also makes a
+  new link, and can make a new link that ends the old one. The kills go through that player's
+  webhook: when they stop the channel, it ends for everybody. Nobody is added by their
+  organization, because the board knows only a pilot's main one, and because everybody decides for
+  themselves.
+- **Many kills in one channel.** Discord takes only so many messages a minute from a webhook, and
+  says when it has had enough. Then the site asks nothing more of that webhook for as long, and the
+  messages that come for it stand in a line, one every two seconds
+  ([`DiscordApi`](../app/Services/Discord/DiscordApi.php)). Those for other channels go out in the
+  meantime, although one process works on the queue.
 - **Feedback.** Anybody can open `/feedback`, and whoever is signed in can send a problem or an
   idea. It is stored first. Then it becomes a thread of its own in the owner's forum, with the
   person's name and number at Discord, their account, their pilots, the page they came from, their
@@ -410,7 +428,8 @@ site, and verifying a pilot asks RSI for that pilot's profile.
 - **Postgres**: pilots, ships, places, kills and reports, accounts, connected apps, sessions, the
   queue, the shared cache (rate limits, locks, the newest release) and the ship pictures. The
   webhooks of chosen channels (`discord_channels`, their secret half encrypted) stay until somebody
-  stops the posts or deletes the account, feedback (`feedback`) until the person deletes the
+  stops the posts or deletes the account, who joined them (`discord_channel_guests`) until they
+  leave, are removed or delete the account, feedback (`feedback`) until the person deletes the
   account, and the log (`audit_entries`) for a year.
 - **The machine's disk**: the data of the pages, cached for a short time
   (`KILLBOARD_CACHE_STORE`, [`config/killboard.php`](../config/killboard.php)), and ship pictures

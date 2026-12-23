@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\AuditAction;
+use App\Models\ChannelGuest;
 use App\Models\DiscordChannel;
 use App\Models\Player;
 use App\Services\AccountRemoval;
@@ -45,17 +46,34 @@ class AccountController extends Controller
             'discord' => [
                 'isSetUp' => ChannelPicker::isSetUp(),
                 'channels' => $user->discordChannels()
+                    ->with(['guests.user:id,name', 'guests.user.players:id,user_id,name'])
                     ->oldest('id')
                     ->get()
                     ->map(fn (DiscordChannel $channel): array => [
-                        'id' => $channel->id,
-                        'url' => $channel->url(),
+                        ...$this->channel($channel),
                         'addedAt' => $channel->created_at->toJSON(),
-                        'works' => $channel->failure === null,
+                        'invitation' => $channel->invitation === null ? null : route('join', $channel->invitation),
+                        // The messages in Discord name the pilot, so the pilots tell who sent one.
+                        'guests' => $channel->guests->map(fn (ChannelGuest $guest): array => [
+                            'id' => $guest->id, 'name' => $guest->user->name, 'pilots' => $guest->user->players->pluck('name')->sort()->values(),
+                        ]),
                     ]),
+                'joined' => $user->channelVisits()
+                    ->with('channel.user:id,name')
+                    ->oldest('id')
+                    ->get()
+                    ->map(fn (ChannelGuest $visit): array => [...$this->channel($visit->channel), 'owner' => $visit->channel->user->name]),
                 'most' => Channels::MOST,
             ],
         ]);
+    }
+
+    /**
+     * @return array{id: int, name: string|null, url: string|null, works: bool}
+     */
+    private function channel(DiscordChannel $channel): array
+    {
+        return ['id' => $channel->id, 'name' => $channel->name, 'url' => $channel->url(), 'works' => $channel->failure === null];
     }
 
     public function disconnectApp(Request $request, string $token, AuditLog $log): RedirectResponse
