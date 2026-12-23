@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Services\Terms;
 use Closure;
 use Illuminate\Http\Request;
+use Inertia\Support\Header;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -31,6 +32,16 @@ class AsksForAgreement
             return $next($request);
         }
 
+        // A page that asks for news by itself, perhaps in another tab, is not where they were going.
+        if (self::isAskedByAPage($request) && $request->session()->has('url.intended')) {
+            return to_route('agree');
+        }
+
         return redirect()->guest(route('agree'));
+    }
+
+    private static function isAskedByAPage(Request $request): bool
+    {
+        return $request->hasHeader(Header::PARTIAL_COMPONENT) || $request->header('Purpose') === 'prefetch';
     }
 }

@@ -177,6 +177,8 @@ type Engine struct {
 	settings settings.Settings
 	begun    bool // the person has agreed to the terms of use, and the work has started
 
+	termsHeld bool // kills wait because the terms of use are not agreed to, here or as far as the site knows
+
 	token       string
 	revoked     bool
 	session     api.Session
@@ -614,6 +616,12 @@ func (e *Engine) countLine(line []byte) {
 func (e *Engine) checkTelemetrySetting() {
 	e.mu.Lock()
 	folder, release := e.gameFolder, e.tracker.Release()
+	if !e.settings.TelemetryAllowed {
+		// Then the app does not open the game's settings at all.
+		e.telemetryOn, e.telemetryChanged = false, time.Time{}
+		e.mu.Unlock()
+		return
+	}
 	e.mu.Unlock()
 
 	on, changed := false, time.Time{}

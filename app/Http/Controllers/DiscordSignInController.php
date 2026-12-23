@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ChannelPurpose;
 use App\Models\User;
 use App\Services\Discord\ChannelPicker;
 use App\Services\SignIn;
+use App\Services\Terms;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -44,7 +46,7 @@ class DiscordSignInController extends Controller
     public function callback(Request $request, ChannelPicker $picker, ChosenChannelController $channels, SignIn $signIn): RedirectResponse
     {
         if ($picker->isAnswer($request)) {
-            return $channels($request);
+            return Terms::areAgreedBy($request->user()) ? $channels($request) : $this->agreeFirst($request, $picker);
         }
 
         if ($request->query('error') === 'access_denied') {
@@ -69,8 +71,9 @@ class DiscordSignInController extends Controller
             'avatar' => $profile->getAvatar(),
         ];
 
-        // Nobody has an account before they have agreed to the terms of use.
-        if (User::query()->where('discord_id', $profile['discord_id'])->doesntExist()) {
+        // Nobody has an account before they have agreed to the terms of use. One that was deleted, and is kept for a ban,
+        // stays deleted until then too.
+        if (User::query()->where('discord_id', $profile['discord_id'])->whereNull('closed_at')->doesntExist()) {
             $signIn->wait($request, $profile);
 
             return to_route('agree');
@@ -84,6 +87,17 @@ class DiscordSignInController extends Controller
         $signIn->leave($request);
 
         return to_route('home');
+    }
+
+    /**
+     * The terms of use changed while they chose a channel at Discord. They choose again once they have agreed.
+     */
+    private function agreeFirst(Request $request, ChannelPicker $picker): RedirectResponse
+    {
+        $page = $picker->take($request) === ChannelPurpose::Log ? 'admin.discord' : 'account';
+        $request->session()->put('url.intended', route($page));
+
+        return to_route('agree');
     }
 
     /**

@@ -90,7 +90,21 @@ func TestNewTermsAreAskedAboutAndKillsWaitForTheAnswer(t *testing.T) {
 		},
 		"on the website": func(_ *testing.T, b *board, p *pc) {
 			b.set(func() { b.terms["agreed"] = true })
-			p.Retry()
+			signal(p.refreshSession)
+		},
+		"on the website and then in the app": func(t *testing.T, b *board, p *pc) {
+			b.set(func() { b.terms["agreed"] = true })
+			if err := p.AgreeToTerms(); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"in the app, and the site's answer is lost": func(t *testing.T, b *board, p *pc) {
+			b.set(func() { b.loseAnswer = true })
+			if err := p.AgreeToTerms(); err != nil {
+				t.Fatal(err)
+			}
+			p.until(t, "the site knows", func(Status) bool { b.mu.Lock(); defer b.mu.Unlock(); return b.terms["agreed"] == true })
+			signal(p.refreshSession)
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

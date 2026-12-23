@@ -48,7 +48,7 @@
     "consent.title_changed": "The terms of use have changed",
     "consent.text": "Please read this first. SC Killboard sends nothing until you agree.",
     "consent.reads": "The app reads the game’s log file (Game.log) on this PC and sends the ship kills it finds there to sc-killboard.com: the pilots, the ships, the place and the time. The log file itself stays on your PC.",
-    "consent.public": "Everybody can see these kills: on the website, in search engines and in Discord channels that players choose. What is there stays there, also when you stop using SC Killboard.",
+    "consent.public": "Everybody can see these kills: on the website, in search engines and in Discord channels that players choose. What is there stays there, also when you stop using SC Killboard, unless you write to us to have your pilot removed.",
     "consent.risk": "You use SC Killboard at your own risk. As far as the law allows, the people who make it are not liable for any damage.",
     "consent.age": "You are at least 13, and old enough to have a Discord account where you live. If you are not of age there, a parent or guardian agrees for you.",
     "consent.read": "Read the full terms of use",

@@ -47,7 +47,7 @@
     "consent.title_changed": "이용약관이 바뀌었어요",
     "consent.text": "먼저 읽어 주세요. 동의하기 전에는 SC Killboard가 아무것도 보내지 않아요.",
     "consent.reads": "앱은 이 PC에 있는 게임 로그 파일(Game.log)을 읽고, 거기서 찾은 함선 격추의 파일럿, 함선, 장소, 시간을 sc-killboard.com으로 보내요. 로그 파일 자체는 PC에 그대로 남아요.",
-    "consent.public": "이 격추는 누구나 볼 수 있어요. 웹사이트와 검색 엔진, 플레이어가 고른 Discord 채널에 표시돼요. 이미 올라간 기록은 SC Killboard를 그만 써도 그대로 남아요.",
+    "consent.public": "이 격추는 누구나 볼 수 있어요. 웹사이트와 검색 엔진, 플레이어가 고른 Discord 채널에 표시돼요. 이미 올라간 기록은 SC Killboard를 그만 써도 그대로 남아요. 다만 저희에게 연락하면 내 파일럿을 삭제해 드려요.",
     "consent.risk": "SC Killboard 이용에 따른 위험은 본인이 부담해요. 법이 허용하는 범위에서, 만든 사람들은 손해에 대해 책임지지 않아요.",
     "consent.age": "만 13세 이상이고, 사는 곳에서 Discord 계정을 만들 수 있는 나이예요. 그곳에서 아직 미성년자라면 부모님이나 보호자가 대신 동의해요.",
     "consent.read": "이용약관 전문 읽기",

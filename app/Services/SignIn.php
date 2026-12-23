@@ -32,6 +32,8 @@ class SignIn
             Auth::logout();
         }
 
+        // From here on the session is worth an account, so nobody who knew its number before may use it.
+        $request->session()->regenerate(destroy: true);
         $request->session()->put(self::WAITING, [...$profile, 'until' => now()->addMinutes(self::MINUTES)->getTimestamp()]);
     }
 

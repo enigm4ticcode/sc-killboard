@@ -16,7 +16,9 @@ use App\Services\Discord\WebhookGone;
 use App\Support\AdminText;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
  * The site's own channels in Discord: a forum, where each feedback gets a thread of its own, and a channel for the log.
@@ -42,11 +44,12 @@ class DiscordController extends AdminController
     /**
      * To Discord's page. ChosenChannelController goes on when the admin comes back.
      */
-    public function chooseLog(Request $request, ChannelPicker $picker): RedirectResponse
+    public function chooseLog(Request $request, ChannelPicker $picker): SymfonyResponse
     {
         abort_unless(ChannelPicker::isSetUp(), 404);
 
-        return redirect()->away($picker->address($request, ChannelPurpose::Log));
+        // A page gets here too, after somebody agreed to the terms of use, and cannot follow to another site by itself.
+        return Inertia::location($picker->address($request, ChannelPurpose::Log));
     }
 
     public function saveFeedback(Request $request): RedirectResponse

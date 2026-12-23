@@ -45,6 +45,7 @@ type board struct {
 	requests []string
 
 	terms      map[string]any // the terms of use and whether the account has agreed; nil when the site says nothing
+	loseAnswer bool           // the site writes the agreement down, and its answer never arrives
 	agreements []string       // which terms an app says somebody agreed to, and in which version of the app
 }
 
@@ -92,6 +93,10 @@ func newBoard(t *testing.T) *board {
 		}
 		b.agreements = append(b.agreements, request["version"]+" in "+request["app_version"])
 		b.terms["agreed"] = request["version"] >= b.terms["version"].(string)
+		if b.loseAnswer {
+			reply(w, 502, nil)
+			return
+		}
 		reply(w, 200, map[string]any{"terms": b.terms})
 	}))
 	routes.HandleFunc("POST /api/app/v1/kills", b.private(func(w http.ResponseWriter, r *http.Request) {
@@ -1369,8 +1374,17 @@ func TestTheSitesChoiceAboutTelemetryOutlivesARestart(t *testing.T) {
 	b.set(func() { b.logOnly = true })
 	withGame := func(o *Options) { o.TelemetryAddress, o.GameRunning = address, func() bool { return true } }
 	p := startPC(t, b, withGame)
+	log := install(t, p, "LIVE")
+	write(t, log, evening(fakegame.Version5, "sc-alpha-5.0.0"))
+	if err := os.WriteFile(filepath.Join(filepath.Dir(log), "user.cfg"), []byte("server.game.telemetry.enabled = 1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	p.connect(t, b)
-	p.until(t, "log only", func(s Status) bool { return s.Telemetry.LogOnlyForAll })
+	signal(p.look)
+	status := p.until(t, "log only", func(s Status) bool { return s.Telemetry.LogOnlyForAll && s.GameLog.Channel == "LIVE" })
+	if status.Telemetry.SwitchedOn {
+		t.Error("the game's settings were read")
+	}
 	if err := p.Disconnect(context.Background()); err != nil {
 		t.Fatal(err)
 	}

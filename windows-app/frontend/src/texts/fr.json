@@ -47,7 +47,7 @@
     "consent.title_changed": "Les conditions d’utilisation ont changé",
     "consent.text": "Merci de lire ceci d’abord. SC Killboard n’envoie rien tant que tu n’as pas accepté.",
     "consent.reads": "L’appli lit le fichier journal du jeu (Game.log) sur ce PC et envoie à sc-killboard.com les destructions de vaisseaux qu’elle y trouve : les pilotes, les vaisseaux, le lieu et l’heure. Le fichier journal lui-même reste sur ton PC.",
-    "consent.public": "Tout le monde peut voir ces kills : sur le site, dans les moteurs de recherche et dans les salons Discord choisis par des joueurs. Ce qui est affiché reste, même si tu arrêtes d’utiliser SC Killboard.",
+    "consent.public": "Tout le monde peut voir ces kills : sur le site, dans les moteurs de recherche et dans les salons Discord choisis par des joueurs. Ce qui est affiché reste, même si tu arrêtes d’utiliser SC Killboard, sauf si tu nous écris pour faire retirer ton pilote.",
     "consent.risk": "Tu utilises SC Killboard à tes risques. Dans la mesure où la loi le permet, celles et ceux qui le font ne répondent d’aucun dommage.",
     "consent.age": "Tu as au moins 13 ans et l’âge requis pour avoir un compte Discord là où tu vis. Si tu y es encore mineur, un parent ou un tuteur accepte pour toi.",
     "consent.read": "Lire les conditions d’utilisation complètes",

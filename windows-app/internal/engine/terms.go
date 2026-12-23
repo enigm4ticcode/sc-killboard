@@ -79,14 +79,21 @@ func (e *Engine) reportTerms(token string) bool {
 	e.mu.Lock()
 	if token == e.token {
 		e.session.Terms = &now
+		e.releaseKills()
 	}
 	e.mu.Unlock()
 	e.change()
-	if now.Agreed {
-		e.sender.Restart() // kills may have waited for this
-	}
 
 	return true
+}
+
+// releaseKills sends the kills that waited for the terms of use, once both the person here and the site say that they
+// are agreed to. e.mu is held.
+func (e *Engine) releaseKills() {
+	if e.termsHeld && e.termsAgreed() && (e.session.Terms == nil || e.session.Terms.Agreed) {
+		e.termsHeld = false
+		e.sender.Restart()
+	}
 }
 
 // mayNotSend is the reason why the app sends no kills now, or nil. e.mu is held.

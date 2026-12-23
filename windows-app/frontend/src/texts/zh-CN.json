@@ -47,7 +47,7 @@
     "consent.title_changed": "使用条款已更改",
     "consent.text": "请先阅读以下内容。在你同意之前，SC Killboard 不会发送任何内容。",
     "consent.reads": "应用会读取这台电脑上的游戏日志文件（Game.log），并把其中找到的飞船击杀发送到 sc-killboard.com：飞行员、飞船、地点和时间。日志文件本身留在你的电脑上。",
-    "consent.public": "所有人都能看到这些击杀：在网站上、搜索引擎中，以及玩家选择的 Discord 频道里。已经公开的内容会保留，即使你不再使用 SC Killboard 也一样。",
+    "consent.public": "所有人都能看到这些击杀：在网站上、搜索引擎中，以及玩家选择的 Discord 频道里。已经公开的内容会保留，即使你不再使用 SC Killboard 也一样，除非你写信要求我们移除你的飞行员。",
     "consent.risk": "使用 SC Killboard 的风险由你自行承担。在法律允许的范围内，制作者不对任何损害承担责任。",
     "consent.age": "你至少年满 13 岁，并且达到所在地允许拥有 Discord 账号的年龄。如果你在当地尚未成年，由父母或监护人代你同意。",
     "consent.read": "阅读完整的使用条款",

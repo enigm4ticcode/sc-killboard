@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\AgreedIn;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\AuditEntry;
 use App\Models\TermsAgreement;
 use App\Models\User;
@@ -175,15 +176,55 @@ it('asks a banned person who deleted their account again when they come back', f
 
     expect($user->fresh())->not->toBeNull()->terms_version->toBeNull();
 
-    comesFromDiscordWithAccount();
-    $this->get('/account')->assertRedirect(route('agree'));
+    comesFromDiscord();
+    $this->delete('/agree');
+    expect($user->fresh())->closed_at->not->toBeNull()->name->toBe('Deleted account');
+
+    comesFromDiscord();
+    $this->post('/agree', ['version' => Terms::version()]);
+    expect($user->fresh())->closed_at->toBeNull()->name->toBe('Sample Vex')->isBanned()->toBeTrue()
+        ->and(Terms::areAgreedBy($user->fresh()))->toBeTrue();
 });
 
-function comesFromDiscordWithAccount(): void
+it('gives the session a new number once it waits for an answer, so that nobody else can give it', function (): void {
+    $this->get('/sign-in');
+    $before = session()->getId();
+    $this->withCookie(config('session.cookie'), $before)->get('/sign-in');
+    expect(session()->getId())->toBe($before);
+
+    comesFromDiscord();
+
+    expect(session()->getId())->not->toBe($before);
+});
+
+/**
+ * @return array<string, string> what a page of the site sends along, unlike a browser that opens an address
+ */
+function fromAPage(): array
 {
-    Socialite::fake('discord', (new DiscordUser)->setRaw(['global_name' => 'Sample Vex'])->map(['id' => '200000000000000001', 'name' => 'sample.vex']));
-    test()->get('/sign-in/discord/callback?code=x')->assertRedirect();
+    return ['X-Inertia' => 'true', 'X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version(request())];
 }
+
+it('goes where the person was going, whatever another tab asks for in the meantime', function (array $headers): void {
+    $this->actingAs(User::factory()->hasNotAgreed()->create());
+    $this->get('/connect?code=KRT-4827')->assertRedirect(route('agree'));
+
+    $this->get('/app', [...fromAPage(), ...$headers])->assertRedirect(route('agree'));
+
+    $this->flushHeaders()->post('/agree', ['version' => Terms::version()])->assertRedirect(url('/connect?code=KRT-4827'));
+})->with([
+    'a page that looks for news' => [['X-Inertia-Partial-Component' => 'AppPage', 'X-Inertia-Partial-Data' => 'progress']],
+    'a page that is fetched early' => [['Purpose' => 'prefetch']],
+]);
+
+it('reaches Discord from the button "I agree" when somebody was about to choose a channel', function (): void {
+    $this->actingAs(User::factory()->hasNotAgreed()->create());
+    $this->get('/account/discord/choose')->assertRedirect(route('agree'));
+    $this->post('/agree', ['version' => Terms::version()], fromAPage())->assertRedirect(route('account.discord.choose'));
+
+    $answer = $this->get('/account/discord/choose', fromAPage())->assertConflict();
+    expect($answer->headers->get('X-Inertia-Location'))->toStartWith('https://discord.com/oauth2/authorize?');
+});
 
 it('means the account chosen at Discord, not the one that was signed in', function (): void {
     $this->actingAs(User::factory()->create());

@@ -376,6 +376,20 @@ it('deletes the webhooks of somebody who deletes their account', function (): vo
         ->toEqualCanonicalizing(["DELETE {$first->webhook()->address()}", "DELETE {$second->webhook()->address()}"]);
 });
 
+it('adds no channel for somebody who has not agreed to the terms of use that came in the meantime', function (string $button, string $page): void {
+    fakeDiscord();
+    $user = User::factory()->admin()->create();
+    $this->withSession([OnlyAdmins::SIGNED_IN_AT => now()->getTimestamp()]);
+    $state = goAndChoose($user, $button);
+    config()->set('killboard.terms_version', '2999-01-01');
+
+    comeBack($state)->assertRedirect(route('agree'));
+
+    expect(DiscordChannel::query()->count())->toBe(0);
+    Http::assertNothingSent();
+    $this->post('/agree', ['version' => '2999-01-01'])->assertRedirect(route($page));
+})->with([['/account/discord/choose', 'account'], ['/admin/discord/log/choose', 'admin.discord']]);
+
 it('gives the log to the channel an admin chooses, and takes it from the one before', function (): void {
     fakeDiscord();
     Queue::fake();

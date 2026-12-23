@@ -10,6 +10,8 @@ use App\Services\Discord\Channels;
 use App\Services\Discord\Invitations;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * The channels in Discord that get a player's new kills, on their account page: their own, with whom they have invited,
@@ -20,7 +22,7 @@ class DiscordChannelController extends Controller
     /**
      * To Discord's page, where the person chooses. ChosenChannelController goes on when they come back.
      */
-    public function choose(Request $request, ChannelPicker $picker): RedirectResponse
+    public function choose(Request $request, ChannelPicker $picker): Response
     {
         if (! ChannelPicker::isSetUp()) {
             return to_route('account')->with('error', 'discord.failed');
@@ -32,7 +34,8 @@ class DiscordChannelController extends Controller
             return to_route('account')->with('error', 'discord.too_many');
         }
 
-        return redirect()->away($picker->address($request, ChannelPurpose::Kills));
+        // A page gets here too, after somebody agreed to the terms of use, and cannot follow to another site by itself.
+        return Inertia::location($picker->address($request, ChannelPurpose::Kills));
     }
 
     public function destroy(Request $request, string $channel, Channels $channels): RedirectResponse

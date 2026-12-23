@@ -124,16 +124,22 @@ $asking = @(Wait-Window 'hidden, and asks again')
 Assert ($asking[0].CloseMainWindow()) 'the window can be closed again'
 Assert ($asking[0].WaitForExit(30000)) 'the app ends again'
 
-# A control of the installer: in its window, or in the page that the window holds.
-function Get-Control([IntPtr] $window, [int] $id) {
-    foreach ($i in 1..100) {
-        $page = [Native.Windows]::FindWindowEx($window, [IntPtr]::Zero, '#32770', [NullString]::Value)
-        foreach ($parent in $window, $page) {
+# A control of the installer: in its window or, with -OnPage, in the page that the window holds. The two use some numbers
+# both: 1034 is the box to tick on the page and the background of the header in the window.
+function Get-Control([Diagnostics.Process] $setup, [int] $id, [switch] $OnPage) {
+    foreach ($i in 1..150) {
+        $setup.Refresh() # while it unpacks itself, the installer may show another window first
+        $parent = $setup.MainWindowHandle
+        if ($OnPage -and $parent -ne [IntPtr]::Zero) {
+            $parent = [Native.Windows]::FindWindowEx($parent, [IntPtr]::Zero, '#32770', [NullString]::Value)
+        }
+        if ($parent -ne [IntPtr]::Zero) {
             $control = [Native.Windows]::GetDlgItem($parent, $id)
             if ($control -ne [IntPtr]::Zero) { return $control }
         }
         Start-Sleep -Milliseconds 200
     }
+    Show-Windows (Get-Family $setup.Id)
     throw "Failed: the installer has no control $id"
 }
 
@@ -155,16 +161,12 @@ function Save-Picture([IntPtr] $window, [string] $file) {
 # With its page the installer installs only for somebody who ticks the box, and then the app does not ask again.
 $click = 0x00F5
 $setup = Start-Process (Resolve-Path $Installer) -PassThru
-foreach ($i in 1..150) {
-    $setup.Refresh()
-    if ($setup.MainWindowHandle -ne [IntPtr]::Zero) { break }
-    Start-Sleep -Milliseconds 200
-}
-Assert ($setup.MainWindowHandle -ne [IntPtr]::Zero) 'the installer shows its page'
-$box = Get-Control $setup.MainWindowHandle 1034
-$install = Get-Control $setup.MainWindowHandle 1
+$null = $setup.Handle
+$box = Get-Control $setup 1034 -OnPage
+$install = Get-Control $setup 1
 if ($Picture) { Save-Picture $setup.MainWindowHandle $Picture }
 Assert (-not [Native.Windows]::IsWindowEnabled($install)) 'nothing can be installed before the box is ticked'
+$null = [Native.Windows]::SetForegroundWindow($setup.MainWindowHandle) # Windows may ignore a click in a window behind others
 $null = [Native.Windows]::PostMessage($box, $click, [IntPtr]::Zero, [IntPtr]::Zero)
 Start-Sleep 1
 Assert ([Native.Windows]::IsWindowEnabled($install)) 'once it is ticked, it can'

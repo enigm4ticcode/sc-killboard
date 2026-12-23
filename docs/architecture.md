@@ -283,7 +283,7 @@ delete the account and sign in anew. It stays as it is whoever gets the pilot or
   end with a new sign-in. The name, the picture, the PCs and everything else go at once, and the
   rest within a day after the ban is over
   ([`AccountRemoval`](../app/Services/AccountRemoval.php)). A ban for good keeps it for good.
-  Whoever signs in again before that has the old account back, with the ban.
+  Whoever signs in again before that, and agrees to the terms of use, has the old account back, with the ban.
 
 ## What goes to Discord
 

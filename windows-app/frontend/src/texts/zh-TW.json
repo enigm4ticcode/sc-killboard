@@ -47,7 +47,7 @@
     "consent.title_changed": "使用條款已更改",
     "consent.text": "請先閱讀以下內容。在你同意之前，SC Killboard 不會傳送任何內容。",
     "consent.reads": "應用程式會讀取這台電腦上的遊戲記錄檔（Game.log），並把其中找到的船艦擊殺傳送到 sc-killboard.com：飛行員、船艦、地點和時間。記錄檔本身留在你的電腦上。",
-    "consent.public": "所有人都能看到這些擊殺：在網站上、搜尋引擎中，以及玩家選擇的 Discord 頻道裡。已經公開的內容會保留，即使你不再使用 SC Killboard 也一樣。",
+    "consent.public": "所有人都能看到這些擊殺：在網站上、搜尋引擎中，以及玩家選擇的 Discord 頻道裡。已經公開的內容會保留，即使你不再使用 SC Killboard 也一樣，除非你寫信要求我們移除你的飛行員。",
     "consent.risk": "使用 SC Killboard 的風險由你自行承擔。在法律允許的範圍內，製作者不對任何損害承擔責任。",
     "consent.age": "你至少年滿 13 歲，並且達到所在地允許擁有 Discord 帳號的年齡。如果你在當地尚未成年，由父母或監護人代你同意。",
     "consent.read": "閱讀完整的使用條款",

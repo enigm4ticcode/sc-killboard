@@ -18,7 +18,7 @@ return [
     'what_1' => 'Ein kostenloses Fanprojekt zu Star Citizen. Die App findet Schiffsabschüsse, während du spielst, und sendet sie an diese Website, die sie öffentlich zeigt. Wir nehmen kein Geld, zeigen keine Werbung und verkaufen keine Daten.',
     'what_2' => 'Es ist inoffiziell: Cloud Imperium Games und Roberts Space Industries machen es nicht, empfehlen es nicht und unterstützen es nicht. Für das Spiel und dein RSI-Konto gelten weiter deren eigene Bedingungen, und dass du sie einhältst, liegt bei dir.',
 
-    'sharing' => 'Was du zu teilen zustimmst',
+    'sharing' => 'Was du teilst',
     'sharing_1' => 'Du stimmst zu, dass die App auf deinem PC die Logdatei des Spiels (Game.log) liest und uns die Schiffsabschüsse sendet, die sie dort findet: deine eigenen, den Verlust deiner Schiffe und die, die du gesehen hast. Dazu gehören Angaben wie die Namen und Nummern der Piloten im Spiel, die Schiffe, der Ort, die Zeit und die Version des Spiels. Die Logdatei selbst verlässt deinen PC nie.',
     'sharing_2' => 'Du stimmst zu, dass wir diese Abschüsse speichern und allen zeigen, auch ohne Konto: auf den Seiten von Piloten, Schiffen, Orten und Organisationen, in Ranglisten, für Suchmaschinen und in Discord-Kanälen, die Spieler auswählen. Genauso können dich die Meldungen anderer Spieler nennen.',
     'sharing_3' => 'Du kannst jederzeit aufhören: Trenn deinen PC, deinstalliere die App oder lösch dein Konto, und es wird nichts mehr gesendet. Was schon auf der Seite steht, bleibt dort; wer als Pilot entfernt werden möchte, kann uns schreiben. Auf der Seite „{privacy}“ steht vollständig, was wir wie lange speichern und welche Rechte du hast.',

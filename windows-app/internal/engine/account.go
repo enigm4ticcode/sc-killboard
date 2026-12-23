@@ -187,11 +187,8 @@ func (e *Engine) tellSession(token string, session api.Session, err error) {
 	var update *api.UpdateRequiredError
 	switch {
 	case err == nil:
-		waited := !e.termsAgreed()
 		e.session = session
-		if waited && e.termsAgreed() {
-			e.sender.Restart() // they have agreed on the website
-		}
+		e.releaseKills()
 		e.obey(session.LogOnly)
 		if e.sessionKnowsMore(session) {
 			signal(e.checkUpdate)
@@ -330,7 +327,7 @@ func (e *Engine) answered(sent []api.Report, results []api.Result, err error) {
 	case errors.Is(err, api.ErrUnauthorized):
 		e.offline = false
 	case errors.Is(err, api.ErrTermsRequired):
-		e.offline = false
+		e.offline, e.termsHeld = false, true
 		signal(e.refreshSession) // it says which terms
 	case errors.As(err, &refused), errors.As(err, &rateLimited):
 		e.offline = false
