@@ -62,7 +62,7 @@ it('names no file for a kind of page that does not exist yet', function () {
 });
 
 it('lists the pages that are always there', function () {
-    expect(pathsIn($this->get('/sitemap-pages-1.xml')))->toBe(['/', '/kills', '/leaderboards', '/leaderboards?kills=confirmed', '/app', '/legal']);
+    expect(pathsIn($this->get('/sitemap-pages-1.xml')))->toBe(['/', '/kills', '/leaderboards', '/leaderboards?kills=confirmed', '/app', '/legal', '/terms']);
 });
 
 it('lists every ship that has a page of its own', function () {
@@ -155,7 +155,7 @@ it('splits a long list into numbered files, always in the same order', function 
     }
 
     expect(pathsIn($this->get('/sitemap.xml')))->toBe([
-        '/sitemap-pages-1.xml', '/sitemap-pages-2.xml', '/sitemap-pages-3.xml',
+        '/sitemap-pages-1.xml', '/sitemap-pages-2.xml', '/sitemap-pages-3.xml', '/sitemap-pages-4.xml',
         '/sitemap-pilots-1.xml', '/sitemap-pilots-2.xml', '/sitemap-pilots-3.xml',
     ])
         ->and(pathsIn($this->get('/sitemap-pilots-1.xml')))->toBe(['/players/Sample_One', '/players/Sample_Two'])

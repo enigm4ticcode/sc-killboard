@@ -62,6 +62,9 @@ type NameTakenError struct {
 
 func (e *NameTakenError) Error() string { return "another account uses this pilot name" }
 
+// ErrTermsRequired means that the site takes no kills before the account has agreed to the terms of use.
+var ErrTermsRequired = errors.New("the terms of use have to be agreed to first")
+
 // RateLimitedError means that the site asks the app to wait.
 type RateLimitedError struct{ RetryAfter time.Duration }
 
@@ -128,6 +131,9 @@ func trustworthy(u *url.URL) bool {
 
 	return u.Scheme == "http" && (u.Hostname() == "localhost" || ip != nil && ip.IsLoopback())
 }
+
+// Page is the address of one of the site's own pages, such as "/terms".
+func (c *Client) Page(path string) string { return webAddress(c.base.String() + path) }
 
 // webAddress drops an address from the site that a browser should not be sent to.
 func webAddress(address string) string {
@@ -202,6 +208,20 @@ func (c *Client) Session(ctx context.Context, token string) (Session, error) {
 	session.Ban = safeBan(session.Ban)
 
 	return session, nil
+}
+
+// AgreeToTerms tells the site that the person has agreed to the terms of use with this date, for its records. It answers
+// how this account stands now: the site may ask for later ones.
+func (c *Client) AgreeToTerms(ctx context.Context, token, version string) (Terms, error) {
+	var answer struct {
+		Terms Terms `json:"terms"`
+	}
+	request := map[string]string{"version": version, "app_version": c.version}
+	if _, err := c.call(ctx, http.MethodPost, "/terms", token, request, &answer); err != nil {
+		return Terms{}, err
+	}
+
+	return answer.Terms, nil
 }
 
 // Newest asks which version of the app is the newest, and which is the oldest the site still takes kills from.
@@ -353,6 +373,8 @@ func problem(response *http.Response, content []byte) error {
 		return ErrUnauthorized
 	case response.StatusCode == http.StatusConflict && details.Error == "name_taken":
 		return &NameTakenError{Message: details.Message, VerifyURL: webAddress(details.VerifyURL)}
+	case response.StatusCode == http.StatusForbidden && details.Error == "terms_required":
+		return ErrTermsRequired
 	case response.StatusCode == http.StatusUpgradeRequired:
 		return &UpdateRequiredError{Message: details.Message, Latest: safeRelease(details.Latest)}
 	case slices.Contains(refusals, response.StatusCode):

@@ -13,6 +13,7 @@ use App\Models\Player;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Services\Audit\AuditText;
+use App\Services\Terms;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Auth;
@@ -33,7 +34,11 @@ beforeEach(function (): void {
 function signsInWithDiscord(string $discordId, string $name): void
 {
     Socialite::fake('discord', (new DiscordUser)->setRaw(['id' => $discordId, 'username' => $name])->map(['id' => $discordId, 'name' => $name]));
-    test()->get('/sign-in/discord/callback?code=x')->assertRedirect();
+    $answer = test()->get('/sign-in/discord/callback?code=x')->assertRedirect();
+
+    if ($answer->headers->get('Location') === route('agree')) {
+        test()->post('/agree', ['version' => Terms::version()])->assertRedirect();
+    }
 }
 
 /**

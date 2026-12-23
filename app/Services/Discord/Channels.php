@@ -7,6 +7,7 @@ use App\Enums\ChannelPurpose;
 use App\Jobs\DeleteWebhook;
 use App\Models\AuditEntry;
 use App\Models\DiscordChannel;
+use App\Models\EndedChannel;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
 use Illuminate\Support\Facades\DB;
@@ -96,6 +97,11 @@ class Channels
     public function remove(DiscordChannel $channel): void
     {
         DB::transaction(function () use ($channel): void {
+            // Somebody may be taking it over at this moment: then it is no longer this player's to stop.
+            if (DiscordChannel::query()->whereKey($channel->id)->where('user_id', $channel->user_id)->lockForUpdate()->doesntExist()) {
+                return;
+            }
+
             $this->forget($channel, true);
             $this->log->record(AuditAction::ChannelRemoved, $channel->user_id, ['purpose' => $channel->purpose->value]);
         });
@@ -106,8 +112,10 @@ class Channels
      */
     public function removeAllOf(User $user): void
     {
+        $user->discordChannels()->lockForUpdate()->get()->each(fn (DiscordChannel $channel) => $this->forget($channel, true));
+        // Last: when somebody has just taken a channel over, this account has become a guest there.
         $user->channelVisits()->delete();
-        $user->discordChannels()->get()->each(fn (DiscordChannel $channel) => $this->forget($channel, true));
+        $user->endedChannels()->delete();
     }
 
     /**
@@ -130,6 +138,10 @@ class Channels
      */
     private function forget(DiscordChannel $channel, bool $alsoInDiscord): void
     {
+        // Their account page tells everybody who had joined.
+        EndedChannel::query()->insert($channel->guests()->pluck('user_id')->map(fn (int $guest): array => [
+            'user_id' => $guest, 'name' => $channel->name ?? '', 'owner_id' => $channel->user_id, 'created_at' => now(), 'updated_at' => now(),
+        ])->all());
         $channel->delete();
 
         if ($alsoInDiscord && $channel->is_ours) {

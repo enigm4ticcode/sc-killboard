@@ -7,12 +7,12 @@ import LongName from '@/components/LongName.vue';
 import TimeAgo from '@/components/TimeAgo.vue';
 import { forgetDraft } from '@/composables/useDraft';
 import { useText } from '@/composables/useText';
-import type { ConnectedApp, DiscordChannel, JoinedChannel, Score } from '@/types/models';
+import type { ConnectedApp, DiscordChannel, EndedChannel, JoinedChannel, Score } from '@/types/models';
 
 defineProps<{
     pilots: { name: string; url: string; verified: boolean; kills: Score }[];
     apps: ConnectedApp[];
-    discord: { isSetUp: boolean; channels: DiscordChannel[]; joined: JoinedChannel[]; most: number };
+    discord: { isSetUp: boolean; channels: DiscordChannel[]; joined: JoinedChannel[]; ended: EndedChannel[]; most: number };
 }>();
 const page = usePage();
 const { t, n } = useText();
@@ -108,7 +108,7 @@ function deleteAccount(): void {
                 <Link href="/app" class="btn">{{ t('home.get_app') }}</Link>
             </template>
         </section>
-        <DiscordChannels v-if="(discord.isSetUp && !page.props.auth?.ban) || discord.channels.length || discord.joined.length" v-bind="discord" :has-app="apps.length > 0" />
+        <DiscordChannels v-if="(discord.isSetUp && !page.props.auth?.ban) || discord.channels.length || discord.joined.length || discord.ended.length" v-bind="discord" :has-app="apps.length > 0" />
         <section class="panel">
             <Link v-if="page.props.auth?.isAdmin" href="/admin" class="link mb-6 block w-fit font-semibold">{{ t('nav.admin') }}</Link>
             <Link href="/sign-out" method="post" as="button" class="btn-quiet" @success="leaveNothing">{{ t('account.sign_out') }}</Link>
@@ -116,6 +116,7 @@ function deleteAccount(): void {
                 <button v-if="confirming !== 'account'" type="button" class="link" data-place="account" @click="ask('account')">{{ t('account.delete') }}</button>
                 <div v-else class="border-t border-seam pt-5">
                     <p tabindex="-1" class="outline-none" data-place="account">{{ t('account.delete_sure') }} <template v-if="page.props.auth?.ban">{{ t('account.delete_banned') }}</template></p>
+                    <p v-if="discord.channels.some((channel) => channel.guests.length)" class="mt-3">{{ t('account.delete_channels') }} <template v-if="!page.props.auth?.ban">{{ t('account.delete_handover') }}</template></p>
                     <p class="mt-4 flex flex-wrap items-center gap-4">
                         <button type="button" class="btn-quiet text-loss" :disabled="busy" @click="deleteAccount">{{ t('account.delete_yes') }}</button>
                         <button type="button" class="link" @click="ask(null)">{{ t('account.keep_account') }}</button>

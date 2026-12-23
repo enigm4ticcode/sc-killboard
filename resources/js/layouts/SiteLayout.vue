@@ -15,8 +15,8 @@ const links = [
     { href: '/leaderboards', text: 'nav.leaderboards' },
     { href: '/app', text: 'nav.app' },
 ];
-// Signing in from the sign-in page itself would be a second, competing button.
-const showSignIn = computed(() => !page.props.auth && path.value !== '/sign-in');
+// On these pages somebody is signing in already: a second button for it would compete with the page's own.
+const showSignIn = computed(() => !page.props.auth && !['/sign-in', '/agree'].includes(path.value));
 </script>
 
 <template>

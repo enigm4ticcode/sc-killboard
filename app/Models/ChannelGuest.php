@@ -14,11 +14,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * (App\Services\Discord\Invitations).
  */
 #[Table('discord_channel_guests')]
-#[Fillable(['discord_channel_id', 'user_id'])]
+#[Fillable(['discord_channel_id', 'user_id', 'offered_at'])]
 class ChannelGuest extends Model
 {
     /** @use HasFactory<ChannelGuestFactory> */
     use HasFactory;
+
+    protected function casts(): array
+    {
+        return ['offered_at' => 'datetime'];
+    }
 
     /**
      * @return BelongsTo<DiscordChannel, $this>

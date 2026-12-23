@@ -8,6 +8,7 @@ use App\Services\Kills\DailyLimit;
 use App\Services\Kills\KillIngestor;
 use App\Services\Kills\PilotNameTaken;
 use App\Services\Kills\ReporterBanned;
+use App\Services\Terms;
 use App\Support\UtcTime;
 use Illuminate\Http\JsonResponse;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
@@ -16,6 +17,15 @@ class KillReportController extends Controller
 {
     public function __invoke(KillReportRequest $request, KillIngestor $ingestor, DailyLimit $limit): JsonResponse
     {
+        if (! Terms::areAgreedBy($request->user())) {
+            // The app keeps the kills until its owner has agreed.
+            return response()->json([
+                'error' => 'terms_required',
+                'message' => 'Agree to the terms of use first.',
+                'terms' => ['version' => Terms::version()],
+            ], 403);
+        }
+
         if ($limit->isReached($request->user())) {
             // The app keeps the kills. Nothing here says that there is a limit, or which.
             throw new TooManyRequestsHttpException(3600, 'The app sends the rest later.');

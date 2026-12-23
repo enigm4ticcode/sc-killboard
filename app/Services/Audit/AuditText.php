@@ -74,7 +74,7 @@ final class AuditText
             AuditAction::ChannelAdded, AuditAction::ChannelRemoved => AdminText::say(
                 $key.'_'.(ChannelPurpose::tryFrom((string) ($entry->details['purpose'] ?? '')) ?? ChannelPurpose::Kills)->value, locale: $locale,
             ),
-            AuditAction::ChannelJoined, AuditAction::ChannelLeft => AdminText::say($key, ['number' => $number('account')], $locale),
+            AuditAction::ChannelJoined, AuditAction::ChannelLeft, AuditAction::ChannelTakenOver => AdminText::say($key, ['number' => $number('account')], $locale),
             default => AdminText::say($key, locale: $locale),
         };
     }

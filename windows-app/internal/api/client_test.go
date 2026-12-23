@@ -101,6 +101,7 @@ func TestAnswersBecomeTypedErrors(t *testing.T) {
 		"refused":                   {422, nil, `{"message":"The kills.0.key field is required."}`, &RefusedError{"The kills.0.key field is required."}},
 		"bad request":               {400, nil, `<html>`, &RefusedError{}},
 		"forbidden":                 {403, nil, `{"message":"No."}`, &RefusedError{"No."}},
+		"terms not agreed to":       {403, nil, `{"error":"terms_required","message":"Agree first."}`, ErrTermsRequired},
 		"too large":                 {413, nil, `<html>`, &RefusedError{}},
 		"slow down":                 {429, map[string]string{"Retry-After": "17"}, ``, &RateLimitedError{17 * time.Second}},
 		"slow down, without a time": {429, nil, ``, &RateLimitedError{time.Minute}},
@@ -337,6 +338,21 @@ func TestOnlyEncryptedOrLocalAddresses(t *testing.T) {
 	t.Setenv(BaseURLVariable, "https://dev.example.com")
 	if client, err := New("", "1"); err != nil || client.Host() == "dev.example.com" {
 		t.Errorf("another program could send the released app to another site: %v", err)
+	}
+}
+
+func TestTheSitesOwnPages(t *testing.T) {
+	for base, want := range map[string]string{
+		"":                       DefaultBaseURL + "/terms",
+		"http://localhost:8000/": "http://localhost:8000/terms",
+	} {
+		client, err := New(base, "1.0.0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := client.Page("/terms"); got != want {
+			t.Errorf("%q: got %q, want %q", base, got, want)
+		}
 	}
 }
 

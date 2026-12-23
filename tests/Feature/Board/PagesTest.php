@@ -484,8 +484,14 @@ it('shows a ship its credited pilot blew up from its own controls nowhere', func
 });
 
 it('shows the legal page', function () {
-    $this->get('/legal')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->component('Legal', false));
+    $this->get('/legal')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->component('Legal', false)->missing('pageMessages'));
 });
+
+it('shows the terms of use in the language of the visitor', function (string $locale, string $title) {
+    $this->withHeader('Accept-Language', $locale)->get('/terms')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+        ->component('Terms', false)
+        ->where('pageMessages', fn (Collection $texts): bool => $texts['terms.title'] === $title && $texts->has('terms.liability_1')));
+})->with([['en', 'Terms of use'], ['de', 'Nutzungsbedingungen'], ['zh-TW', '使用條款']]);
 
 it('shows a ship with what it destroyed and how often it was lost', function () {
     $gladius = Ship::factory()->create(['class_name' => 'AEGS_Gladius', 'name' => 'Gladius']);

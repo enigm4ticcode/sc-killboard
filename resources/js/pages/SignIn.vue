@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AgreeToTerms from '@/components/AgreeToTerms.vue';
 import PageHead from '@/components/PageHead.vue';
 import { useText } from '@/composables/useText';
 
@@ -12,7 +13,10 @@ const { t } = useText();
         <h1>{{ t('sign_in.title') }}</h1>
         <p class="mt-4 text-lg">{{ t('sign_in.text') }}</p>
         <!-- A plain link: Discord's page is not ours, so Inertia cannot load it. -->
-        <a v-if="configured" href="/sign-in/discord" class="btn mt-6">{{ t('sign_in.button') }}</a>
+        <template v-if="configured">
+            <a href="/sign-in/discord" class="btn mt-6">{{ t('sign_in.button') }}</a>
+            <AgreeToTerms by="signing_in" class="mt-4" />
+        </template>
         <p v-else class="mt-6 font-semibold">{{ t('sign_in.not_configured') }}</p>
         <p class="mt-6 text-ink-2">{{ t('sign_in.privacy') }}</p>
     </div>

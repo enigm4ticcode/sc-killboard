@@ -12,6 +12,7 @@ use App\Models\Kill;
 use App\Models\Player;
 use App\Models\User;
 use App\Services\AccountRemoval;
+use App\Services\Terms;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -66,7 +67,8 @@ it('brings somebody who signs in on the page back to it, with the page they were
     Socialite::fake('discord', (new DiscordUser)->setRaw(['global_name' => 'Sample Vex'])->map(['id' => '200000000000000001', 'name' => 'sample.vex']));
 
     $this->get('/feedback/sign-in?page='.urlencode($before))->assertRedirect(route('sign-in.discord'));
-    $this->get('/sign-in/discord/callback?code=x')->assertRedirect(route('feedback', $after));
+    $this->get('/sign-in/discord/callback?code=x')->assertRedirect(route('agree'));
+    $this->post('/agree', ['version' => Terms::version()])->assertRedirect(route('feedback', $after));
 
     // Who is signed in already needs no Discord.
     $this->get('/feedback/sign-in?page='.urlencode($before))->assertRedirect(route('feedback', $after));

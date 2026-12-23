@@ -19,6 +19,8 @@ use Laravel\Sanctum\HasApiTokens;
  * "admin_role" opens the admin pages. It is not fillable: only the command accounts:admin makes an admin, and only an
  * admin makes a sub-admin (Admin\RoleController).
  *
+ * "terms_version" is the newest terms of use the account agreed to (App\Services\Terms).
+ *
  * A ban begins at "banned_at" and ends at "banned_until", or never when that is null. What it holds, and what is left of
  * it afterwards, is in the table "bans" (App\Services\Kills\Bans).
  */
@@ -93,6 +95,14 @@ class User extends Authenticatable
     }
 
     /**
+     * @return HasMany<TermsAgreement, $this>
+     */
+    public function termsAgreements(): HasMany
+    {
+        return $this->hasMany(TermsAgreement::class);
+    }
+
+    /**
      * The channels in Discord this person has chosen for their new kills.
      *
      * @return HasMany<DiscordChannel, $this>
@@ -110,6 +120,16 @@ class User extends Authenticatable
     public function channelVisits(): HasMany
     {
         return $this->hasMany(ChannelGuest::class);
+    }
+
+    /**
+     * What tells them that a channel they had joined has ended.
+     *
+     * @return HasMany<EndedChannel, $this>
+     */
+    public function endedChannels(): HasMany
+    {
+        return $this->hasMany(EndedChannel::class);
     }
 
     /**

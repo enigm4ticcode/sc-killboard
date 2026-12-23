@@ -10,11 +10,12 @@ function fill(text: string, params: Params = {}): string {
 /**
  * The site's texts in the visitor's language (lang/<locale>/site.php, English where a translation is missing).
  * The admin pages bring texts of their own along, whose keys begin with "admin." (lang/<locale>/admin.php).
+ * A page with long texts of its own brings them along too, as the terms of use do (lang/<locale>/terms.php).
  * Counted texts have one key per plural form: "kills.one", "kills.few", "kills.many", "kills.other".
  */
 export function useText() {
     const page = usePage();
-    const find = (key: string): string | undefined => page.props.messages[key] ?? page.props.adminMessages?.[key];
+    const find = (key: string): string | undefined => page.props.messages[key] ?? page.props.pageMessages?.[key] ?? page.props.adminMessages?.[key];
 
     function t(key: string, params: Params = {}): string {
         return fill(find(key) ?? key, params);

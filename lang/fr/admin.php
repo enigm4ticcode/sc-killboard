@@ -58,6 +58,9 @@ return [
     'account.deleted' => 'Supprimé par son propriétaire. Ce que ce compte avait signalé est toujours sur le killboard.',
     'account.closed' => 'Supprimé par son propriétaire. Ce qu’il en reste maintient le ban.',
     'account.joined' => 'Inscription : {time}.',
+    'account.agreed_site' => 'Conditions du {version} acceptées sur ce site : {time}.',
+    'account.agreed_app' => 'Conditions du {version} acceptées dans l’appli ({app}) : {time}.',
+    'account.not_agreed' => 'N’a pas accepté les conditions d’utilisation actuelles.',
     'account.discord' => 'Ouvrir son profil Discord',
     'account.pilots' => 'Pilotes : {pilots}',
     'account.verified' => '{pilot} (identité vérifiée)',
@@ -174,6 +177,7 @@ return [
     'did.channel.removed_log' => 'Salon Discord pour le journal retiré',
     'did.channel.joined' => 'A rejoint le salon Discord du compte {number}',
     'did.channel.left' => 'N’est plus dans le salon Discord du compte {number}',
+    'did.channel.taken_over' => 'A repris le salon Discord du compte {number}',
 
     'notice.banned' => 'Le compte de {name} est banni.',
     'notice.pages_follow' => 'Les pages du killboard se mettent à jour en quelques minutes.',

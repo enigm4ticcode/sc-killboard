@@ -58,6 +58,9 @@ return [
     'account.deleted' => 'Its owner has deleted it. What they had reported is still on the board.',
     'account.closed' => 'Its owner has deleted it. What is left of it keeps the ban in place.',
     'account.joined' => 'Joined {time}.',
+    'account.agreed_site' => 'Agreed to the terms of {version} on this site {time}.',
+    'account.agreed_app' => 'Agreed to the terms of {version} in the app ({app}) {time}.',
+    'account.not_agreed' => 'Has not agreed to the current terms of use.',
     'account.discord' => 'Open their Discord profile',
     'account.pilots' => 'Pilots: {pilots}',
     'account.verified' => '{pilot} (verified)',
@@ -174,6 +177,7 @@ return [
     'did.channel.removed_log' => 'Discord channel for the log taken back',
     'did.channel.joined' => 'Joined the Discord channel of account {number}',
     'did.channel.left' => 'No longer in the Discord channel of account {number}',
+    'did.channel.taken_over' => 'Took over the Discord channel of account {number}',
 
     'notice.banned' => '{name} is banned.',
     'notice.pages_follow' => 'The pages of the killboard follow within a few minutes.',

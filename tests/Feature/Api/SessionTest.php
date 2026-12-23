@@ -2,6 +2,7 @@
 
 use App\Models\Player;
 use App\Models\User;
+use App\Services\Terms;
 use Laravel\Sanctum\PersonalAccessToken;
 
 it('tells the app about its account', function (): void {
@@ -22,7 +23,8 @@ it('tells the app about its account', function (): void {
             'latest' => ['version' => '1.4.0', 'url' => 'https://example.com/app.exe'],
             'kills_url' => route('account'),
             'ban' => null,
-            'log_only' => false,
+            'log_only' => true,
+            'terms' => ['version' => Terms::version(), 'agreed' => true],
         ]);
 });
 
@@ -35,13 +37,13 @@ it('leads to the kills of the one pilot somebody has', function (): void {
         ->assertJsonPath('kills_url', route('players.show', 'Sample_Vex'));
 });
 
-it('tells every app to use Game.log alone once the owner decides so', function (): void {
-    config()->set('killboard.app.log_only', true);
+it('lets the apps read telemetry only once the owner decides so', function (): void {
+    config()->set('killboard.app.log_only', false);
 
     $this->withToken(User::factory()->create()->createToken('Test-PC', ['report-kills'])->plainTextToken)
         ->getJson('/api/app/v1/session')
         ->assertOk()
-        ->assertJson(['log_only' => true]);
+        ->assertJson(['log_only' => false]);
 });
 
 it('has no latest version before the first release', function (): void {

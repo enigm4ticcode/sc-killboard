@@ -49,12 +49,19 @@ func TestAProblemThatKeepsKillsFromTheBoardIsSaidOnce(t *testing.T) {
 		"the game not found":   status(engine.ProblemGameNotFound),
 		"not connected":        status(engine.ProblemNotConnected),
 		"offline":              status(engine.ProblemOffline),
+		"never asked":          status(engine.ProblemTerms),
 		"telemetry is not on":  status(engine.ProblemTelemetryOff),
 		"telemetry went quiet": status(engine.ProblemTelemetryLost),
 	} {
 		if got := said(quiet); got != nil {
 			t.Errorf("%s: said %q", name, got)
 		}
+	}
+
+	changed := status(engine.ProblemTerms)
+	changed.Terms.Changed = true
+	if got := said(changed); !slices.Equal(got, []string{"The terms of use have changed"}) {
+		t.Errorf("new terms: said %q", got)
 	}
 
 	for code, title := range map[string]string{

@@ -1,5 +1,6 @@
 <?php
 
+use App\Services\Terms;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Psr7\Response;
@@ -92,7 +93,9 @@ function signedInBrowser(): array
 {
     Socialite::fake('discord', (new DiscordUser)->setRaw(['global_name' => 'Sample Vex'])->map(['id' => '200000000000000001', 'name' => 'sample.vex']));
 
-    return cookiesAfter(browserSends('GET', '/sign-in/discord/callback?code=x')->assertRedirect(route('app')));
+    $cookies = cookiesAfter(browserSends('GET', '/sign-in/discord/callback?code=x')->assertRedirect(route('agree')));
+
+    return cookiesAfter(browserSends('POST', '/agree', $cookies, ['version' => Terms::version()], ['Sec-Fetch-Site' => 'same-origin'])->assertRedirect(route('app')), $cookies);
 }
 
 /**
@@ -121,7 +124,7 @@ beforeEach(function (): void {
 
 it('sets no cookie for a visitor who is not signed in', function (string $page): void {
     expect(browserSends('GET', $page)->assertOk()->headers->getCookies())->toBe([]);
-})->with(['/', '/kills', '/leaderboards', '/app', '/legal', '/sign-in']);
+})->with(['/', '/kills', '/leaderboards', '/app', '/legal', '/terms', '/sign-in']);
 
 it('keeps somebody signed in when their session has run out', function (): void {
     $cookies = signedInBrowser();
@@ -170,8 +173,13 @@ it('signs in with Discord with nothing but the cookies of a browser', function (
     $cookies = cookiesAfter($toDiscord, $cookies);
     parse_str((string) parse_url($toDiscord->headers->get('Location'), PHP_URL_QUERY), $query);
 
-    $back = browserSends('GET', '/sign-in/discord/callback?code=x&state='.$query['state'], $cookies)->assertRedirect(route('account'));
+    $back = browserSends('GET', '/sign-in/discord/callback?code=x&state='.$query['state'], $cookies)->assertRedirect(route('agree'));
     $cookies = cookiesAfter($back, $cookies);
+
+    // The question about the terms of use, and back to the page that asked for the sign-in.
+    $cookies = cookiesAfter(browserSends('GET', '/agree', $cookies)->assertOk(), $cookies);
+    $agreed = browserSends('POST', '/agree', $cookies, ['version' => Terms::version()])->assertRedirect(route('account'));
+    $cookies = cookiesAfter($agreed, $cookies);
 
     browserSends('GET', '/account', $cookies)->assertOk()->assertInertia(fn (Page $page) => $page->where('auth.name', 'Sample Vex'));
 

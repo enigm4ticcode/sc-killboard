@@ -3,11 +3,13 @@
 use App\Enums\AdminRole;
 use App\Enums\BanLength;
 use App\Enums\FeedbackKind;
+use App\Services\Terms;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\File;
 use Symfony\Component\Finder\SplFileInfo;
 
 /**
- * @param  string  $file  "site", or "admin" for the texts that only the people who run the site get
+ * @param  string  $file  "site", "admin" for the texts that only the people who run the site get, or "terms" for the terms of use
  * @return array<string, string>
  */
 function languageFile(string $locale, string $file = 'site'): array
@@ -52,7 +54,7 @@ const PLURAL_FORMS = [
 const ONE_IS_ONE = ['en', 'de', 'es', 'fr'];
 
 dataset('locales', array_keys(PLURAL_FORMS));
-dataset('files', ['site', 'admin']);
+dataset('files', ['site', 'admin', 'terms']);
 
 it('covers every language the site offers', function () {
     expect(array_keys(config('killboard.locales')))->toEqualCanonicalizing(array_keys(PLURAL_FORMS));
@@ -108,7 +110,39 @@ it('has the plural forms the language needs', function (string $locale, string $
             expect($texts)->toHaveKey("{$key}.{$form}");
         }
     }
-})->with('locales')->with('files');
+})->with('locales')->with(['site', 'admin']);
+
+it('has the texts of every chapter the terms of use show', function (): void {
+    preg_match_all("/\['(\w+)', (\d+)\]/", File::get(resource_path('js/pages/Terms.vue')), $chapters, PREG_SET_ORDER);
+    $shown = collect($chapters)->flatMap(fn (array $chapter): array => [
+        $chapter[1],
+        ...array_map(fn (int $number): string => "{$chapter[1]}_{$number}", range(1, (int) $chapter[2])),
+    ]);
+
+    expect($shown->all())->toEqualCanonicalizing(array_values(array_filter(
+        array_keys(languageFile('en', 'terms')),
+        fn (string $key): bool => ! in_array($key, ['title', 'description', 'updated'], true) && ! str_starts_with($key, 'promise_'),
+    )));
+});
+
+it('dates the terms of use as the version that everybody agrees to', function (string $locale): void {
+    $version = Date::parse(Terms::version());
+
+    expect(languageFile($locale, 'terms')['updated'])->toContain((string) $version->day, (string) $version->year)
+        ->and(languageFile('en', 'terms')['updated'])->toBe('Last updated: '.$version->format('F j, Y'));
+})->with('locales');
+
+it('names the button that somebody agrees with', function (string $locale): void {
+    $texts = languageFile($locale);
+
+    expect($texts['agree.statement'])->toContain($texts['agree.yes']);
+})->with('locales');
+
+it('has the app name the button that connects it as the page does', function (string $locale): void {
+    $app = File::json(base_path("windows-app/frontend/src/texts/{$locale}.json"));
+
+    expect($app['connect.compare'])->toContain(languageFile($locale)['connect.button']);
+})->with('locales');
 
 it('starts the headline with the killer, whose name is set large on a line of its own', function (string $locale) {
     expect(languageFile($locale)['home.latest'])->toStartWith('{killer}')

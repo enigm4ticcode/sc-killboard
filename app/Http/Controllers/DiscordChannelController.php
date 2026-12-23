@@ -93,4 +93,14 @@ class DiscordChannelController extends Controller
 
         return to_route('account')->with('status', 'discord.removed');
     }
+
+    /**
+     * They have read that a channel they had joined has ended.
+     */
+    public function clear(Request $request, string $ended): RedirectResponse
+    {
+        $request->user()->endedChannels()->whereKey((int) $ended)->delete();
+
+        return to_route('account');
+    }
 }

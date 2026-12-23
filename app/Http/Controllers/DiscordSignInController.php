@@ -2,14 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\AuditAction;
-use App\Http\Middleware\OnlyAdmins;
 use App\Models\User;
-use App\Services\Audit\AuditLog;
 use App\Services\Discord\ChannelPicker;
+use App\Services\SignIn;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -26,10 +23,10 @@ use Throwable;
  */
 class DiscordSignInController extends Controller
 {
-    public function show(Request $request): Response|RedirectResponse
+    public function show(Request $request, SignIn $signIn): Response|RedirectResponse
     {
         if ($request->user() !== null) {
-            return $this->signedIn($request->user());
+            return $signIn->onwards($request->user());
         }
 
         return Inertia::render('SignIn', ['configured' => self::isConfigured()]);
@@ -44,7 +41,7 @@ class DiscordSignInController extends Controller
         return Socialite::driver('discord')->setScopes(['identify'])->redirect();
     }
 
-    public function callback(Request $request, ChannelPicker $picker, ChosenChannelController $channels, AuditLog $log): RedirectResponse
+    public function callback(Request $request, ChannelPicker $picker, ChosenChannelController $channels, SignIn $signIn): RedirectResponse
     {
         if ($picker->isAnswer($request)) {
             return $channels($request);
@@ -66,50 +63,27 @@ class DiscordSignInController extends Controller
             return $this->notSignedIn($request, 'sign_in.failed');
         }
 
-        $discordId = (string) $profile->getId();
+        $profile = [
+            'discord_id' => (string) $profile->getId(),
+            'name' => Str::limit(($profile->getRaw()['global_name'] ?? null) ?: $profile->getName(), 64, ''),
+            'avatar' => $profile->getAvatar(),
+        ];
 
-        $user = User::query()->updateOrCreate(
-            ['discord_id' => $discordId],
-            [
-                'name' => Str::limit(($profile->getRaw()['global_name'] ?? null) ?: $profile->getName(), 64, ''),
-                'avatar' => $profile->getAvatar(),
-            ],
-        );
+        // Nobody has an account before they have agreed to the terms of use.
+        if (User::query()->where('discord_id', $profile['discord_id'])->doesntExist()) {
+            $signIn->wait($request, $profile);
 
-        if ($user->closed_at !== null) {
-            // Kept for a ban, and now its owner is back.
-            $user->forceFill(['closed_at' => null])->save();
+            return to_route('agree');
         }
 
-        Auth::login($user, remember: true);
-        $request->session()->regenerate();
-        $request->session()->put(OnlyAdmins::SIGNED_IN_AT, now()->getTimestamp());
-
-        if ($user->wasRecentlyCreated) {
-            $log->record(AuditAction::AccountCreated, $user->id);
-        } elseif ($user->admin_role !== null) {
-            $log->record(AuditAction::AdminSignedIn, $user->id, ['role' => $user->admin_role->value]);
-        }
-
-        return $this->signedIn($user);
+        return $signIn->onwards($signIn->enter($request, $profile));
     }
 
-    public function destroy(Request $request): RedirectResponse
+    public function destroy(Request $request, SignIn $signIn): RedirectResponse
     {
-        Auth::logout();
-        $request->session()->invalidate();
-        $request->session()->regenerateToken();
+        $signIn->leave($request);
 
         return to_route('home');
-    }
-
-    /**
-     * Back to the page that asked for the sign-in. Without one, a person who has no app yet gets the page
-     * that helps with it.
-     */
-    private function signedIn(User $user): RedirectResponse
-    {
-        return redirect()->intended(route($user->tokens()->exists() ? 'account' : 'app'));
     }
 
     /**

@@ -62,6 +62,9 @@ return [
     'account.deleted' => 'Власник видалив цей акаунт. Усе, про що з нього повідомили, залишилося на сайті.',
     'account.closed' => 'Власник видалив цей акаунт. Дані, що залишилися, потрібні, щоб бан діяв і далі.',
     'account.joined' => 'Реєстрація: {time}',
+    'account.agreed_site' => 'Умови від {version} прийнято на сайті: {time}',
+    'account.agreed_app' => 'Умови від {version} прийнято в застосунку ({app}): {time}',
+    'account.not_agreed' => 'Чинні умови використання не прийнято.',
     'account.discord' => 'Відкрити профіль у Discord',
     'account.pilots' => 'Пілоти: {pilots}',
     'account.verified' => '{pilot} (підтверджено)',
@@ -190,6 +193,7 @@ return [
     'did.channel.removed_log' => 'Канал Discord для журналу відключено',
     'did.channel.joined' => 'Приєднання до каналу Discord акаунта {number}',
     'did.channel.left' => 'Більше не в каналі Discord акаунта {number}',
+    'did.channel.taken_over' => 'Прийнято канал Discord акаунта {number}',
 
     'notice.banned' => 'Акаунт {name} забанено.',
     'notice.pages_follow' => 'Сторінки сайту оновляться протягом кількох хвилин.',

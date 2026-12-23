@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link, useForm, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import AgreeToTerms from '@/components/AgreeToTerms.vue';
 import PageHead from '@/components/PageHead.vue';
 import { keepDraft, readDraft } from '@/composables/useDraft';
 import { useText } from '@/composables/useText';
@@ -68,6 +69,7 @@ onMounted(() => (props.sent ? arrive() : restore()));
                 <p class="mt-3" :class="{ 'font-semibold': draftKept }">{{ t(draftKept ? 'feedback.draft_kept' : 'feedback.sign_in') }}</p>
                 <!-- Away to Discord, so no visit of Inertia. -->
                 <a :href="signIn" class="btn mt-6">{{ t('sign_in.button') }}</a>
+                <AgreeToTerms by="signing_in" class="mt-4" />
             </template>
             <p v-else class="mt-3">{{ t('sign_in.not_configured') }}</p>
         </template>

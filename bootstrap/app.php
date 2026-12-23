@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\FeedbackController;
+use App\Http\Middleware\AsksForAgreement;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\NotWhileBanned;
 use App\Http\Middleware\OnlyAdmins;
@@ -42,7 +43,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // For every request, so error pages of unknown addresses and during a database outage have a language too.
         $middleware->append(SetLocale::class);
-        $middleware->web(append: [HandleInertiaRequests::class], prepend: [RedirectToOwnAddress::class]);
+        $middleware->web(append: [HandleInertiaRequests::class, AsksForAgreement::class], prepend: [RedirectToOwnAddress::class]);
 
         // A visitor with nothing to remember gets no session: no statement in the sessions table and no cookie.
         $middleware->web(replace: [StartSession::class => StartSessionWhenNeeded::class]);

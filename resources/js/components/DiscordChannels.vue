@@ -4,25 +4,27 @@ import { computed, nextTick, onMounted, ref } from 'vue';
 import TimeAgo from '@/components/TimeAgo.vue';
 import { useCopy } from '@/composables/useCopy';
 import { useText } from '@/composables/useText';
-import type { DiscordChannel, JoinedChannel } from '@/types/models';
+import type { ChannelGuest, DiscordChannel, EndedChannel, JoinedChannel } from '@/types/models';
 
 /**
- * Where a player's new kills are posted in Discord: the channels they chose themselves, with whom they have invited, and
- * those they were invited to. Only one thing is open at a time, whatever the number of channels.
+ * Where a player's new kills are posted in Discord: the channels they run, with whom they have invited, and those they
+ * were invited to. Only one thing is open at a time, whatever the number of channels.
  */
-const props = defineProps<{ isSetUp: boolean; channels: DiscordChannel[]; joined: JoinedChannel[]; most: number; hasApp: boolean }>();
+const props = defineProps<{ isSetUp: boolean; channels: DiscordChannel[]; joined: JoinedChannel[]; ended: EndedChannel[]; most: number; hasApp: boolean }>();
 const page = usePage();
 const { t, n } = useText();
 const { state: copyState, copy } = useCopy();
 const MAX_LENGTH = 40;
 
-type Task = 'name' | 'name-new' | 'name-first' | 'invite' | 'stop' | 'remove' | 'leave';
+type Task = 'name' | 'name-new' | 'name-first' | 'invite' | 'stop' | 'remove' | 'leave' | 'handover';
 const NAMING: Task[] = ['name', 'name-new', 'name-first'];
 const asked = ref<{ task: Task; id: number } | null>(newcomer());
 /** What is open. Nothing any more when its channel is gone, taken back in another tab for example: every button would be hidden. */
 const open = computed(() => (asked.value && [...props.channels, ...props.joined].some((channel) => channel.id === asked.value?.id) ? asked.value : null));
 /** The guest somebody is about to send away. */
 const leaving = ref<number | null>(null);
+/** The guest who is to take a channel over. */
+const successor = ref<number | null>(null);
 const busy = ref(false);
 /** Whether the link that is shown has just taken the place of another one. */
 const isNewLink = ref(false);
@@ -41,6 +43,8 @@ function newcomer(): { task: Task; id: number } | null {
 }
 
 const isOpen = (id: number, ...tasks: Task[]): boolean => open.value?.id === id && tasks.includes(open.value.task);
+const offeredTo = (channel: DiscordChannel): ChannelGuest | undefined => channel.guests.find((guest) => guest.offered);
+const withPilots = (guest: ChannelGuest): string => (guest.pilots.length ? `${guest.name} (${guest.pilots.join(', ')})` : guest.name);
 const nameOf = (channel: DiscordChannel, index: number): string => channel.name ?? t('discord.channel', { number: index + 1 });
 
 /** The pressed button is gone after this, or something new stands below it: the focus goes there, or to the title. */
@@ -52,6 +56,7 @@ async function show(task: Task | null, id?: number): Promise<void> {
 
     asked.value = task && id ? { task, id } : null;
     leaving.value = null;
+    successor.value = null;
     copyState.value = 'idle';
     isNewLink.value = false;
     await focusOn(`[data-place="${id}"]`);
@@ -130,8 +135,24 @@ function send(method: 'post' | 'delete', address: string, after: () => unknown =
         preserveScroll: true,
         preserveState: true,
         onStart: () => (busy.value = true),
-        onSuccess: after,
+        onSuccess: () => {
+            // Before the focus moves: a locked button cannot take it.
+            busy.value = false;
+
+            return after();
+        },
         onFinish: () => (busy.value = false),
+    });
+}
+
+function offer(id: number): void {
+    send('post', `/account/discord/${id}/guests/${successor.value}/offer`, async () => {
+        await show(null, id);
+
+        // To the sentence that says it is offered, unless that did not work.
+        if (props.channels.some((channel) => channel.id === id && offeredTo(channel))) {
+            await focusOn(`[data-offer="${id}"]`);
+        }
     });
 }
 </script>
@@ -141,6 +162,12 @@ function send(method: 'post' | 'delete', address: string, after: () => unknown =
         <h2 class="mb-2 outline-none" tabindex="-1">{{ t('discord.title') }}</h2>
         <p class="mb-4 text-ink-2">{{ t('discord.text', { most }) }}</p>
         <p v-if="count && !hasApp" class="mb-4 font-semibold">{{ t('discord.no_app') }} <Link href="/app" class="link">{{ t('home.get_app') }}</Link></p>
+        <ul v-if="ended.length" class="mb-5 grid gap-4">
+            <li v-for="channel in ended" :key="`ended-${channel.id}`" class="border-l-2 border-loss pl-4">
+                <p class="wrap-anywhere">{{ t(channel.owner ? 'discord.ended_by' : 'discord.ended', { channel: channel.name, name: channel.owner ?? '' }) }}</p>
+                <button type="button" class="btn-quiet mt-2.5" :disabled="busy" @click="send('delete', `/account/discord/ended/${channel.id}`)">{{ t('discord.ended_ok') }}</button>
+            </li>
+        </ul>
         <ul v-if="count" class="mb-5 border-y border-seam">
             <li v-for="(channel, index) in channels" :key="channel.id" class="border-t border-seam py-3.5 first:border-t-0">
                 <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
@@ -158,7 +185,10 @@ function send(method: 'post' | 'delete', address: string, after: () => unknown =
                                 {{ t(channel.name ? 'discord.rename' : 'discord.name_it') }}
                             </button>
                         </span>
-                        <span v-if="channel.guests.length" class="block">{{ n('discord.guests', channel.guests.length) }}</span>
+                        <span v-if="channel.guests.length" class="flex flex-wrap gap-x-4">
+                            <span>{{ n('discord.guests', channel.guests.length) }}</span>
+                            <button v-if="!isBanned && !open && !offeredTo(channel)" type="button" class="link" @click="show('handover', channel.id)">{{ t('discord.handover') }}</button>
+                        </span>
                     </div>
                     <div v-if="channel.works && !open" class="flex flex-wrap items-center gap-x-5 gap-y-2">
                         <a v-if="channel.url" :href="channel.url" target="_blank" rel="noopener" class="link">{{ t('discord.open') }}</a>
@@ -166,6 +196,11 @@ function send(method: 'post' | 'delete', address: string, after: () => unknown =
                         <button type="button" class="btn-quiet" @click="show('stop', channel.id)">{{ t('discord.stop') }}</button>
                     </div>
                 </div>
+
+                <p v-if="offeredTo(channel)" tabindex="-1" class="mt-2 max-w-[42rem] outline-none" :data-offer="channel.id">
+                    {{ t('discord.offered', { name: offeredTo(channel)?.name ?? '' }) }}
+                    <button type="button" class="link" :disabled="busy" @click="send('delete', `/account/discord/${channel.id}/offer`, () => show(null, channel.id))">{{ t('discord.offer_back') }}</button>
+                </p>
 
                 <form v-if="isOpen(channel.id, ...NAMING)" class="mt-3" @submit.prevent="saveName(channel)">
                     <p v-if="!isOpen(channel.id, 'name')" id="channel-name-why" class="mb-2.5">{{ t(isOpen(channel.id, 'name-new') ? 'discord.name_new' : 'discord.name_first') }}</p>
@@ -244,7 +279,29 @@ function send(method: 'post' | 'delete', address: string, after: () => unknown =
                         <button type="button" class="btn-quiet text-loss" :disabled="busy" @click="send('delete', `/account/discord/${channel.id}`)">{{ t('discord.stop_yes') }}</button>
                         <button type="button" class="link" @click="show(null, channel.id)">{{ t('discord.keep') }}</button>
                     </p>
+                    <p v-if="channel.guests.length && !isBanned && !offeredTo(channel)" class="mt-4 text-ink-2">
+                        {{ t('discord.handover_hint') }} <button type="button" class="link" @click="show('handover', channel.id)">{{ t('discord.handover') }}</button>
+                    </p>
                 </div>
+
+                <form
+                    v-else-if="isOpen(channel.id, 'handover') && channel.guests.length"
+                    class="mt-3"
+                    @submit.prevent="offer(channel.id)"
+                >
+                    <p tabindex="-1" class="max-w-[42rem] outline-none" :data-place="channel.id">{{ t('discord.handover_text') }}</p>
+                    <label class="mt-3 grid max-w-[28rem] gap-1.5">
+                        <span class="font-semibold">{{ t('discord.handover_who') }}</span>
+                        <select v-model="successor" class="field" required>
+                            <option :value="null" disabled>{{ t('discord.handover_pick') }}</option>
+                            <option v-for="guest in channel.guests" :key="guest.id" :value="guest.id">{{ withPilots(guest) }}</option>
+                        </select>
+                    </label>
+                    <p class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+                        <button type="submit" class="btn" :disabled="busy || successor === null">{{ t('discord.handover_yes') }}</button>
+                        <button type="button" class="link" @click="show(null, channel.id)">{{ t('discord.not_now') }}</button>
+                    </p>
+                </form>
 
                 <template v-if="!channel.works">
                     <p class="mt-2 font-semibold text-loss">{{ t(isBanned ? 'discord.gone_banned' : 'discord.gone') }}</p>
@@ -255,7 +312,7 @@ function send(method: 'post' | 'delete', address: string, after: () => unknown =
                             <button type="button" class="link" @click="show(null, channel.id)">{{ t('discord.not_now') }}</button>
                         </p>
                     </template>
-                    <p v-else class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+                    <p v-else-if="!isOpen(channel.id, 'handover')" class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
                         <a v-if="isSetUp && !isBanned" href="/account/discord/choose" class="btn">{{ t('discord.choose_again') }}</a>
                         <!-- Without anybody who has joined, nothing more is lost, so there is nothing to ask. -->
                         <button type="button" class="link" :disabled="busy" @click="channel.guests.length ? show('remove', channel.id) : send('delete', `/account/discord/${channel.id}`)">
@@ -268,13 +325,20 @@ function send(method: 'post' | 'delete', address: string, after: () => unknown =
                 <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
                     <div class="min-w-0">
                         <strong class="block text-lg wrap-anywhere">{{ channel.name }}</strong>
-                        <span class="text-ink-2 wrap-anywhere">{{ t('discord.invited_by', { name: channel.owner }) }}</span>
+                        <span class="text-ink-2 wrap-anywhere">{{ t('discord.run_by', { name: channel.owner }) }}</span>
                     </div>
                     <div v-if="!open" class="flex flex-wrap items-center gap-x-5 gap-y-2">
                         <a v-if="channel.url && channel.works" :href="channel.url" target="_blank" rel="noopener" class="link">{{ t('discord.open') }}</a>
                         <button v-if="channel.works" type="button" class="btn-quiet" :data-place="channel.id" @click="show('leave', channel.id)">{{ t('discord.stop') }}</button>
                         <button v-else type="button" class="btn-quiet" :disabled="busy" @click="send('delete', `/account/discord/${channel.id}/visit`)">{{ t('discord.remove') }}</button>
                     </div>
+                </div>
+                <div v-if="channel.offered && !isBanned && !isOpen(channel.id, 'leave')" class="mt-3 border-l-2 border-seam-2 pl-4">
+                    <p class="max-w-[42rem] wrap-anywhere">{{ t('discord.offer_text', { name: channel.owner }) }}</p>
+                    <p class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+                        <button type="button" class="btn" :disabled="busy" @click="send('post', `/account/discord/${channel.id}/visit/offer`, () => show(null, channel.id))">{{ t('discord.offer_yes') }}</button>
+                        <button type="button" class="link" :disabled="busy" @click="send('delete', `/account/discord/${channel.id}/visit/offer`, () => show(null, channel.id))">{{ t('discord.offer_no') }}</button>
+                    </p>
                 </div>
                 <div v-if="isOpen(channel.id, 'leave')" class="mt-3">
                     <p tabindex="-1" class="outline-none" :data-place="channel.id">{{ t('discord.leave_sure') }}</p>

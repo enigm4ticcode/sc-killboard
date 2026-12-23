@@ -10,6 +10,23 @@ numbers keep to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-23
+
+### Added
+
+- SC Killboard has terms of use: <https://sc-killboard.com/terms>. The installer asks whether you
+  agree to them and to your kills being shared, and the app asks if the installer has not. Before
+  you agree the app reads and sends nothing, and if you don't, it closes. The website keeps a
+  record of your answer, and you are asked again when the terms change in a way that matters.
+- The settings have links to the terms of use and to "Legal and privacy".
+
+### Changed
+
+- Kills now come from the game's log file (Game.log) alone. The app no longer uses the game's
+  telemetry, until Cloud Imperium Games has made clear whether facts from it may be sent to a
+  website. The setup has one step less, and a kill leaves out your ship or the exact place when
+  the log doesn't say.
+
 ## [0.6.2] - 2026-12-23
 
 ### Added
@@ -159,7 +176,8 @@ and are sent after the update.
 - The app gives way to the game, so that it keeps its use of the processor and of memory low
   while the game runs.
 
-[Unreleased]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.6.2...HEAD
+[Unreleased]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.7.0...HEAD
+[0.7.0]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.6.2...windows-v0.7.0
 [0.6.2]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.6.1...windows-v0.6.2
 [0.6.1]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.6.0...windows-v0.6.1
 [0.6.0]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.5.0...windows-v0.6.0

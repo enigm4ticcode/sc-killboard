@@ -83,15 +83,17 @@ free and takes no money.
 The Windows app's code is in [`windows-app/`](windows-app/). These are the rules it keeps:
 
 - It installs for one person, without administrator rights.
-- It reads the game's `Game.log`, the earlier logs the game keeps in `logbackups` beside it,
-  and the game's own telemetry on this PC. It only reads the telemetry, and never uses the
-  game's calls that press buttons in the cockpit.
+- It reads the game's `Game.log` and the earlier logs the game keeps in `logbackups` beside it.
+  It has code that reads the game's own telemetry on this PC too, but its use is switched off
+  in every app until Cloud Imperium Games has made clear whether facts from it may be sent to a
+  site. It never uses the game's calls that press buttons in the cockpit.
 - To find the game, it reads the end of the RSI Launcher's log for the folders the game is
   in, and looks at the list of running programs' names. It never opens the game's process.
-- It finds the telemetry passphrase in the game's own options or in the game's `user.cfg`,
-  keeps it in memory only, sends it to the game on this PC and nowhere else, and never writes
+- With telemetry in use, it finds the passphrase in the game's own options or in the game's
+  `user.cfg`, keeps it in memory only, sends it to the game on this PC and nowhere else, and never writes
   it into a log.
-- To switch the game's telemetry on, it writes that one setting into the game's `user.cfg`.
+- To switch the game's telemetry on, which it offers only while telemetry is in use, it writes
+  that one setting into the game's `user.cfg`.
   The rest of the file stays as it is, and the earlier file is kept beside it.
 - Of what happens in the game, it sends only finished kills, to this site. The log never
   leaves the PC.

@@ -1,5 +1,5 @@
-# The installer: for one person, without administrator rights, and with a single button to press. build/Dockerfile
-# runs it. It needs /DVERSION=1.0.0.
+# The installer: for one person, without administrator rights, with one box to tick and one button to press.
+# build/Dockerfile runs it. It needs /DVERSION=1.0.0.
 #
 # It uses none of NSIS's plug-ins (nsExec, System and what the headers do with them): an installer carries those as DLLs
 # without a signature, and the Microsoft Store wants every program in an installer signed. The Dockerfile deletes them,
@@ -60,6 +60,9 @@ VIAddVersionKey "LegalCopyright" ""
 !define MUI_LICENSEPAGE_TEXT_TOP "$(about)"
 !define MUI_LICENSEPAGE_TEXT_BOTTOM "$(press)"
 !define MUI_LICENSEPAGE_BUTTON "$(button)"
+# The person agrees to the terms of use here. Until the box is ticked, Install cannot be pressed.
+!define MUI_LICENSEPAGE_CHECKBOX
+!define MUI_LICENSEPAGE_CHECKBOX_TEXT "$(agree)"
 !insertmacro MUI_PAGE_LICENSE "$(notice)"
 !insertmacro MUI_PAGE_INSTFILES
 
@@ -178,7 +181,13 @@ Section
     IntOp $1 $1 / 1024 # Windows wants kilobytes
     WriteRegDWORD HKCU "${UNINSTALL_KEY}" "EstimatedSize" $1
 
-    Exec '"$INSTDIR\${EXE}"'
+    # Whoever got here through the page above has agreed to the terms of use, and the app need not ask again. A silent
+    # installer (an update, or the Microsoft Store) has shown nothing, so the app asks, unless it has done so before.
+    ${If} ${Silent}
+        Exec '"$INSTDIR\${EXE}"'
+    ${Else}
+        Exec '"$INSTDIR\${EXE}" --agreed'
+    ${EndIf}
 SectionEnd
 
 Section "Uninstall"

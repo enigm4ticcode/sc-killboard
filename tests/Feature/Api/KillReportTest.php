@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Board;
 use App\Services\Kills\Moderation;
 use App\Services\Kills\Pilots;
+use App\Services\Terms;
 use Illuminate\Cache\ArrayStore;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -82,6 +83,16 @@ function reportKills(User $user, array $pilot, array $kills, array $changes = []
         ...$changes,
     ]);
 }
+
+it('takes no kill from an account that has not agreed to the terms of use', function (?string $earlier): void {
+    $user = User::factory()->hasNotAgreed($earlier)->create();
+
+    reportKills($user, VEX, destroyed())->assertForbidden()->assertJson(['error' => 'terms_required']);
+    expect(KillReport::query()->count())->toBe(0)->and(Player::query()->count())->toBe(0);
+
+    $user->forceFill(['terms_version' => Terms::version()])->save();
+    reportKills($user, VEX, destroyed())->assertOk()->assertJsonPath('results.0.status', 'recorded');
+})->with(['never' => [null], 'only to earlier ones' => ['2026-01-01']]);
 
 it('records a kill', function (): void {
     $user = User::factory()->create();

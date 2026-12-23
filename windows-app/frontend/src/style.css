@@ -175,6 +175,32 @@ main {
     border-top: 1px solid var(--line);
 }
 
+/* What somebody agrees to, one point after the other. */
+.points {
+    display: grid;
+    gap: 0.625rem;
+    padding-left: 1.125rem;
+    list-style: disc;
+}
+
+/* The answer to that. It stays at the bottom of the window while the text scrolls, if the window has room for both. */
+.answer {
+    display: grid;
+    justify-self: stretch;
+    gap: 0.75rem;
+    margin: 0 -1.25rem -2.5rem;
+    padding: 0.875rem 1.25rem 1.25rem;
+    border-top: 1px solid var(--line);
+    background: var(--space);
+}
+
+@media (min-height: 32rem) {
+    .answer {
+        position: sticky;
+        bottom: -1.25rem; /* main has this much room at its end */
+    }
+}
+
 /* Things to press. A filled button is the one thing to do now. */
 
 button {

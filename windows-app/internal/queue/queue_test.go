@@ -419,7 +419,7 @@ func TestRetryAfterIsHonoured(t *testing.T) {
 }
 
 func TestNothingIsSentUntilThePersonConnectedAgain(t *testing.T) {
-	for _, err := range []error{api.ErrUnauthorized, &api.UpdateRequiredError{}} {
+	for _, err := range []error{api.ErrUnauthorized, api.ErrTermsRequired, &api.UpdateRequiredError{}} {
 		deliver(t, []func([]api.Report) ([]api.Result, error){failing(err)}, func(s *Sender, requests func() []string) {
 			add(t, s, kill("a", 1))
 			add(t, s, kill("a", 2))

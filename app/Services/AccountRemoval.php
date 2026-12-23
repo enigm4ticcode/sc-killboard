@@ -30,6 +30,7 @@ class AccountRemoval
             $user->tokens()->delete();
             $this->channels->removeAllOf($user);
             $user->feedback()->delete();
+            Terms::closeAccount($user);
             AppLink::query()->whereBelongsTo($user)->delete();
             DB::table(config('session.table'))->where('user_id', $user->id)->delete();
 
@@ -48,7 +49,8 @@ class AccountRemoval
             $user->players()->update(['user_id' => null, 'verified_at' => null]);
             $user->killReports()->update(['user_id' => null, 'former_account' => (string) Str::uuid()]);
             $user->delete();
-        });
+            // Once more if the database ends it because somebody is taking over one of the channels at this moment.
+        }, attempts: 3);
     }
 
     /**

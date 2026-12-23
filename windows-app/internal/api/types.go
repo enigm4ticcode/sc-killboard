@@ -137,6 +137,8 @@ type Session struct {
 	MinimumVersion string         `json:"minimum_version"`
 	Latest         *Release       `json:"latest"`
 	KillsURL       string         `json:"kills_url"`
+	// Terms is nil when the site says nothing about them.
+	Terms *Terms `json:"terms"`
 	// LogOnly tells every app to leave the game's telemetry alone, whatever the person chose.
 	LogOnly bool `json:"log_only"`
 	Ban     *Ban `json:"ban"`
@@ -157,6 +159,12 @@ func (b *Ban) Active() bool { return b != nil && (b.Until == nil || time.Now().B
 // Account is the person's account on the site.
 type Account struct {
 	Name string `json:"name"`
+}
+
+// Terms are the terms of use as the site has them now.
+type Terms struct {
+	Version string `json:"version"` // their date, such as "2026-12-23"; a later one is greater
+	Agreed  bool   `json:"agreed"`  // whether the account has agreed to them, on the site or in an app
 }
 
 // ClaimedPilot is a pilot that belongs to the account.
