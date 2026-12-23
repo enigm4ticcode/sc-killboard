@@ -160,6 +160,15 @@ it('lets somebody join the same channel in Discord anew when the way they had th
     expect($maru->channelVisits()->pluck('discord_channel_id')->all())->toEqualCanonicalizing([$this->channel->id, $elsewhere->id, $unknown->id]);
 });
 
+it('ends nobody\'s other invitations when Discord did not say which channel it is', function (): void {
+    $this->channel->update(['channel_id' => null]);
+    $visit = ChannelGuest::factory()->for(DiscordChannel::factory()->shared()->create(['channel_id' => null, 'failure' => 'gone']), 'channel')->create();
+
+    $this->actingAs($visit->user)->post($this->link);
+
+    expect($visit->user->channelVisits()->count())->toBe(2);
+});
+
 it('lets somebody join whose own way to the same channel stopped working, and keeps that one for them to mend', function (): void {
     $own = DiscordChannel::factory()->shared()->create(['channel_id' => $this->channel->channel_id, 'failure' => 'gone']);
 
@@ -303,8 +312,17 @@ it('sends a guest away for good: the link they came with ends too', function ():
     $this->assertModelMissing($guest);
     $this->assertModelExists($stays);
     $this->actingAs($guest->user)->post($this->link);
+    $second = $this->channel->fresh()->invitation;
     expect(ChannelGuest::query()->count())->toBe(1)
-        ->and($this->channel->fresh()->invitation)->not->toBeNull()->not->toBe($this->channel->invitation);
+        ->and($second)->not->toBeNull()->not->toBe($this->channel->invitation);
+
+    // Somebody who has just left by themselves still has the link, and is not to come back either.
+    $this->actingAs($this->rhea)->delete("/account/discord/{$this->channel->id}/guests/{$guest->id}")->assertSessionHas('status', 'discord.dismissed');
+    expect($this->channel->fresh()->invitation)->not->toBeNull()->not->toBe($second);
+    // A guest of another channel is none of this one.
+    $elsewhere = ChannelGuest::factory()->create();
+    $this->delete("/account/discord/{$this->channel->id}/guests/{$elsewhere->id}");
+    $this->assertModelExists($elsewhere);
 });
 
 it('ends for everybody when the channel is taken back, and for a guest who deletes their account', function (bool $isBanned): void {

@@ -95,6 +95,7 @@ class Invitations
         }
 
         $user->channelVisits()
+            ->with('channel')
             ->whereHas('channel', fn (Builder $channels) => $channels->whereNotNull('failure')->where('channel_id', $channelId))
             ->get()
             ->each($this->end(...));

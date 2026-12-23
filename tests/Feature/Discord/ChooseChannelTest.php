@@ -260,17 +260,18 @@ it('puts a channel that had stopped working in order when it is chosen again', f
         ->and($stopped->guests()->count())->toBe(1);
 });
 
-it('ends an invitation to the same channel that stopped working when a player chooses it on their own', function (): void {
+it('ends an invitation to the same channel that stopped working when a player chooses it on their own', function (bool $hadIt, string $outcome): void {
     fakeDiscord();
     $user = User::factory()->create();
+    DiscordChannel::factory()->for($user)->count($hadIt ? 1 : 0)->create(['channel_id' => CHOSEN_WEBHOOK['channel_id'], 'failure' => 'gone']);
     $stopped = DiscordChannel::factory()->shared()->create(['channel_id' => CHOSEN_WEBHOOK['channel_id'], 'failure' => 'gone']);
     [$visit, $elsewhere] = [ChannelGuest::factory()->for($user)->for($stopped, 'channel')->create(), ChannelGuest::factory()->for($user)->create()];
 
-    comeBack(goAndChoose($user))->assertSessionHas('status', 'discord.added');
+    comeBack(goAndChoose($user))->assertSessionHas('status', $outcome);
 
     $this->assertModelMissing($visit);
     $this->assertModelExists($elsewhere);
-});
+})->with(['for the first time' => [false, 'discord.added'], 'again, as theirs had stopped too' => [true, 'discord.mended']]);
 
 it('has room for a few channels only', function (): void {
     fakeDiscord();

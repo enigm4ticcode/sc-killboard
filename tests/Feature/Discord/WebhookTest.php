@@ -209,6 +209,26 @@ it('sends no message with a webhook that has had its last one for now, and leave
     'Discord refuses one' => [fn () => Http::response(['message' => 'You are being rate limited.', 'retry_after' => 2.4, 'global' => false], 429)],
 ]);
 
+it('lets the messages that wait for a webhook come back one after the other', function (): void {
+    $this->freezeSecond();
+    fakeDiscord(post: Http::response(['message' => 'You are being rate limited.', 'retry_after' => 9.6, 'global' => false], 429));
+    $wait = function (): int {
+        try {
+            app(DiscordApi::class)->post(chosenWebhook(), A_MESSAGE);
+        } catch (DiscordUnavailable $exception) {
+            return $exception->retryAfter;
+        }
+
+        return 0;
+    };
+
+    expect([$wait(), $wait(), $wait()])->toBe([10, 12, 14]);
+    // Discord is asked again, wants more time, and whoever comes now stands behind those three.
+    $this->travel(11)->seconds();
+    expect([$wait(), $wait()])->toBe([10, 12]);
+    Http::assertSentCount(2);
+});
+
 it('works off a crowd of messages for one channel without holding up another, and hardly ever asks in vain', function (bool $saysWhenItIsTheLast): void {
     config()->set('queue.default', 'database');
     $this->freezeSecond();

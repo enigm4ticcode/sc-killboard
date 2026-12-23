@@ -64,17 +64,15 @@ class ChosenChannel
 
         if ($broken !== null) {
             $this->channels->mend($broken, $webhook, $facts);
-
-            return ChoiceOutcome::Mended;
         }
 
-        $channel = $this->channels->add($user, $purpose, $webhook, $facts, isOurs: true);
+        $channel = $broken ?? $this->channels->add($user, $purpose, $webhook, $facts, isOurs: true);
 
         if ($user !== null) {
             $this->invitations->endStopped($user, $channel->channel_id);
         }
 
-        return ChoiceOutcome::Added;
+        return $broken === null ? ChoiceOutcome::Added : ChoiceOutcome::Mended;
     }
 
     /**

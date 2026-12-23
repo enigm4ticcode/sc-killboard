@@ -18,7 +18,9 @@ const MAX_LENGTH = 40;
 
 type Task = 'name' | 'name-new' | 'name-first' | 'invite' | 'stop' | 'remove' | 'leave';
 const NAMING: Task[] = ['name', 'name-new', 'name-first'];
-const open = ref<{ task: Task; id: number } | null>(newcomer());
+const asked = ref<{ task: Task; id: number } | null>(newcomer());
+/** What is open. Nothing any more when its channel is gone, taken back in another tab for example: every button would be hidden. */
+const open = computed(() => (asked.value && [...props.channels, ...props.joined].some((channel) => channel.id === asked.value?.id) ? asked.value : null));
 /** The guest somebody is about to send away. */
 const leaving = ref<number | null>(null);
 const busy = ref(false);
@@ -43,7 +45,12 @@ const nameOf = (channel: DiscordChannel, index: number): string => channel.name 
 
 /** The pressed button is gone after this, or something new stands below it: the focus goes there, or to the title. */
 async function show(task: Task | null, id?: number): Promise<void> {
-    open.value = task && id ? { task, id } : null;
+    if (asked.value?.task === 'name-new' && task !== 'name-new') {
+        // Answered or put off. With the browser's "back" the page would ask again.
+        router.replaceProp('flash.status', null);
+    }
+
+    asked.value = task && id ? { task, id } : null;
     leaving.value = null;
     copyState.value = 'idle';
     isNewLink.value = false;
@@ -97,14 +104,14 @@ function invite(channel: DiscordChannel): void {
 }
 
 function makeLink(id: number): void {
-    const link = (): string | null => props.channels.find((channel) => channel.id === id)?.invitation ?? null;
+    const link = (): string | null => props.channels.find((channel) => channel.id === id && channel.works && !isBanned.value)?.invitation ?? null;
     const old = link();
 
     send('post', `/account/discord/${id}/invitation`, async () => {
         await nextTick();
-        // There is none when the channel has stopped working or was removed in the meantime.
+        // None that works when the channel has stopped working or was removed in the meantime, or its player is banned.
         await show(link() ? 'invite' : null, id);
-        isNewLink.value = old !== null && link() !== null;
+        isNewLink.value = old !== null && link() !== null && link() !== old;
     });
 }
 
@@ -161,7 +168,7 @@ function send(method: 'post' | 'delete', address: string, after: () => unknown =
                 </div>
 
                 <form v-if="isOpen(channel.id, ...NAMING)" class="mt-3" @submit.prevent="saveName(channel)">
-                    <p v-if="!isOpen(channel.id, 'name')" class="mb-2.5">{{ t(isOpen(channel.id, 'name-new') ? 'discord.name_new' : 'discord.name_first') }}</p>
+                    <p v-if="!isOpen(channel.id, 'name')" id="channel-name-why" class="mb-2.5">{{ t(isOpen(channel.id, 'name-new') ? 'discord.name_new' : 'discord.name_first') }}</p>
                     <label class="grid max-w-[28rem] gap-1.5">
                         <span class="font-semibold">{{ t('discord.name') }}</span>
                         <input
@@ -173,7 +180,7 @@ function send(method: 'post' | 'delete', address: string, after: () => unknown =
                             :maxlength="MAX_LENGTH"
                             :required="isOpen(channel.id, 'name-first') || channel.invitation !== null"
                             :aria-invalid="form.errors.name ? true : undefined"
-                            :aria-describedby="form.errors.name ? 'channel-name-error' : undefined"
+                            :aria-describedby="form.errors.name ? 'channel-name-error' : isOpen(channel.id, 'name') ? undefined : 'channel-name-why'"
                         />
                     </label>
                     <p v-if="form.errors.name" id="channel-name-error" class="mt-2 font-semibold text-loss" role="alert">{{ form.errors.name }}</p>
@@ -240,9 +247,9 @@ function send(method: 'post' | 'delete', address: string, after: () => unknown =
                 </div>
 
                 <template v-if="!channel.works">
-                    <p class="mt-2 font-semibold text-loss">{{ t('discord.gone') }}</p>
+                    <p class="mt-2 font-semibold text-loss">{{ t(isBanned ? 'discord.gone_banned' : 'discord.gone') }}</p>
                     <template v-if="isOpen(channel.id, 'remove')">
-                        <p tabindex="-1" class="mt-3 outline-none" :data-place="channel.id">{{ n('discord.remove_guests', channel.guests.length) }}</p>
+                        <p tabindex="-1" class="mt-3 outline-none" :data-place="channel.id">{{ n(isBanned ? 'discord.stop_guests' : 'discord.remove_guests', channel.guests.length) }}</p>
                         <p class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
                             <button type="button" class="btn-quiet text-loss" :disabled="busy" @click="send('delete', `/account/discord/${channel.id}`)">{{ t('discord.guest_yes') }}</button>
                             <button type="button" class="link" @click="show(null, channel.id)">{{ t('discord.not_now') }}</button>

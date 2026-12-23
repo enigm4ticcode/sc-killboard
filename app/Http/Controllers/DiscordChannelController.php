@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Enums\ChannelPurpose;
 use App\Http\Requests\ChannelNameRequest;
-use App\Models\ChannelGuest;
 use App\Models\DiscordChannel;
 use App\Services\Discord\ChannelPicker;
 use App\Services\Discord\Channels;
@@ -74,12 +73,12 @@ class DiscordChannelController extends Controller
      */
     public function dismiss(Request $request, string $channel, string $guest, Invitations $invitations): RedirectResponse
     {
-        $found = ChannelGuest::query()->whereKey((int) $guest)->where('discord_channel_id', (int) $channel)
-            ->whereRelation('channel', 'user_id', $request->user()->id)->first();
+        $found = $request->user()->discordChannels()->whereNotNull('invitation')->whereKey((int) $channel)->first();
 
         if ($found !== null) {
-            $invitations->end($found);
-            $invitations->renew($found->channel);
+            // None when they have left by themselves in the meantime. They still have the link.
+            $found->guests()->whereKey((int) $guest)->get()->each($invitations->end(...));
+            $invitations->renew($found);
         }
 
         return to_route('account')->with('status', 'discord.dismissed');
