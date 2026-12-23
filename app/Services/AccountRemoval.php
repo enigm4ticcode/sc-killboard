@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
- * Deletes an account at its owner's wish.
+ * Deletes an account: at its owner's wish, or because the app knows from Windows that they are a child under 13.
  *
  * The kills stay: they are part of other people's history. The reports of the account only keep a random number in
  * common, so that false ones can still be removed together.

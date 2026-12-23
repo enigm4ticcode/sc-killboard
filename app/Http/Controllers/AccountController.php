@@ -106,7 +106,7 @@ class AccountController extends Controller
         // First, because signing out saves the user, which would bring a deleted account back.
         Auth::logout();
         $removal->remove($user);
-        $log->record(AuditAction::AccountDeleted, $user->id);
+        $log->record(AuditAction::AccountDeleted, $user->id, actorId: $user->id);
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();

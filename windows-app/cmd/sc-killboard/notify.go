@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/enigm4ticcode/sc-killboard/windows-app/frontend"
+	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/age"
 	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/api"
 	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/engine"
 )
@@ -49,6 +50,16 @@ func problemNotice(status engine.Status) (notice, bool) {
 
 	switch code := status.Problem.Code; code {
 	case engine.ProblemTerms:
+		if status.Terms.Age == age.Child {
+			text := "consent.child_text"
+			switch status.Terms.Account {
+			case engine.AccountDeleting:
+				text = "consent.child_deleting"
+			case engine.AccountDeleted:
+				text = "consent.child_deleted"
+			}
+			return notice{"problem", frontend.Text("consent.child_title"), frontend.Text(text)}, true
+		}
 		// Somebody who has never agreed sees the question in the window, which opens by itself.
 		return notice{"problem", frontend.Text("consent.title_changed"), frontend.Text("notify.problem_text")}, status.Terms.Changed
 	case engine.ProblemReconnect, engine.ProblemNameTaken, engine.ProblemLogUnknown, engine.ProblemLogNotUnderstood, engine.ProblemLogUnreadable:

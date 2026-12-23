@@ -3,7 +3,7 @@
 return [
     'title' => 'Nutzungsbedingungen',
     'description' => 'Die Nutzungsbedingungen von SC Killboard, einer kostenlosen Star-Citizen-Fansite, und ihrer Windows-App: was du teilst, faire Nutzung, Banns und Haftung.',
-    'updated' => 'Zuletzt aktualisiert: 23. Dezember 2026',
+    'updated' => 'Zuletzt aktualisiert: 24. Dezember 2026',
 
     'promise_1' => 'Kostenlos und von Spielern gemacht',
     'promise_2' => 'Deine Abschüsse sind hier öffentlich',
@@ -11,7 +11,7 @@ return [
 
     'agree' => 'Was diese Bedingungen sind',
     'agree_1' => 'Diese Bedingungen sind die Vereinbarung zwischen dir und uns. „Wir“ sind {author}, von wem SC Killboard stammt, und alle, die daran mitarbeiten oder es mit betreiben. Sie gelten für diese Website und für die App SC Killboard für Windows.',
-    'agree_2' => 'Bevor du ein Konto oder die App nutzen kannst, bitten wir dich um deine Zustimmung und halten deine Antwort fest. Du stimmst ihnen auch zu, wenn du die App herunterlädst, installierst oder benutzt. Bist du nicht einverstanden, dann lass das bitte. Lesen kann hier jeder, auch ohne Konto; dann gelten nur „Faire Nutzung“, „Keine Garantie“ und „Haftung“.',
+    'agree_2' => 'Bevor du ein Konto oder die App nutzen kannst, bitten wir dich um deine Zustimmung und halten deine Antwort fest. Du stimmst ihnen auch zu, wenn du die App herunterlädst, installierst oder benutzt. Bist du nicht einverstanden, dann lass das bitte. Lesen kann hier jeder, auch ohne Konto; dann gelten nur „Faire Nutzung“, „Keine Garantie“, „Haftung“ und „Recht und Sprache“.',
     'agree_3' => 'Du musst alt genug sein, um dort, wo du lebst, ein Discord-Konto zu haben, und mindestens 13. Bist du dort noch nicht volljährig, müssen deine Eltern oder andere Erziehungsberechtigte für dich zustimmen.',
 
     'what' => 'Was SC Killboard ist',
@@ -56,8 +56,10 @@ return [
     'ending_2' => 'Wir dürfen diese Bedingungen ändern. Das Datum oben sagt, wann wir das zuletzt getan haben. Ist eine Änderung für dich wichtig, bitten wir dich erneut um deine Zustimmung, bevor du dein Konto oder die App weiter nutzt; möchtest du das nicht, kannst du stattdessen dein Konto löschen.',
 
     'law' => 'Recht und Sprache',
-    'law_1' => 'Gibt dir das Gesetz dort, wo du lebst, Rechte, die solche Bedingungen nicht nehmen können, dann behältst du sie.',
-    'law_2' => 'Ist ein Teil dieser Bedingungen ungültig, gilt der Rest weiter.',
-    'law_3' => 'Diese Bedingungen wurden auf Englisch geschrieben und übersetzt. Weicht eine Übersetzung ab, gilt der englische Text, soweit es das Gesetz dort erlaubt, wo du lebst.',
-    'law_4' => 'Hast du eine Frage zu diesen Bedingungen? Schreib an {contact}.',
+    'law_1' => 'Für diese Bedingungen und für jeden Streit zwischen dir und uns über SC Killboard gilt das Recht des US-Bundesstaats Kalifornien.',
+    'law_2' => 'Lässt sich ein Streit zwischen dir und uns nicht schriftlich klären, können nur die Gerichte in Kalifornien darüber entscheiden, die des Bundesstaats und die des Bundes. Du und wir sind einverstanden, vor diese Gerichte zu gehen.',
+    'law_3' => 'Gibt dir das Gesetz dort, wo du lebst, Rechte, die dir solche Bedingungen nicht nehmen können, dann behältst du sie. Dazu kann das Recht gehören, dort vor Gericht zu gehen.',
+    'law_4' => 'Ist ein Teil dieser Bedingungen ungültig, gilt der Rest weiter.',
+    'law_5' => 'Diese Bedingungen wurden auf Englisch geschrieben und übersetzt. Weicht eine Übersetzung ab, gilt der englische Text, soweit es das Gesetz dort erlaubt, wo du lebst.',
+    'law_6' => 'Hast du eine Frage zu diesen Bedingungen? Schreib an {contact}.',
 ];

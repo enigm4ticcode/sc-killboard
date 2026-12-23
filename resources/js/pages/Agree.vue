@@ -45,6 +45,7 @@ async function askToDelete(): Promise<void> {
     <PageHead :title="t('agree.title')" noindex />
     <div class="panel mt-10 max-w-[46rem] md:mt-16">
         <h1>{{ t(state === 'changed' ? 'agree.title_changed' : 'agree.title') }}</h1>
+        <p v-if="state === 'changed'" class="mt-4 text-lg">{{ t('agree.changed') }}</p>
         <p class="mt-4 text-lg">{{ t('agree.text') }}</p>
         <ul class="mt-5 grid list-disc gap-3 pl-5">
             <li v-for="point in POINTS" :key="point">{{ t(`agree.${point}`) }}</li>

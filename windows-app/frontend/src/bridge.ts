@@ -2,8 +2,12 @@ import { Call, Events } from '@wailsio/runtime';
 
 /** What the Go side sends: engine.Status (internal/engine/status.go) with the mood and the version of the app. */
 export interface State {
-    /** Until they agree to the terms of use, the question is all the window shows. `changed`: they agreed to earlier ones. */
-    terms: { agreed: boolean; changed: boolean };
+    /**
+     * Until they agree to the terms of use, the question is all the window shows. `changed`: they agreed to earlier ones.
+     * `age` is what Windows says: a child under 13 cannot agree, and for a minor a parent or guardian does. `asking`: it has
+     * not said yet. `account`: what happens to the account of a child.
+     */
+    terms: { agreed: boolean; asking: boolean; changed: boolean; age: '' | 'child' | 'minor'; account: '' | 'deleting' | 'deleted' };
     mood: 'recording' | 'waiting' | 'attention';
     version: string;
     account: { state: 'disconnected' | 'linking' | 'connected'; name: string; killsUrl: string; link: { code: string } | null };

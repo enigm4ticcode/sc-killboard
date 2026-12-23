@@ -1,5 +1,8 @@
 <?php
 
+use App\Enums\AuditAction;
+use App\Models\AuditEntry;
+use App\Models\Kill;
 use App\Models\Player;
 use App\Models\User;
 use App\Services\Terms;
@@ -68,10 +71,40 @@ it('disconnects only the app that asks', function (): void {
     $this->withToken($token)->getJson('/api/app/v1/session')->assertUnauthorized();
 });
 
+it('deletes the account of a child when the app asks', function (): void {
+    $user = User::factory()->create();
+    $pilot = Player::factory()->for($user)->verified()->create();
+    $kill = Kill::factory()->create(['killer_id' => $pilot->id]);
+    $other = User::factory()->create();
+    $user->createToken('Other-PC', ['report-kills']);
+    $other->createToken('Their-PC', ['report-kills']);
+    $token = $user->createToken('Test-PC', ['report-kills'])->plainTextToken;
+
+    $this->withToken($token)->deleteJson('/api/app/v1/account')->assertNoContent();
+
+    expect(User::query()->pluck('id')->all())->toBe([$other->id])
+        ->and(PersonalAccessToken::query()->pluck('name')->all())->toBe(['Their-PC'])
+        ->and($pilot->refresh())->user_id->toBeNull()->verified_at->toBeNull()
+        ->and($kill->fresh())->not->toBeNull()
+        ->and(AuditEntry::query()->pluck('action')->all())->toBe([AuditAction::AccountDeleted]);
+
+    // The log does not show which accounts were those of children.
+    $this->app['auth']->forgetGuards();
+    $this->actingAs($other, 'web')->delete('/account');
+    [$byTheApp, $onThePage] = AuditEntry::query()->oldest('id')->get()
+        ->map(fn (AuditEntry $entry): array => [$entry->action, $entry->actor_id === $entry->account_id, $entry->details])->all();
+    expect($byTheApp)->toBe($onThePage);
+
+    // An app that has lost the answer asks again, and learns that the account is gone.
+    $this->app['auth']->forgetGuards();
+    $this->withToken($token)->deleteJson('/api/app/v1/account')->assertUnauthorized();
+});
+
 it('lets nobody in without a token of the app', function (): void {
     $this->getJson('/api/app/v1/session')->assertUnauthorized();
     $this->withToken('1|made-up')->getJson('/api/app/v1/session')->assertUnauthorized();
     $this->withToken('')->postJson('/api/app/v1/kills', [])->assertUnauthorized();
+    $this->withToken('1|made-up')->deleteJson('/api/app/v1/account')->assertUnauthorized();
 });
 
 it('does not take a browser session for a token', function (): void {

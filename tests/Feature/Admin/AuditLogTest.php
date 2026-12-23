@@ -98,7 +98,7 @@ it('keeps what happens to an account while its owner uses it, in numbers', funct
         ['channel.added', $user->id, $user->id, ['purpose' => 'kills']],
         ['channel.removed', $user->id, $user->id, ['purpose' => 'kills']],
         ['app.disconnected', $user->id, $user->id, null],
-        ['account.deleted', null, $user->id, null],
+        ['account.deleted', $user->id, $user->id, null],
     ])->and(json_encode(DB::table('audit_entries')->get()))->not->toContain('Vex')->not->toContain('Secret')
         // Nobody needs to be named who did it to their own account.
         ->and(logInWords())->toBe([

@@ -236,6 +236,13 @@ func (c *Client) Newest(ctx context.Context) (Newest, error) {
 	return newest, nil
 }
 
+// DeleteAccount deletes the account the token belongs to, and the token with it. ErrUnauthorized means that it is gone
+// already, or that the token is.
+func (c *Client) DeleteAccount(ctx context.Context, token string) error {
+	_, err := c.call(ctx, http.MethodDelete, "/account", token, nil, nil)
+	return err
+}
+
 // Revoke makes the token worthless.
 func (c *Client) Revoke(ctx context.Context, token string) error {
 	_, err := c.call(ctx, http.MethodDelete, "/session", token, nil, nil)

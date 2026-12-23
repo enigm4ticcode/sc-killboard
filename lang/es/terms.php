@@ -3,7 +3,7 @@
 return [
     'title' => 'Condiciones de uso',
     'description' => 'Las condiciones de uso de SC Killboard, un sitio de fans gratuito de Star Citizen, y de su app para Windows: qué aceptas compartir, uso justo, baneos y responsabilidad.',
-    'updated' => 'Última actualización: 23 de diciembre de 2026',
+    'updated' => 'Última actualización: 24 de diciembre de 2026',
 
     'promise_1' => 'Gratis y hecho por jugadores',
     'promise_2' => 'Tus derribos son públicos aquí',
@@ -11,7 +11,7 @@ return [
 
     'agree' => 'Qué son estas condiciones',
     'agree_1' => 'Estas condiciones son el acuerdo entre tú y nosotros. «Nosotros» somos {author}, que hace SC Killboard, y todas las personas que lo hacen o lo gestionan también. Se aplican a este sitio web y a la app SC Killboard para Windows.',
-    'agree_2' => 'Antes de que puedas usar una cuenta o la app, te pedimos que las aceptes y guardamos constancia de tu respuesta. También las aceptas al descargar, instalar o usar la app. Si no estás de acuerdo, no hagas nada de eso. Cualquiera puede consultar el sitio sin cuenta; en ese caso solo se aplican «Uso justo», «Sin garantía» y «Responsabilidad».',
+    'agree_2' => 'Antes de que puedas usar una cuenta o la app, te pedimos que las aceptes y guardamos constancia de tu respuesta. También las aceptas al descargar, instalar o usar la app. Si no estás de acuerdo, no hagas nada de eso. Cualquiera puede consultar el sitio sin cuenta; en ese caso solo se aplican «Uso justo», «Sin garantía», «Responsabilidad» y «Ley e idioma».',
     'agree_3' => 'Debes tener la edad necesaria para tener una cuenta de Discord donde vives, y al menos 13 años. Si allí aún eres menor de edad, tu madre, tu padre o quien tenga tu tutela debe aceptarlas por ti.',
 
     'what' => 'Qué es SC Killboard',
@@ -56,8 +56,10 @@ return [
     'ending_2' => 'Podemos cambiar estas condiciones. La fecha de arriba indica cuándo lo hicimos por última vez. Si un cambio es importante para ti, te pedimos que las aceptes de nuevo antes de seguir usando tu cuenta o la app; si no quieres, puedes eliminar tu cuenta.',
 
     'law' => 'Ley e idioma',
-    'law_1' => 'Si la ley del lugar donde vives te da derechos que unas condiciones como estas no pueden quitarte, los conservas.',
-    'law_2' => 'Si una parte de estas condiciones no es válida, el resto se sigue aplicando.',
-    'law_3' => 'Estas condiciones se escribieron en inglés y se tradujeron. Si una traducción es distinta, vale el texto inglés, hasta donde lo permita la ley del lugar donde vives.',
-    'law_4' => '¿Tienes alguna pregunta sobre estas condiciones? Escribe a {contact}.',
+    'law_1' => 'A estas condiciones y a cualquier conflicto entre tú y nosotros sobre SC Killboard se les aplica la ley del estado de California, Estados Unidos.',
+    'law_2' => 'Si tú y nosotros no podemos resolver un conflicto escribiéndonos, solo pueden decidirlo los tribunales estatales y federales que están en California. Tanto tú como nosotros aceptamos acudir a esos tribunales.',
+    'law_3' => 'Si la ley del lugar donde vives te da derechos que unas condiciones como estas no pueden quitarte, los conservas. Eso puede incluir el derecho a acudir a un tribunal de ese lugar.',
+    'law_4' => 'Si una parte de estas condiciones no es válida, el resto se sigue aplicando.',
+    'law_5' => 'Estas condiciones se escribieron en inglés y se tradujeron. Si una traducción es distinta, vale el texto inglés, hasta donde lo permita la ley del lugar donde vives.',
+    'law_6' => '¿Tienes alguna pregunta sobre estas condiciones? Escribe a {contact}.',
 ];

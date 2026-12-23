@@ -55,8 +55,8 @@ return [
     ],
 
     // The date of the terms of use (lang/*/terms.php, "updated"). A later date asks everybody to agree again, on the site
-    // and in the app, so move it only for a change that matters to people.
-    'terms_version' => '2026-12-23',
+    // and in the app, so move it only for a change that matters to people, and say what is new in "agree.changed".
+    'terms_version' => '2026-12-24',
 
     'ingest' => [
         'max_reports' => 50,

@@ -12,6 +12,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"github.com/enigm4ticcode/sc-killboard/windows-app/frontend"
+	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/age"
 	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/engine"
 )
 
@@ -49,12 +50,25 @@ func (s *shell) start() {
 
 	go func() {
 		application.InvokeSync(func() {}) // the tray icon needs the main loop
-		// Nothing happens before the person has agreed to the terms of use, so the question does not wait for a click.
-		if !s.hidden || !s.engine.Status().Terms.Agreed {
+		if s.hidden {
+			go s.openForTheQuestion()
+		} else {
 			go s.open(false)
 		}
 		s.paint()
 	}()
+}
+
+// openForTheQuestion opens the window of an app that started without one, when there is something to answer. Nothing happens
+// before the person has agreed to the terms of use, so the question does not wait for a click. A child has none to answer;
+// a notification tells them.
+func (s *shell) openForTheQuestion() {
+	if s.engine.WaitForAge(s.app.Context()) != nil {
+		return // the app is closing
+	}
+	if terms := s.engine.Status().Terms; !terms.Agreed && terms.Age != age.Child {
+		s.open(false)
+	}
 }
 
 // change asks paint for a new picture. The engine calls it and must not wait for the main thread, which may be
@@ -188,7 +202,7 @@ func (s *shell) open(settings bool) {
 
 // agreed takes the installer's word that the person has agreed to the terms of use. If that fails, the window asks.
 func (s *shell) agreed() {
-	if err := s.engine.AgreeToTerms(); err != nil {
+	if err := s.engine.AgreedInInstaller(); err != nil {
 		s.log.Error("the agreement to the terms cannot be saved", "error", err)
 	}
 }

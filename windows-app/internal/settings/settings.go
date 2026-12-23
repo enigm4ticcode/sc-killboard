@@ -30,6 +30,9 @@ type Settings struct {
 	// AgreedTerms is the date of the terms of use the person agreed to in this app, such as "2026-12-23". Empty means that
 	// they have not, and then the app neither reads nor sends anything.
 	AgreedTerms string `json:"agreed_terms,omitempty"`
+	// ParentAgreedTerms is the same date once a parent or guardian has agreed, for somebody who is under 18 as far as
+	// Windows knows. What Windows said is not kept.
+	ParentAgreedTerms string `json:"parent_agreed_terms,omitempty"`
 	// SetupDone means that the person has been through the first start.
 	SetupDone bool `json:"setup_done"`
 	// ToldAboutTray means that the person knows that the app goes on without its window.

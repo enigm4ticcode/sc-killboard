@@ -132,6 +132,12 @@ it('dates the terms of use as the version that everybody agrees to', function (s
         ->and(languageFile('en', 'terms')['updated'])->toBe('Last updated: '.$version->format('F j, Y'));
 })->with('locales');
 
+it('names the chapters that also count without an account as their headings do', function (string $locale): void {
+    $terms = languageFile($locale, 'terms');
+
+    expect($terms['agree_2'])->toContain($terms['fair'], $terms['guarantee'], $terms['liability'], $terms['law']);
+})->with('locales');
+
 it('names the button that somebody agrees with', function (string $locale): void {
     $texts = languageFile($locale);
 

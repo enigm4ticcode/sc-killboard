@@ -392,6 +392,38 @@ jobs:
           path: dist/*.exe
           if-no-files-found: error
 
+  # Windows tells an app the age group of the person only since Windows 11 24H2, so the job above cannot test it. A policy
+  # of Windows pretends one group after the other here. The app for ordinary PCs runs on this one too.
+  age:
+    name: The age group, on Windows 11
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    runs-on: windows-11-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: windows-app/go.mod
+          cache-dependency-path: windows-app/go.sum
+      - name: Ask for each group
+        shell: pwsh
+        working-directory: windows-app
+        env:
+          GOARCH: amd64
+        run: |
+          go test -c -o age.exe ./internal/age
+          if ($LASTEXITCODE) { exit 1 }
+          $key = 'HKLM:\SYSTEM\CurrentControlSet\Services\UserManager\Parameters'
+          # No policy, then its five groups: under 10, 10 to 12, 13 to 15, 16 to 17, 18 and more.
+          $number = 0
+          foreach ($group in 'unknown', 'child', 'child', 'minor', 'minor', 'adult') {
+            if ($number) { Set-ItemProperty $key DefaultDigitalSafetyAgeGroup $number -Type DWord }
+            $env:AGE_GROUP = $group
+            ./age.exe '-test.v'
+            if ($LASTEXITCODE) { throw "Group $number is not $group" }
+            $number++
+          }
+
   mac:
     name: Mac app (for testing)
     needs: version
