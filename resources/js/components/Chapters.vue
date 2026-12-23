@@ -5,7 +5,8 @@ import { useText } from '@/composables/useText';
 
 /**
  * A page of rules to read, such as "Legal and privacy": its name, when it changed, the three things most people come to
- * find out, each with the chapter that says it in full, and the chapters with their numbered paragraphs.
+ * find out, each with the chapter that says it in full, and the chapters with their numbered paragraphs. The slot is for
+ * what is new since the last time.
  */
 defineProps<{ texts: string; promises: string[]; chapters: [string, number][] }>();
 const page = usePage();
@@ -16,6 +17,7 @@ const { t } = useText();
     <div class="shade pt-10 pb-7 md:pt-14">
         <h1>{{ t(`${texts}.title`) }}</h1>
         <p class="mt-3">{{ t(`${texts}.updated`) }}</p>
+        <slot />
     </div>
     <ul class="promises">
         <li v-for="(chapter, index) in promises" :key="chapter" class="promise">

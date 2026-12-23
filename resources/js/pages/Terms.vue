@@ -15,11 +15,13 @@ const CHAPTERS: [string, number][] = [
     ['guarantee', 3],
     ['liability', 4],
     ['ending', 2],
-    ['law', 4],
+    ['law', 6],
 ];
 </script>
 
 <template>
     <PageHead :title="t('terms.title')" :description="t('terms.description')" />
-    <Chapters texts="terms" :promises="['what', 'sharing', 'liability']" :chapters="CHAPTERS" />
+    <Chapters texts="terms" :promises="['what', 'sharing', 'liability']" :chapters="CHAPTERS">
+        <p class="mt-3 max-w-[46rem]">{{ t('agree.changed') }}</p>
+    </Chapters>
 </template>

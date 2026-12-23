@@ -8,7 +8,7 @@
 return [
     'title' => 'Terms of use',
     'description' => 'The terms of use of SC Killboard, a free Star Citizen fan site, and of its Windows app: what you agree to share, fair use, bans, and liability.',
-    'updated' => 'Last updated: December 23, 2026',
+    'updated' => 'Last updated: December 24, 2026',
 
     'promise_1' => 'Free, and made by players',
     'promise_2' => 'Your kills are public here',
@@ -16,7 +16,7 @@ return [
 
     'agree' => 'What these terms are',
     'agree_1' => 'These terms are the agreement between you and us. “We” are {author}, the player who makes SC Killboard, and everybody who makes or runs it with them. The terms cover this website and the SC Killboard app for Windows.',
-    'agree_2' => 'We ask you to agree to them before you can use an account or the app, and we keep a record of your answer. You also agree to them by downloading, installing or using the app. If you don’t agree, please don’t do any of that. Anybody can read the board without an account; then only “Fair use”, “No guarantee” and “Liability” apply.',
+    'agree_2' => 'We ask you to agree to them before you can use an account or the app, and we keep a record of your answer. You also agree to them by downloading, installing or using the app. If you don’t agree, please don’t do any of that. Anybody can read the board without an account; then only “Fair use”, “No guarantee”, “Liability” and “Law and language” apply.',
     'agree_3' => 'You must be old enough to have a Discord account where you live, and at least 13. If you are not of age there, a parent or guardian has to agree for you.',
 
     'what' => 'What SC Killboard is',
@@ -61,8 +61,10 @@ return [
     'ending_2' => 'We may change these terms. The date at the top says when we last did. If a change matters for you, we ask you to agree again before you go on using your account or the app; if you don’t want to, you can delete your account instead.',
 
     'law' => 'Law and language',
-    'law_1' => 'If the law where you live gives you rights that terms like these cannot take away, you keep them.',
-    'law_2' => 'If one part of these terms is not valid, the rest still applies.',
-    'law_3' => 'These terms were written in English and translated. Where a translation differs, the English text counts, as far as the law where you live allows.',
-    'law_4' => 'Do you have a question about these terms? Write to {contact}.',
+    'law_1' => 'The law of the State of California, USA, applies to these terms and to any dispute between you and us about SC Killboard.',
+    'law_2' => 'If you and we cannot settle a dispute by writing to each other, only the state and federal courts in California can decide it. You and we both agree to go to those courts.',
+    'law_3' => 'If the law where you live gives you rights that terms like these cannot take away, you keep them. That can include the right to go to a court there.',
+    'law_4' => 'If one part of these terms is not valid, the rest still applies.',
+    'law_5' => 'These terms were written in English and translated. Where a translation differs, the English text counts, as far as the law where you live allows.',
+    'law_6' => 'Do you have a question about these terms? Write to {contact}.',
 ];

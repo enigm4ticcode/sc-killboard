@@ -211,8 +211,9 @@ shared. Reading the board needs neither. The terms have a date (`terms_version` 
   for three years, with a code made from the Discord account number instead of the account.
 
 To change the terms, edit `lang/*/terms.php`. For a change that matters to people, also move the date there and in
-`terms_version`: then everybody is asked again, on the site at the next page and in the app within the hour. The app's
-own date (`TermsVersion`) follows with its next release, and may be older than the site's but never newer.
+`terms_version`, and say in `agree.changed` (`lang/*/site.php`) what is new: then everybody is asked again, on the site
+at the next page and in the app within the hour. The app's own date (`TermsVersion`) follows with its next release, and
+may be older than the site's but never newer.
 
 ## Bans
 

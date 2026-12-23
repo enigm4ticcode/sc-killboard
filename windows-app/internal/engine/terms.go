@@ -7,7 +7,7 @@ import (
 
 // TermsVersion is the date of the terms of use the app asks about (config/killboard.php, terms_version). The site may
 // have later ones: it says so once the app is connected, and the app asks again.
-const TermsVersion = "2026-12-23"
+const TermsVersion = "2026-12-24"
 
 // Terms is how the person stands with the terms of use. Until they have agreed the window shows nothing but the question,
 // and the app neither reads nor sends anything.
