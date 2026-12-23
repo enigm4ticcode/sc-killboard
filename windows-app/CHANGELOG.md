@@ -10,6 +10,8 @@ numbers keep to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-23
+
 ### Added
 
 - From January 1, 2027, the app asks Windows for your age group when it starts, if your region in
@@ -19,6 +21,11 @@ numbers keep to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   your PC is connected to. If you are under 18, it asks for a parent or guardian to agree to the
   terms of use, also if you agreed before, and remembers on your PC that they did. For everybody
   else nothing changes.
+
+### Changed
+
+- The terms of use now say that the law of California applies, so the app asks you to agree once
+  more. If you live somewhere else, you keep the rights that the law there gives you.
 
 ## [0.7.0] - 2026-12-23
 

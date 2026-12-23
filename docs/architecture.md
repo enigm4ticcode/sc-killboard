@@ -211,8 +211,8 @@ shared. Reading the board needs neither. The terms have a date (`terms_version` 
   the button on the account page does: the kills stay. The site does not write down why. For somebody from 13 to 17
   the question says that a parent or guardian has to answer it, also when the box in the installer was ticked or they
   agreed before; the app remembers only that a parent has. No text may suggest to change the age in Windows: the law
-  forbids that too. The first version that asks has to be out before January 1, 2027, and to be a forced one, because
-  older ones have to ask before July 1, 2027.
+  forbids that too. Version 0.8.0 is the first that asks. It had to be out before January 1, 2027, and to be a forced
+  one, because older ones would have to ask before July 1, 2027.
 - **Between the two.** The session names the terms that apply and whether the account has agreed. If it has
   not and the person has agreed in the app, the app says so (`POST /api/app/v1/terms`). Kills from an account
   that has not agreed get `403` with `terms_required`, and wait in the app.
