@@ -79,6 +79,22 @@ export function useTime() {
         return new Intl.DateTimeFormat(page.props.locale, { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(iso));
     }
 
+    /** "December 17, 2956 at 13:42 PST", for something that is still to come: nobody waits for a second. */
+    function moment(iso: string): string {
+        return new Intl.DateTimeFormat(page.props.locale, {
+            year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZoneName: 'short',
+        }).format(new Date(iso));
+    }
+
+    /** "in 6 days", "in 3 hours", for something that is still to come. */
+    function left(iso: string): string {
+        const seconds = Math.max(60, (Date.parse(iso) - now.value) / 1000);
+        // From here on up a unit is used when it is at least one and a half: "in 36 hours" says more than "in 2 days".
+        const [unit, size] = UNITS.find(([, length]) => seconds >= length * 1.5) ?? ['minute', 60];
+
+        return new Intl.RelativeTimeFormat(page.props.locale, { numeric: 'always' }).format(Math.round(seconds / size), unit);
+    }
+
     /** "3 min. ago", for tight columns. Nothing once it is more than a day ago: the day is in the heading then. */
     function agoShort(iso: string): string {
         const seconds = secondsSince(iso);
@@ -112,5 +128,5 @@ export function useTime() {
         return new Intl.DateTimeFormat(page.props.locale, { weekday: 'long', month: 'long', day: 'numeric', year, timeZone: zone.value }).format(new Date(iso));
     }
 
-    return { ago, agoShort, clockTime, day, dayKey, dayName, exact };
+    return { ago, agoShort, clockTime, day, dayKey, dayName, exact, left, moment };
 }

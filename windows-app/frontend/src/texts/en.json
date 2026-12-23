@@ -28,6 +28,7 @@
     "notify.update_required_text": "It sends no kills until then. Update after this game and it still finds them.",
     "notify.telemetry_lost": "No telemetry from Star Citizen",
     "notify.telemetry_lost_text": "Your kills are still recorded, from Game.log alone.",
+    "notify.banned_text": "The kills you report don’t count. Click here to see how long the ban lasts.",
     "notify.problem_text": "Your kills don’t reach the board until this is fixed. Click here to see what to do.",
 
     "fatal.text": "SC Killboard can’t start. Restart your PC and try again. If that doesn’t help, download SC Killboard from the website again and install it over this one.",
@@ -90,6 +91,12 @@
     "problem.reconnect_text": "The website no longer knows this PC. Your kills are kept and sent once it is connected.",
     "problem.not_connected": "Connect to your account",
     "problem.not_connected_text": "Your browser opens. Sign in with Discord there and confirm that this PC is yours.",
+    "problem.banned": "Your account is banned",
+    "problem.banned_text": "Nothing you report counts while the ban lasts: no new kills, and no confirmations. The kills of your pilots are hidden on the website meanwhile. Bans are for false reports and for misusing the website. Do you think this one is a mistake? The website says whom to write to.",
+    "problem.pilot_banned": "This pilot is banned",
+    "problem.pilot_banned_text": "Nothing counts that anybody reports as this pilot while the ban lasts: no new kills, and no confirmations. Bans are for false reports and for misusing the website. Do you think this one is a mistake? The website says whom to write to.",
+    "problem.ban_until": "The ban ends on {time}.",
+    "problem.ban_forever": "The ban has no end.",
     "problem.game_not_found": "Star Citizen not found",
     "problem.game_not_found_text": "Choose the folder Star Citizen is installed in. It is usually “Roberts Space Industries\\StarCitizen”.",
     "problem.game_not_found_later": "Not installed yet? Once you have started the game, the app finds it by itself.",
@@ -112,6 +119,7 @@
     "action.choose": "Choose the game’s folder",
     "action.find": "Find Star Citizen",
     "action.update": "Download the update",
+    "action.website": "Open the website",
     "action.verify": "Show that it’s mine",
     "action.retry_telemetry": "Try telemetry again",
 

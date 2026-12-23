@@ -2,13 +2,16 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\AppLink;
+use App\Enums\AuditAction;
+use App\Models\DiscordChannel;
 use App\Models\Player;
+use App\Services\AccountRemoval;
+use App\Services\Audit\AuditLog;
+use App\Services\Discord\ChannelPicker;
+use App\Services\Discord\Channels;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 use Laravel\Sanctum\PersonalAccessToken;
@@ -39,36 +42,44 @@ class AccountController extends Controller
                     'connectedAt' => $token->created_at->toJSON(),
                     'lastUsedAt' => $token->last_used_at?->toJSON(),
                 ]),
+            'discord' => [
+                'isSetUp' => ChannelPicker::isSetUp(),
+                'channels' => $user->discordChannels()
+                    ->oldest('id')
+                    ->get()
+                    ->map(fn (DiscordChannel $channel): array => [
+                        'id' => $channel->id,
+                        'url' => $channel->url(),
+                        'addedAt' => $channel->created_at->toJSON(),
+                        'works' => $channel->failure === null,
+                    ]),
+                'most' => Channels::MOST,
+            ],
         ]);
     }
 
-    public function disconnectApp(Request $request, int $token): RedirectResponse
+    public function disconnectApp(Request $request, string $token, AuditLog $log): RedirectResponse
     {
-        // One that is gone already, disconnected in another tab or by the app itself, is what the visitor wanted.
-        $request->user()->tokens()->whereKey($token)->delete();
+        // One that is gone already, disconnected in another tab or by the app itself, is what the visitor wanted. A
+        // number that is too long for one becomes the largest there is, which none has.
+        if ($request->user()->tokens()->whereKey((int) $token)->delete() > 0) {
+            $log->record(AuditAction::AppDisconnected, $request->user()->id);
+        }
 
         return to_route('account')->with('status', 'app.disconnected');
     }
 
     /**
-     * Deletes the account. The kills stay: they are part of other people's history. Its reports only keep a random
-     * number in common, so that false ones can still be removed together.
+     * Deletes the account (AccountRemoval says what stays).
      */
-    public function destroy(Request $request): RedirectResponse
+    public function destroy(Request $request, AccountRemoval $removal, AuditLog $log): RedirectResponse
     {
         $user = $request->user();
 
         // First, because signing out saves the user, which would bring a deleted account back.
         Auth::logout();
-
-        DB::transaction(function () use ($user): void {
-            $user->tokens()->delete();
-            $user->players()->update(['user_id' => null, 'verified_at' => null]);
-            $user->killReports()->update(['user_id' => null, 'former_account' => (string) Str::uuid()]);
-            AppLink::query()->whereBelongsTo($user)->delete();
-            DB::table(config('session.table'))->where('user_id', $user->id)->delete();
-            $user->delete();
-        });
+        $removal->remove($user);
+        $log->record(AuditAction::AccountDeleted, $user->id);
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();

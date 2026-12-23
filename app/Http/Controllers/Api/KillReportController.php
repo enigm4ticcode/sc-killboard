@@ -7,6 +7,8 @@ use App\Http\Requests\KillReportRequest;
 use App\Services\Kills\DailyLimit;
 use App\Services\Kills\KillIngestor;
 use App\Services\Kills\PilotNameTaken;
+use App\Services\Kills\ReporterBanned;
+use App\Support\UtcTime;
 use Illuminate\Http\JsonResponse;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 
@@ -21,6 +23,8 @@ class KillReportController extends Controller
 
         try {
             return response()->json(['results' => $ingestor->ingest($request->user(), $request->validated())]);
+        } catch (ReporterBanned $exception) {
+            return $this->banned($request, $exception);
         } catch (PilotNameTaken $exception) {
             return response()->json([
                 'error' => 'name_taken',
@@ -28,5 +32,32 @@ class KillReportController extends Controller
                 'verify_url' => route('verify', ['pilot' => $exception->pilot]),
             ], 409);
         }
+    }
+
+    /**
+     * An answer the app does not ask about again: these kills count neither now nor when the ban is over. Every version
+     * of the app shows the message beside the kill, and newer ones read "ban".
+     */
+    private function banned(KillReportRequest $request, ReporterBanned $exception): JsonResponse
+    {
+        $isTheirs = $exception->ban->user_id === $request->user()->id;
+        $until = $exception->ban->ends_at;
+        $message = __('site.report.'.($isTheirs ? 'banned' : 'pilot_banned').($until === null ? '' : '_until'));
+
+        if ($until !== null) {
+            $message = strtr($message, ['{time}' => UtcTime::say($until)]);
+        }
+
+        return response()->json([
+            'results' => array_map(fn (array $kill): array => [
+                'key' => $kill['key'], 'status' => 'ignored', 'kill_url' => null, 'message' => $message,
+            ], $request->validated('kills')),
+            'ban' => [
+                'until' => $until?->toJSON(),
+                // The name when the ban is on the pilot only, and not on the account that reports.
+                'pilot' => $isTheirs ? null : $request->validated('pilot')['name'],
+                'url' => $isTheirs ? route('account') : route('legal').'#rights',
+            ],
+        ]);
     }
 }

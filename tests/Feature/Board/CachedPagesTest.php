@@ -392,6 +392,8 @@ it('takes such a ship out of the ships of the week and the leaderboard of confir
 });
 
 it('leads nobody to a ship that left the board for longer than a minute, and builds no list more often for it', function () {
+    // The seconds a busy machine takes must not count.
+    $this->freezeSecond();
     [$vex, $maru] = User::factory()->count(2)->create();
     Ship::factory()->create(['class_name' => 'RSI_Mantis']);
     $links = fn (): array => array_map(

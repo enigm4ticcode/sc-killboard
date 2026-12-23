@@ -27,6 +27,7 @@
     "notify.update_required_text": "更新之前不會傳送擊殺。等你玩完再更新，它還是找得到這些擊殺。",
     "notify.telemetry_lost": "沒有收到 Star Citizen 的遙測資料",
     "notify.telemetry_lost_text": "你的擊殺仍會記錄，只是僅依靠 Game.log。",
+    "notify.banned_text": "你回報的擊殺不列入計算。按一下這裡查看停權持續到什麼時候。",
     "notify.problem_text": "解決之前，你的擊殺不會出現在擊殺榜上。按一下這裡查看該怎麼做。",
 
     "fatal.text": "SC Killboard 無法啟動。請重新啟動電腦後再試一次。如果還是不行，請從網站重新下載 SC Killboard，直接覆蓋安裝。",
@@ -89,6 +90,12 @@
     "problem.reconnect_text": "網站不再認得這台電腦。你的擊殺會保留下來，連結後再傳送。",
     "problem.not_connected": "連結你的帳號",
     "problem.not_connected_text": "瀏覽器會自動開啟。請在那裡使用 Discord 登入，並確認這台電腦是你的。",
+    "problem.banned": "你的帳號已被停權",
+    "problem.banned_text": "停權期間，你回報的任何內容都不列入計算：新的擊殺不算，對擊殺的確認也不算。在此期間，你的飛行員的擊殺會在網站上隱藏。停權針對的是不實回報和濫用網站的行為。你認為這次停權有誤？網站上寫明了聯絡方式。",
+    "problem.pilot_banned": "這個飛行員已被停權",
+    "problem.pilot_banned_text": "停權期間，任何人以這個飛行員的身分回報的內容都不列入計算：新的擊殺不算，對擊殺的確認也不算。停權針對的是不實回報和濫用網站的行為。你認為這次停權有誤？網站上寫明了聯絡方式。",
+    "problem.ban_until": "停權將於 {time} 結束。",
+    "problem.ban_forever": "這是永久停權。",
     "problem.game_not_found": "找不到 Star Citizen",
     "problem.game_not_found_text": "請選擇 Star Citizen 的安裝資料夾。通常是「Roberts Space Industries\\StarCitizen」。",
     "problem.game_not_found_later": "還沒安裝嗎？只要啟動過一次遊戲，應用程式就會自動找到它。",
@@ -111,6 +118,7 @@
     "action.choose": "選擇遊戲資料夾",
     "action.find": "尋找 Star Citizen",
     "action.update": "下載更新",
+    "action.website": "開啟網站",
     "action.verify": "證明是我的",
     "action.retry_telemetry": "重試遙測",
 

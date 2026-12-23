@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import BanNotice from '@/components/BanNotice.vue';
 import FlashMessage from '@/components/FlashMessage.vue';
 import SiteFooter from '@/components/SiteFooter.vue';
 import SiteSearch from '@/components/SiteSearch.vue';
@@ -43,6 +44,7 @@ const showSignIn = computed(() => !page.props.auth && path.value !== '/sign-in')
         </div>
     </header>
 
+    <BanNotice v-if="page.props.auth?.ban" :until="page.props.auth.ban.until" />
     <FlashMessage />
 
     <main id="main" tabindex="-1" class="wrap flex-1 outline-none">

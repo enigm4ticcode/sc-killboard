@@ -1,9 +1,13 @@
 <?php
 
+use App\Enums\ChannelPurpose;
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\Admin;
 use App\Http\Controllers\AppPageController;
 use App\Http\Controllers\ConnectAppController;
+use App\Http\Controllers\DiscordChannelController;
 use App\Http\Controllers\DiscordSignInController;
+use App\Http\Controllers\FeedbackController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\KillController;
 use App\Http\Controllers\LeaderboardController;
@@ -37,11 +41,13 @@ Route::get('/search/suggestions', SearchSuggestionController::class)->middleware
 Route::get('/app', AppPageController::class)->name('app');
 Route::get('/legal', LegalController::class)->name('legal');
 Route::post('/preferences', PreferencesController::class)->name('preferences');
+Route::get('/feedback', [FeedbackController::class, 'show'])->name('feedback');
 
 Route::middleware('throttle:sign-in')->group(function (): void {
     Route::get('/sign-in', [DiscordSignInController::class, 'show'])->name('sign-in');
     Route::get('/sign-in/discord', [DiscordSignInController::class, 'redirect'])->name('sign-in.discord');
     Route::get('/sign-in/discord/callback', [DiscordSignInController::class, 'callback'])->name('sign-in.callback');
+    Route::get('/feedback/sign-in', [FeedbackController::class, 'signIn'])->name('feedback.sign-in');
 });
 
 Route::middleware('auth')->group(function (): void {
@@ -51,13 +57,56 @@ Route::middleware('auth')->group(function (): void {
     Route::delete('/account', [AccountController::class, 'destroy'])->name('account.destroy');
     Route::delete('/account/apps/{token}', [AccountController::class, 'disconnectApp'])->whereNumber('token')->name('account.apps.destroy');
 
+    Route::middleware('throttle:channels')->group(function (): void {
+        Route::get('/account/discord/choose', [DiscordChannelController::class, 'choose'])->middleware('not-banned')->name('account.discord.choose');
+        Route::delete('/account/discord/{channel}', [DiscordChannelController::class, 'destroy'])->whereNumber('channel')->name('account.discord.destroy');
+    });
+
+    Route::post('/feedback', [FeedbackController::class, 'store'])->middleware(['throttle:feedback', 'not-banned'])->name('feedback.store');
+
     Route::middleware('throttle:connect')->group(function (): void {
         Route::get('/connect', [ConnectAppController::class, 'show'])->name('connect');
         Route::post('/connect', [ConnectAppController::class, 'store'])->name('connect.store');
     });
 
     Route::get('/verify', [VerifyPilotController::class, 'show'])->name('verify');
-    Route::post('/verify', [VerifyPilotController::class, 'store'])->middleware('throttle:verify')->name('verify.store');
+    Route::post('/verify', [VerifyPilotController::class, 'store'])->middleware(['throttle:verify', 'not-banned'])->name('verify.store');
+});
+
+// For the people who run the site. To everybody else these addresses do not exist (OnlyAdmins). A sub-admin may look
+// people up, ban and unban them; the rest is for full admins.
+Route::middleware(['auth', 'admin', 'throttle:admin'])->prefix('admin')->group(function (): void {
+    Route::get('/', [Admin\AccountController::class, 'index'])->name('admin');
+
+    Route::prefix('accounts/{account}')->group(function (): void {
+        Route::get('/', [Admin\AccountController::class, 'show'])->name('admin.accounts.show');
+        Route::post('/ban', [Admin\AccountController::class, 'ban'])->name('admin.accounts.ban');
+        Route::delete('/ban', [Admin\AccountController::class, 'unban'])->name('admin.accounts.unban');
+    });
+
+    Route::get('/kills/{kill}', [Admin\KillController::class, 'show'])->whereNumber('kill')->name('admin.kills.show');
+});
+
+Route::middleware(['auth', 'admin:full', 'throttle:admin'])->prefix('admin')->group(function (): void {
+    Route::prefix('accounts/{account}')->group(function (): void {
+        Route::post('/sub-admin', [Admin\RoleController::class, 'store'])->name('admin.accounts.sub-admin.store');
+        Route::delete('/sub-admin', [Admin\RoleController::class, 'destroy'])->name('admin.accounts.sub-admin.destroy');
+        Route::delete('/reports', [Admin\AccountController::class, 'removeReports'])->name('admin.accounts.reports.destroy');
+        Route::delete('/suspicious-kills', [Admin\AccountController::class, 'removeSuspicious'])->name('admin.accounts.suspicious.destroy');
+    });
+
+    Route::delete('/kills/{kill}', [Admin\KillController::class, 'destroy'])->whereNumber('kill')->name('admin.kills.destroy');
+
+    Route::get('/feedback', Admin\FeedbackController::class)->name('admin.feedback');
+    Route::get('/log', Admin\LogController::class)->name('admin.log');
+
+    Route::get('/discord', [Admin\DiscordController::class, 'show'])->name('admin.discord');
+    Route::get('/discord/log/choose', [Admin\DiscordController::class, 'chooseLog'])->name('admin.discord.log.choose');
+    Route::post('/discord/feedback', [Admin\DiscordController::class, 'saveFeedback'])->name('admin.discord.feedback.store');
+    Route::post('/discord/{purpose}/test', [Admin\DiscordController::class, 'test'])
+        ->whereIn('purpose', [ChannelPurpose::Feedback, ChannelPurpose::Log])->name('admin.discord.test');
+    Route::delete('/discord/{purpose}', [Admin\DiscordController::class, 'destroy'])
+        ->whereIn('purpose', [ChannelPurpose::Feedback, ChannelPurpose::Log])->name('admin.discord.destroy');
 });
 
 // Addresses of the old site that people may have bookmarked.

@@ -55,6 +55,8 @@ export interface Problem {
     code: string;
     url: string;
     optional: boolean;
+    /** When it ends by itself, or null: the end of a ban. */
+    until?: string | null;
 }
 
 /** The methods of Bridge in cmd/sc-killboard/bridge.go. None of them returns anything; the state tells the result. */

@@ -6,6 +6,7 @@ use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Response;
+use Inertia\Testing\AssertableInertia;
 use Inertia\Testing\AssertableInertia as Page;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\User as DiscordUser;
@@ -104,15 +105,15 @@ it('recognizes the account on the next one', function (): void {
     expect(User::query()->sole())->id->toBe($user->id)->name->toBe('sample.vex');
 });
 
-it('does not let a banned account in', function (): void {
-    $user = User::factory()->create(['discord_id' => '200000000000000001', 'name' => 'Old Name']);
-    $user->forceFill(['banned_at' => now()])->save();
+it('lets a banned person in, so that every page can tell them of the ban', function (): void {
+    $user = User::factory()->create(['discord_id' => '200000000000000001']);
+    $user->forceFill(['banned_at' => now(), 'banned_until' => now()->addDays(3)])->save();
     Socialite::fake('discord', discordUser());
 
-    $this->get('/sign-in/discord/callback?code=x')->assertRedirect(route('sign-in'))->assertSessionHas('error', 'sign_in.banned');
+    $this->get('/sign-in/discord/callback?code=x')->assertRedirect();
 
-    $this->assertGuest();
-    expect(User::query()->sole()->name)->toBe('Old Name');
+    $this->assertAuthenticatedAs($user);
+    $this->get('/kills')->assertInertia(fn (AssertableInertia $page) => $page->where('auth.ban.until', $user->fresh()->banned_until->toJSON()));
 });
 
 it('returns to the PC that was being connected', function (): void {

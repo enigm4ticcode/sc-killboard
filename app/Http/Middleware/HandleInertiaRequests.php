@@ -67,10 +67,15 @@ class HandleInertiaRequests extends Middleware
     }
 
     /**
-     * @return array{name: string, avatar: string|null}|null
+     * @return array{name: string, avatar: string|null, isAdmin?: true, ban?: array{until: string|null}}|null
      */
     private static function viewer(?User $user): ?array
     {
-        return $user === null ? null : ['name' => $user->name, 'avatar' => $user->avatar];
+        return $user === null ? null : [
+            'name' => $user->name,
+            'avatar' => $user->avatar,
+            ...($user->admin_role !== null ? ['isAdmin' => true] : []),
+            ...($user->isBanned() ? ['ban' => ['until' => $user->banned_until?->toJSON()]] : []),
+        ];
     }
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/api"
@@ -115,7 +116,7 @@ func (e *Engine) connected(token, accountName string) {
 	e.endLink()
 	e.token, e.revoked = token, false
 	e.session = api.Session{Account: api.Account{Name: accountName}}
-	e.nameTaken, e.updateRequired = nil, nil
+	e.nameTaken, e.updateRequired, e.pilotBan = nil, nil, nil
 	e.mu.Unlock()
 
 	e.log.Info("connected to the site")
@@ -131,7 +132,7 @@ func (e *Engine) Disconnect(ctx context.Context) error {
 	token := e.token
 	e.endLink()
 	e.token, e.revoked, e.linkExpired = "", false, false
-	e.session, e.nameTaken = api.Session{}, nil
+	e.session, e.nameTaken, e.pilotBan = api.Session{}, nil, nil
 	e.mu.Unlock()
 	e.change()
 
@@ -257,16 +258,33 @@ func (e *Engine) send(ctx context.Context, reports []api.Report) ([]api.Result, 
 		return nil, errStillForced
 	}
 
-	results, err := e.api.SendKills(ctx, token, reports)
-	if errors.Is(err, api.ErrUnauthorized) {
-		e.mu.Lock()
-		if e.token == token {
-			e.revoked = true
-		}
-		e.mu.Unlock()
+	results, ban, err := e.api.SendKills(ctx, token, reports)
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	switch {
+	case e.token != token: // connected to another account in the meantime
+	case errors.Is(err, api.ErrUnauthorized):
+		e.revoked = true
+	case err == nil:
+		e.learnBan(ban, reports[0].Pilot.Name)
 	}
 
 	return results, err
+}
+
+// learnBan keeps what an answer about kills of this pilot says about bans. e.mu is held.
+func (e *Engine) learnBan(ban *api.Ban, pilot string) {
+	switch {
+	case ban == nil:
+		e.session.Ban = nil
+		if e.pilotBan != nil && strings.EqualFold(e.pilotBan.Pilot, pilot) {
+			e.pilotBan = nil
+		}
+	case ban.Pilot == "":
+		e.session.Ban = ban
+	default:
+		e.pilotBan = ban
+	}
 }
 
 // answered learns from what the site said about kills.

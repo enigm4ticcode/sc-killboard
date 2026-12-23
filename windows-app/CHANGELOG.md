@@ -10,6 +10,14 @@ numbers keep to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-23
+
+### Added
+
+- When your account or your pilot is banned from the board, the app says so, and until when. A
+  notification tells you once. Kills reported during a ban don't count, and the website hides the
+  pilot's kills until the ban is over.
+
 ## [0.6.1] - 2026-12-22
 
 ### Changed
@@ -151,7 +159,8 @@ and are sent after the update.
 - The app gives way to the game, so that it keeps its use of the processor and of memory low
   while the game runs.
 
-[Unreleased]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.6.1...HEAD
+[Unreleased]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.6.2...HEAD
+[0.6.2]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.6.1...windows-v0.6.2
 [0.6.1]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.6.0...windows-v0.6.1
 [0.6.0]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.5.0...windows-v0.6.0
 [0.5.0]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.4.0...windows-v0.5.0

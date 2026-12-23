@@ -27,6 +27,7 @@
     "notify.update_required_text": "D’ici là, il n’envoie aucun kill. Mets-le à jour quand tu auras fini de jouer : il les retrouvera quand même.",
     "notify.telemetry_lost": "Pas de télémétrie de Star Citizen",
     "notify.telemetry_lost_text": "Tes kills sont toujours enregistrés, à partir de Game.log seul.",
+    "notify.banned_text": "Les kills que tu signales ne comptent pas. Clique ici pour voir combien de temps dure le ban.",
     "notify.problem_text": "Tant que ce n’est pas réglé, tes kills n’arrivent pas sur le killboard. Clique ici pour voir quoi faire.",
 
     "fatal.text": "SC Killboard ne peut pas démarrer. Redémarre ton PC et réessaie. Si ça ne suffit pas, télécharge de nouveau SC Killboard depuis le site et installe-le par-dessus cette version.",
@@ -89,6 +90,12 @@
     "problem.reconnect_text": "Le site ne reconnaît plus ce PC. Tes kills sont conservés et envoyés dès qu’il est associé.",
     "problem.not_connected": "Associe-le à ton compte",
     "problem.not_connected_text": "Ton navigateur s’ouvre. Connecte-toi avec Discord et confirme que ce PC est le tien.",
+    "problem.banned": "Ton compte est banni",
+    "problem.banned_text": "Tant que le ban dure, rien de ce que tu signales ne compte : ni nouveaux kills, ni confirmations. Pendant ce temps, les kills de tes pilotes sont masqués sur le site. Les bans visent les faux signalements et l’utilisation abusive du site. Tu penses que celui-ci est une erreur ? Le site indique à qui écrire.",
+    "problem.pilot_banned": "Ce pilote est banni",
+    "problem.pilot_banned_text": "Tant que le ban dure, rien de ce qui est signalé avec ce pilote ne compte, peu importe par qui : ni nouveaux kills, ni confirmations. Les bans visent les faux signalements et l’utilisation abusive du site. Tu penses que celui-ci est une erreur ? Le site indique à qui écrire.",
+    "problem.ban_until": "Le ban prend fin le {time}.",
+    "problem.ban_forever": "Le ban est définitif.",
     "problem.game_not_found": "Star Citizen est introuvable",
     "problem.game_not_found_text": "Choisis le dossier où Star Citizen est installé. C’est en général « Roberts Space Industries\\StarCitizen ».",
     "problem.game_not_found_later": "Pas encore installé ? Dès que tu auras lancé le jeu une fois, l’appli le trouvera toute seule.",
@@ -111,6 +118,7 @@
     "action.choose": "Choisir le dossier du jeu",
     "action.find": "Chercher Star Citizen",
     "action.update": "Télécharger la mise à jour",
+    "action.website": "Ouvrir le site",
     "action.verify": "Montrer que c’est le mien",
     "action.retry_telemetry": "Réessayer la télémétrie",
 

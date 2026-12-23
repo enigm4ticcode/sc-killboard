@@ -3,6 +3,7 @@
 namespace App\Services\Kills;
 
 use App\Enums\ReporterRole;
+use App\Models\Ban;
 use App\Models\Kill;
 use App\Models\KillReport;
 use App\Models\Player;
@@ -85,6 +86,8 @@ class Pilots
         }
 
         $player->update(['user_id' => $user->id, 'verified_at' => now()]);
+        // From now on a ban of the account that had the pilot hides only what that account itself had reported.
+        Ban::query()->where('player_id', $player->id)->where('user_id', '!=', $user->id)->update(['is_taken_over' => true]);
 
         return $player;
     }
@@ -126,7 +129,7 @@ class Pilots
      */
     public function learn(string $environment, string $gameId, Player $player, bool $confirmed): array
     {
-        $known = PlayerGameId::query()->with('player')->firstOrCreate(
+        $known = PlayerGameId::query()->with('player.user')->firstOrCreate(
             ['environment' => $environment, 'game_id' => $gameId],
             ['player_id' => $player->id, 'confirmed_at' => $confirmed ? now() : null],
         );
@@ -216,8 +219,9 @@ class Pilots
     }
 
     /**
-     * A number another account's app confirmed stays theirs, unless only this pilot is verified. The same
-     * account may move its number to a new name: that is a renamed pilot.
+     * A number another account's app confirmed stays theirs, unless only this pilot is verified, or the other account
+     * is banned: it could have read the number in its own log. The same account may move its number to a new name: that
+     * is a renamed pilot.
      */
     private function mayReplace(PlayerGameId $known, Player $player): bool
     {
@@ -229,6 +233,6 @@ class Pilots
 
         return $holder->user_id === null
             || $holder->user_id === $player->user_id
-            || ($player->verified_at !== null && $holder->verified_at === null);
+            || ($player->verified_at !== null && ($holder->verified_at === null || $holder->user?->isBanned() === true));
     }
 }

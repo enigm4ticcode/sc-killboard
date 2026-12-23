@@ -27,6 +27,7 @@
     "notify.update_required_text": "Hasta entonces no envía derribos. Actualízalo cuando termines de jugar y los encontrará igualmente.",
     "notify.telemetry_lost": "Sin telemetría de Star Citizen",
     "notify.telemetry_lost_text": "Tus derribos se siguen registrando, solo con Game.log.",
+    "notify.banned_text": "Los derribos que notificas no cuentan. Haz clic aquí para ver cuánto dura el baneo.",
     "notify.problem_text": "Hasta que se resuelva, tus derribos no llegan al killboard. Haz clic aquí para ver qué hacer.",
 
     "fatal.text": "SC Killboard no puede iniciarse. Reinicia tu PC y vuelve a intentarlo. Si eso no ayuda, descarga SC Killboard otra vez desde el sitio web e instálalo encima de esta versión.",
@@ -89,6 +90,12 @@
     "problem.reconnect_text": "El sitio web ya no reconoce este PC. Tus derribos se guardan y se envían en cuanto esté conectado.",
     "problem.not_connected": "Conéctalo a tu cuenta",
     "problem.not_connected_text": "Se abrirá tu navegador. Inicia sesión allí con Discord y confirma que este PC es tuyo.",
+    "problem.banned": "Tu cuenta está baneada",
+    "problem.banned_text": "Mientras dure el baneo, no cuenta nada de lo que notifiques: ni derribos nuevos ni confirmaciones. Mientras tanto, los derribos de tus pilotos están ocultos en el sitio web. Los baneos son por notificaciones falsas y por el uso indebido del sitio web. ¿Crees que este es un error? El sitio web indica a quién escribir.",
+    "problem.pilot_banned": "Este piloto está baneado",
+    "problem.pilot_banned_text": "Mientras dure el baneo, no cuenta nada de lo que se notifique con este piloto, lo haga quien lo haga: ni derribos nuevos ni confirmaciones. Los baneos son por notificaciones falsas y por el uso indebido del sitio web. ¿Crees que este es un error? El sitio web indica a quién escribir.",
+    "problem.ban_until": "El baneo termina el {time}.",
+    "problem.ban_forever": "El baneo es para siempre.",
     "problem.game_not_found": "No se encuentra Star Citizen",
     "problem.game_not_found_text": "Elige la carpeta en la que está instalado Star Citizen. Suele ser «Roberts Space Industries\\StarCitizen».",
     "problem.game_not_found_later": "¿Aún no lo has instalado? En cuanto inicies el juego una vez, la app lo encontrará sola.",
@@ -111,6 +118,7 @@
     "action.choose": "Elegir la carpeta del juego",
     "action.find": "Buscar Star Citizen",
     "action.update": "Descargar la actualización",
+    "action.website": "Abrir el sitio web",
     "action.verify": "Demostrar que es mío",
     "action.retry_telemetry": "Probar la telemetría otra vez",
 

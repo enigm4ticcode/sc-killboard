@@ -21,6 +21,7 @@ it('tells the app about its account', function (): void {
             'minimum_version' => '1.1.0',
             'latest' => ['version' => '1.4.0', 'url' => 'https://example.com/app.exe'],
             'kills_url' => route('account'),
+            'ban' => null,
             'log_only' => false,
         ]);
 });

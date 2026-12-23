@@ -27,6 +27,7 @@
     "notify.update_required_text": "更新之前不会发送击杀。等你玩完再更新，它仍然能找到这些击杀。",
     "notify.telemetry_lost": "没有收到 Star Citizen 的遥测数据",
     "notify.telemetry_lost_text": "你的击杀仍会记录，只是仅依靠 Game.log。",
+    "notify.banned_text": "你上报的击杀不计入。点击这里查看封禁持续到什么时候。",
     "notify.problem_text": "解决之前，你的击杀不会出现在击杀榜上。点击这里查看该怎么做。",
 
     "fatal.text": "SC Killboard 无法启动。请重启电脑后再试。如果还是不行，请从网站重新下载 SC Killboard，直接覆盖安装。",
@@ -89,6 +90,12 @@
     "problem.reconnect_text": "网站不再识别这台电脑。你的击杀会保留下来，连接后再发送。",
     "problem.not_connected": "连接你的账号",
     "problem.not_connected_text": "浏览器会自动打开。请在那里使用 Discord 登录，并确认这台电脑是你的。",
+    "problem.banned": "你的账号已被封禁",
+    "problem.banned_text": "封禁期间，你上报的任何内容都不计入：新的击杀不计入，对击杀的确认也不计入。在此期间，你的飞行员的击杀会在网站上隐藏。封禁针对的是虚假上报和滥用网站的行为。你认为这次封禁有误？网站上写明了联系方式。",
+    "problem.pilot_banned": "这个飞行员已被封禁",
+    "problem.pilot_banned_text": "封禁期间，任何人以这个飞行员的身份上报的内容都不计入：新的击杀不计入，对击杀的确认也不计入。封禁针对的是虚假上报和滥用网站的行为。你认为这次封禁有误？网站上写明了联系方式。",
+    "problem.ban_until": "封禁将于 {time} 结束。",
+    "problem.ban_forever": "这是永久封禁。",
     "problem.game_not_found": "未找到 Star Citizen",
     "problem.game_not_found_text": "请选择 Star Citizen 的安装文件夹。通常是“Roberts Space Industries\\StarCitizen”。",
     "problem.game_not_found_later": "还没有安装？只要启动过一次游戏，应用就会自动找到它。",
@@ -111,6 +118,7 @@
     "action.choose": "选择游戏文件夹",
     "action.find": "查找 Star Citizen",
     "action.update": "下载更新",
+    "action.website": "打开网站",
     "action.verify": "证明是我的",
     "action.retry_telemetry": "重试遥测",
 

@@ -38,6 +38,7 @@ type board struct {
 	approved bool
 	expired  bool
 	logOnly  bool                             // the site has switched telemetry off for everybody
+	ban      map[string]any                   // the ban on the account; nil when there is none
 	refuse   func(w http.ResponseWriter) bool // answers /kills instead of the board when it returns true
 	newest   map[string]any                   // the answer about the versions; nil answers 503
 	kills    map[string]api.Kill
@@ -78,7 +79,7 @@ func newBoard(t *testing.T) *board {
 		reply(w, 200, map[string]any{
 			"account": map[string]any{"name": "Sample"}, "pilots": []any{map[string]any{"name": "sample_vex", "verified": true}},
 			"minimum_version": "0.1.0", "latest": map[string]any{"version": "1.10.0", "url": b.URL + "/app"}, "kills_url": b.URL + "/players/Sample_Vex",
-			"log_only": b.logOnly,
+			"log_only": b.logOnly, "ban": b.ban,
 		})
 	}))
 	routes.HandleFunc("POST /api/app/v1/kills", b.private(func(w http.ResponseWriter, r *http.Request) {
@@ -579,6 +580,71 @@ func TestProblemsWithTheSite(t *testing.T) {
 	p.until(t, "sent after connecting again", allSent)
 	if got := len(b.recorded()); got != 4 {
 		t.Fatalf("%d kills on the board, want 4", got)
+	}
+}
+
+func TestABanIsShownUntilItIsOver(t *testing.T) {
+	b := newBoard(t)
+	p := startPC(t, b, nil)
+	log := install(t, p, "LIVE")
+	write(t, log, evening(fakegame.Version5, "sc-alpha-5.0.0"))
+	if err := p.SetGameLogPath(p.root); err != nil {
+		t.Fatal(err)
+	}
+	p.connect(t, b)
+	kill := func(n string) {
+		write(t, log, fakegame.Line(time.Now(), fakegame.Destroyed(victim(n), fakegame.Maru.ID, "Combat", fakegame.Vex)))
+	}
+	// What the site answers during a ban: it is done with these kills.
+	ignore := func(ban map[string]any) {
+		b.set(func() {
+			b.refuse = func(w http.ResponseWriter) bool {
+				var results []any
+				for _, report := range p.queue.Waiting() {
+					results = append(results, map[string]any{"key": report.Kill.Key, "status": api.StatusIgnored, "kill_url": nil, "message": "You are banned."})
+				}
+				reply(w, 200, map[string]any{"results": results, "ban": ban})
+				return true
+			}
+		})
+	}
+	notBanned := func(s Status) bool {
+		return s.Problem == nil || s.Problem.Code != ProblemBanned && s.Problem.Code != ProblemPilotBanned
+	}
+
+	// The site says it when it is asked about the account, long before the next kill.
+	end := time.Now().Add(time.Hour)
+	b.set(func() { b.ban = map[string]any{"until": end, "url": b.URL + "/account"} })
+	p.Retry()
+	if got := p.untilProblem(t, ProblemBanned).Problem; got.Optional || got.URL != b.URL+"/account" || got.Until == nil || !got.Until.Equal(end) {
+		t.Fatalf("got %+v", got)
+	}
+	// It was taken back.
+	b.set(func() { b.ban = nil })
+	p.Retry()
+	p.until(t, "no ban any more", notBanned)
+
+	// The answer about a kill says it as well, and the kill does not wait for the end of the ban.
+	ignore(map[string]any{"until": time.Now().Add(400 * time.Millisecond), "pilot": nil, "url": b.URL + "/account"})
+	kill("01")
+	if got := p.until(t, "banned with a kill", func(s Status) bool { return !notBanned(s) && len(s.Kills) == 1 && allSent(s) }); got.Kills[0].Status != api.StatusIgnored || got.Kills[0].Message == "" {
+		t.Fatalf("got %+v", got.Kills[0])
+	}
+	p.until(t, "over by itself", notBanned)
+
+	// A ban on the pilot, which another account has.
+	ignore(map[string]any{"until": nil, "pilot": "sample_vex", "url": b.URL + "/legal"})
+	kill("02")
+	if got := p.untilProblem(t, ProblemPilotBanned).Problem; got.Until != nil || got.URL != b.URL+"/legal" {
+		t.Fatalf("got %+v", got)
+	}
+	// What the site says about the account is no news about the pilot. The next kill that counts is.
+	p.Retry()
+	b.set(func() { b.refuse = nil })
+	kill("03")
+	p.until(t, "the pilot counts again", func(s Status) bool { return notBanned(s) && len(s.Kills) == 3 && allSent(s) })
+	if got := len(b.recorded()); got != 1 {
+		t.Fatalf("%d kills on the board, want 1", got)
 	}
 }
 

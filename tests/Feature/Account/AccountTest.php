@@ -73,6 +73,11 @@ it('says that an app is disconnected when it was already', function (): void {
     }
 });
 
+it('takes a number that is too long for an app for one that is gone', function (): void {
+    $this->actingAs(User::factory()->create())->delete('/account/apps/'.str_repeat('9', 20))
+        ->assertRedirect(route('account'))->assertSessionHas('status', 'app.disconnected');
+});
+
 it('does not disconnect an app of somebody else', function (): void {
     $token = User::factory()->create()->createToken('Other-PC', ['report-kills'])->accessToken;
 

@@ -50,6 +50,8 @@ func problemNotice(status engine.Status) (notice, bool) {
 	switch code := status.Problem.Code; code {
 	case engine.ProblemReconnect, engine.ProblemNameTaken, engine.ProblemLogUnknown, engine.ProblemLogNotUnderstood, engine.ProblemLogUnreadable:
 		return notice{"problem", frontend.Text("problem." + code), frontend.Text("notify.problem_text")}, true
+	case engine.ProblemBanned, engine.ProblemPilotBanned:
+		return notice{"problem", frontend.Text("problem." + code), frontend.Text("notify.banned_text")}, true
 	default:
 		// The rest is no loss, or passes by itself. The game may be missing only because its drive is slower than the
 		// start of Windows.

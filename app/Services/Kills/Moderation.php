@@ -2,8 +2,10 @@
 
 namespace App\Services\Kills;
 
+use App\Enums\AuditAction;
+use App\Enums\BanLength;
 use App\Enums\KillStanding;
-use App\Models\AppLink;
+use App\Jobs\FinishCleanUp;
 use App\Models\Kill;
 use App\Models\KillReport;
 use App\Models\PlaceSighting;
@@ -11,19 +13,23 @@ use App\Models\Player;
 use App\Models\PlayerGameId;
 use App\Models\Ship;
 use App\Models\User;
+use App\Services\Audit\AuditLog;
 use App\Services\Board;
 use App\Services\Pictures\Pictures;
 use App\Services\Sitemap;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
+use Illuminate\Support\LazyCollection;
 
 /**
  * What the owner of the site does when a person cheats, or asks to be taken off the board.
  */
 class Moderation
 {
+    /** Reports taken back while somebody waits for the page. The rest of a long list follows in the background. */
+    private const int AT_ONCE = 200;
+
     public function __construct(
         private readonly KillMerger $merger,
         private readonly Pilots $pilots,
@@ -31,6 +37,8 @@ class Moderation
         private readonly Board $board,
         private readonly Pictures $pictures,
         private readonly Sitemap $sitemap,
+        private readonly AuditLog $log,
+        private readonly Bans $bans,
     ) {}
 
     /**
@@ -40,9 +48,7 @@ class Moderation
      */
     public function reportsOfTheSameAccount(KillReport $report): Builder
     {
-        return $report->user_id !== null
-            ? KillReport::query()->where('user_id', $report->user_id)
-            : KillReport::query()->where('former_account', $report->former_account ?? '');
+        return ReportingAccount::behind($report)->reports();
     }
 
     /**
@@ -56,6 +62,86 @@ class Moderation
      */
     public function removeReports(KillReport $report): int
     {
+        $account = ReportingAccount::behind($report);
+        $reports = $account->reports()->count();
+        $kills = $this->remove($account->reports()->with('kill')->lazyById());
+
+        $this->forgetPlaces($account);
+        $this->log->record(AuditAction::ReportsRemoved, $account->userId, ['reports' => $reports, 'kills' => $kills]);
+
+        return $kills;
+    }
+
+    /**
+     * The same for somebody who waits for a page: what fits is taken back at once, and the rest in the background.
+     *
+     * @param  int  $adminId  who does it, for the log
+     * @return array{reports: int, kills: int, left: int}
+     */
+    public function removeReportsSoon(ReportingAccount $account, int $adminId): array
+    {
+        $ids = $account->reports()->orderBy('id')->limit(self::AT_ONCE)->pluck('id');
+        $kills = $this->remove(KillReport::query()->whereKey($ids)->with('kill')->lazyById());
+        $left = $account->reports()->count();
+
+        if ($left === 0) {
+            $this->forgetPlaces($account);
+        } else {
+            // The last one is the last to go, and leads to the others even when the account is deleted in between.
+            FinishCleanUp::dispatch($adminId, $account->key(), lastReportId: $account->reports()->max('id'));
+        }
+
+        if ($ids->isNotEmpty()) {
+            $this->log->record(AuditAction::ReportsRemoved, $account->userId, ['reports' => $ids->count(), 'kills' => $kills], $adminId);
+        }
+
+        return ['reports' => $ids->count(), 'kills' => $kills, 'left' => $left];
+    }
+
+    /**
+     * Takes whole kills off the board, with every report about them, whoever sent it. The other kills of the same
+     * pilots are judged again.
+     *
+     * The newest go first: whether a kill is suspicious depends on the ones before it, so what is left of a long list
+     * for the background stays as it was.
+     *
+     * @param  Collection<int, int>  $killIds  the newest first
+     * @param  int  $adminId  who does it, for the log
+     * @param  int|null  $accountId  whose kills they are, for the log
+     * @return array{kills: int, left: int}
+     */
+    public function removeKillsSoon(Collection $killIds, int $adminId, ?int $accountId = null): array
+    {
+        $now = $killIds->take(self::AT_ONCE);
+        $later = $killIds->slice(self::AT_ONCE)->values();
+
+        // In one go for each kill: a kill that loses one of its reports is another kill until it loses the last.
+        $kills = $this->remove(LazyCollection::make(function () use ($now) {
+            foreach ($now->chunk(100) as $some) {
+                yield from KillReport::query()->whereIn('kill_id', $some)->with('kill')->orderBy('kill_id')->orderBy('id')->get();
+            }
+        }));
+
+        if ($later->isNotEmpty()) {
+            FinishCleanUp::dispatch($adminId, $accountId === null ? null : (string) $accountId, $later->all());
+        }
+
+        if ($kills > 0) {
+            $details = ['kills' => $kills, ...($killIds->count() === 1 ? ['kill' => (int) $killIds->first()] : [])];
+            $this->log->record(AuditAction::KillsRemoved, $accountId, $details, $adminId);
+        }
+
+        return ['kills' => $kills, 'left' => $later->count()];
+    }
+
+    /**
+     * Deletes reports, and the kills that nobody else has reported.
+     *
+     * @param  LazyCollection<int, KillReport>  $reports  with their kill
+     * @return int how many kills disappeared
+     */
+    private function remove(LazyCollection $reports): int
+    {
         // The pilots and places whose pages change: those of every kill as it was, and as it is when it stays, and
         // those of the kills that are suspicious or no longer suspicious because of it. Noted on the way, because the
         // kills can be very many, and told to the board only when everything is stored: a page read before that would
@@ -63,7 +149,7 @@ class Moderation
         $pilots = collect();
         $places = collect();
 
-        [$removed, $hasLeft, $players, $copies] = DB::transaction(function () use ($report, $pilots, $places): array {
+        [$removed, $hasLeft, $players, $copies] = DB::transaction(function () use ($reports, $pilots, $places): array {
             $removed = 0;
             // Whether a ship that stays is off the board now.
             $hasLeft = false;
@@ -77,7 +163,7 @@ class Moderation
                 $places->put("{$changed->system}/{$changed->place}", [$changed->system, $changed->place]);
             };
 
-            $this->reportsOfTheSameAccount($report)->with('kill')->lazyById()->each(
+            $reports->each(
                 function (KillReport $report) use (&$removed, &$gone, &$hasLeft, $players, $ships, $places, $note): void {
                     $kill = $report->kill;
                     $players->push($report->killer_id, $kill->killer_id, $kill->victim_id);
@@ -113,8 +199,6 @@ class Moderation
                 array_map($note, $this->standings->judgeAgain(...$span));
             }
 
-            PlaceSighting::query()->where('user_id', $report->user_id)->delete();
-
             return [$removed, $hasLeft, $players, $this->deleteUnused($players, $ships)];
         });
 
@@ -127,46 +211,56 @@ class Moderation
     }
 
     /**
-     * Ends all access of an account and gives back its pilots. Its kills stay. So does the account itself, or its
-     * owner could simply sign in again, but of the person only the number at Discord that keeps them out.
+     * What an account whose reports are taken back said about the names of places is as doubtful.
      */
-    public function ban(User $user): void
+    private function forgetPlaces(ReportingAccount $account): void
     {
-        DB::transaction(function () use ($user): void {
-            $user->forceFill([
-                'name' => 'Banned account',
-                'avatar' => null,
-                'rsi_code' => null,
-                'banned_at' => now(),
-                'remember_token' => Str::random(60),
-            ])->save();
-            $user->tokens()->delete();
-            $user->players->each($this->release(...));
-            AppLink::query()->whereBelongsTo($user)->delete();
-            DB::table(config('session.table'))->where('user_id', $user->id)->delete();
-        });
+        if ($account->userId !== null) {
+            PlaceSighting::query()->where('user_id', $account->userId)->delete();
+        }
     }
 
     /**
-     * Lets a banned person sign in again. Their name and picture come back with that, their pilots when their app
-     * reports the next kill, and the app has to be connected anew.
+     * From now on nothing counts that this account reports, or anybody else as one of its pilots, and the kills of
+     * these pilots are hidden (Bans). They are back when the ban is over. The person can still sign in, and reads there
+     * and in the app when that is.
+     *
+     * Of somebody who is banned already, it changes how long.
+     */
+    public function ban(User $user, BanLength $length = BanLength::Forever): void
+    {
+        $this->bans->put($user, $length->until());
+        $this->board->refreshKillsOf($this->bans->pilotsHeld($user));
+        $this->log->record(AuditAction::AccountBanned, $user->id, ['length' => $length->value]);
+    }
+
+    /**
+     * Takes a ban back. The kills it had hidden are back at once.
      */
     public function unban(User $user): void
     {
-        $user->forceFill(['banned_at' => null])->save();
+        $pilots = $this->bans->pilotsHeld($user);
+        $this->bans->takeBack($user);
+        $this->board->refreshKillsOf($pilots);
+        $this->log->record(AuditAction::AccountUnbanned, $user->id);
     }
 
     /**
-     * Makes a pilot nobody's, with no game number, as if their app had never reported anything. Their kills stay.
+     * Makes a pilot nobody's, with no game number, as if their app had never reported anything. Their kills stay. A
+     * ban of the account that had the pilot is no longer on the pilot, and hides none of these kills any more.
      */
     public function release(Player $player): void
     {
+        $account = $player->user_id;
+
         DB::transaction(function () use ($player): void {
             $this->pilots->forgetNumbers($player);
+            $this->bans->letGo($player);
             $player->update(['user_id' => null, 'verified_at' => null]);
         });
 
-        $this->board->refresh(pilots: [$player->id]);
+        $this->board->refreshKillsOf([$player->id]);
+        $this->log->record(AuditAction::PilotReleased, $account, ['pilot' => $player->id]);
     }
 
     /**
@@ -178,6 +272,7 @@ class Moderation
     public function anonymize(Player $player): void
     {
         $copy = $player->picture_hash;
+        $account = $player->user_id;
 
         $player->forceFill([
             'removed_key' => Player::removedKey($player->name),
@@ -193,6 +288,7 @@ class Moderation
         $this->pictures->discard(Pictures::PILOTS, $copy);
         $this->board->refresh(pilots: [$player->id]);
         $this->sitemap->refresh();
+        $this->log->record(AuditAction::PilotRemoved, $account, ['pilot' => $player->id]);
     }
 
     /**

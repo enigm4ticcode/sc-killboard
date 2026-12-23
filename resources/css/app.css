@@ -960,6 +960,13 @@
         color: var(--on-arc);
         font-weight: 600;
     }
+    .kill-tag.is-banned {
+        border-color: var(--loss);
+        background: rgb(64 10 18 / 0.92);
+        color: var(--loss);
+        font-size: 1rem;
+        font-weight: 600;
+    }
     .kill-tag > svg {
         display: inline-block;
         width: 0.8em;

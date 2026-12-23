@@ -99,7 +99,8 @@ class Standings
     public function judgeAgain(string $environment, int $killerId, CarbonInterface $from, CarbonInterface $to, ?Kill $changed = null): array
     {
         // A second more on both sides, because the database compares these without their milliseconds.
-        $rows = Kill::query()->onTheBoard()
+        // With the kills that a ban hides: they are judged as ever, so that they come back as what they are.
+        $rows = Kill::query()->isKill()
             ->whereIn('environment', in_array($environment, Kill::REAL_SERVERS, true) ? Kill::REAL_SERVERS : [$environment])
             ->where('killer_id', $killerId)
             ->whereBetween('destroyed_at', [$from->copy()->subSeconds(self::DAY + 1), $to->copy()->addSeconds(self::DAY + 1)])

@@ -37,14 +37,23 @@ export function shipName(shipClass: string): string {
     return shipClass.replaceAll('_', ' ');
 }
 
+/** The PC knows better how its own language writes a time, such as British English. */
+function locale(): string {
+    const { language } = spoken.value;
+
+    return navigator.language.split('-')[0] === language.split('-')[0] ? navigator.language : language;
+}
+
+/** A moment to come, with its day and its time. */
+export function moment(at: string): string {
+    return new Date(at).toLocaleString(locale(), { dateStyle: 'long', timeStyle: 'short' });
+}
+
 /** The time of today's kills and of those of the last hours, also after midnight, and the day of older ones. */
 export function when(at: string): string {
     const date = new Date(at);
     const now = new Date();
     const recent = date.toDateString() === now.toDateString() || now.getTime() - date.getTime() < 12 * 3600_000;
-    const { language } = spoken.value;
-    // The PC knows better how its own language writes a time, such as British English.
-    const locale = navigator.language.split('-')[0] === language.split('-')[0] ? navigator.language : language;
 
-    return date.toLocaleString(locale, recent ? { hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'short' });
+    return date.toLocaleString(locale(), recent ? { hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'short' });
 }

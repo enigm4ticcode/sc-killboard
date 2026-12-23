@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\KillStanding;
 use App\Enums\ShipKind;
+use App\Models\Ban;
 use App\Models\Kill;
 use App\Models\Organization;
 use App\Models\Player;
@@ -28,13 +29,14 @@ use Illuminate\Support\Facades\DB;
  * Feeds hold every kill, test servers included (they carry a label). Every number counts the real servers only, and
  * comes as two: all kills, and the confirmed ones among them. The lists of an entity's page and of the front page count
  * all kills, like the totals beside them. Only the leaderboards are split: one of unconfirmed kills and one of
- * confirmed kills, with suspicious ones on neither. A ship its credited pilot blew up from its own controls is no kill (KillStanding::AtControls): nothing here
- * lists, counts or finds it, which is why every question starts from the kills that are onTheBoard().
+ * confirmed kills, with suspicious ones on neither. A ship its credited pilot blew up from its own controls is no kill
+ * (KillStanding::AtControls), and the kills of a banned pilot are hidden until the ban is over: nothing here lists,
+ * counts or finds them, which is why every question starts from the kills that are onTheBoard().
  */
 class Board
 {
     /** Relations Present::kill() reads; loading them up front keeps the number of queries the same for any page size. */
-    private const array KILL_RELATIONS = [
+    public const array KILL_RELATIONS = [
         'killer.organization', 'victim.organization', 'ship.baseShip', 'ship.listedAs', 'killerShip.baseShip', 'killerShip.listedAs',
     ];
 
@@ -54,7 +56,7 @@ class Board
      * What every key starts with. The number goes up whenever the form of a stored answer changes, so that one from
      * before a deploy is never read as if it had the new form.
      */
-    private const string KEPT = 'board.2.';
+    private const string KEPT = 'board.3.';
 
     private const string FRONT_KEY = self::KEPT.'front';
 
@@ -91,12 +93,15 @@ class Board
     /** Many times what the game has; a report can name anything. */
     private const int SYSTEMS = 100;
 
+    /** Victims whose pages follow at once when somebody is banned. An admin waits for it; the others' follow by themselves. */
+    private const int VICTIMS_TOLD = 500;
+
     private const int SEARCHED_PLACES = 2000;
 
     /** One for the top of the empty front page and six for the row under it. */
     private const int SHOWCASED_SHIPS = 7;
 
-    public function __construct(private readonly PlaceCatalog $places) {}
+    public function __construct(private readonly PlaceCatalog $places, private readonly Sitemap $sitemap) {}
 
     /**
      * The newest kills of the whole board, for the home page and the kills page. Only the first page
@@ -321,22 +326,64 @@ class Board
     /**
      * What is known about one pilot: how much they destroyed and lost, what they destroyed most, with which ships and
      * where. Kept like the facts of an organization, but forgotten when one of the pilot's kills or losses is recorded
-     * or changes (refresh): a pilot looks at these numbers right after a fight.
+     * or changes (refresh): a pilot looks at these numbers right after a fight. The ban is kept with them, and with
+     * its end, so that the page never says "banned" beside the kills, or shows none without a reason.
      *
-     * @return array{tally: array{kills: array{total: int, confirmed: int}, losses: array{total: int, confirmed: int}}, marks: list<array{ship: array<string, mixed>, count: int}>, flown: list<array{ship: array<string, mixed>, count: int}>, places: list<array{system: string|null, place: string, url: string|null, kills: int}>}
+     * @return array{ban: array{isProven: bool}|null, banEnds: int|null, tally: array{kills: array{total: int, confirmed: int}, losses: array{total: int, confirmed: int}}, marks: list<array{ship: array<string, mixed>, count: int}>, flown: list<array{ship: array<string, mixed>, count: int}>, places: list<array{system: string|null, place: string, url: string|null, kills: int}>}
      */
     public function pilotFacts(Player $player): array
+    {
+        $facts = $this->keptFactsOf($player);
+
+        if ($facts['banEnds'] !== null && $facts['banEnds'] <= now()->getTimestamp()) {
+            // The ban has ended by itself since. Nobody said so here, and the list of kills is up to date much sooner.
+            $this->refresh(pilots: [$player->id]);
+            $facts = $this->keptFactsOf($player);
+        }
+
+        return $facts;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function keptFactsOf(Player $player): array
     {
         return $this->keepFresh(self::pilotKey($player->id), function () use ($player): array {
             $kills = fn (): Builder => $this->reportedKills('all')->where('killer_id', $player->id);
 
             return [
+                ...self::banOn($player),
                 'tally' => ['kills' => self::score($kills()), 'losses' => self::score($this->reportedKills('all')->where('victim_id', $player->id))],
                 'marks' => $this->shipCounts($kills(), self::PILOT_MARKS),
                 'flown' => $this->shipCounts($kills()->whereNotNull('killer_ship_id'), self::SIDE_LIST, 'killer_ship_id'),
                 'places' => $this->rankedPlaces($kills, self::SIDE_LIST),
             ];
         });
+    }
+
+    /**
+     * The ban that hides this pilot's kills, or null, and when it ends, if it does. "isProven" is whether the banned
+     * account had shown the pilot to be its own. If not, the pilot can be somebody else's, whom the page then tells how
+     * to get it back; and when no kill is hidden, because the false ones were removed, nothing is said of the ban.
+     * Neither is it of a pilot whom another account has verified since, nor of one who was taken off the board.
+     *
+     * @return array{ban: array{isProven: bool}|null, banEnds: int|null}
+     */
+    private static function banOn(Player $player): array
+    {
+        $bans = $player->removed_key !== null ? collect()
+            : Ban::query()->current()->where('player_id', $player->id)->where('is_taken_over', false)->get();
+        $isProven = $bans->contains('is_proven', true);
+
+        if ($bans->isEmpty() || (! $isProven && ! Kill::query()->isKill()->where('killer_id', $player->id)->exists())) {
+            return ['ban' => null, 'banEnds' => null];
+        }
+
+        return [
+            'ban' => ['isProven' => $isProven],
+            'banEnds' => $bans->contains('ends_at', null) ? null : $bans->max('ends_at')->getTimestamp(),
+        ];
     }
 
     /**
@@ -362,7 +409,7 @@ class Board
      */
     public function organizationFacts(Organization $organization): array
     {
-        return $this->keepFresh(self::KEPT."organization.{$organization->id}", function () use ($organization): array {
+        return $this->keepFresh(self::organizationKey($organization->id), function () use ($organization): array {
             $members = $this->membersOf($organization);
             $kills = fn (): Builder => $this->reportedKills('all')->whereIn('killer_id', $members);
 
@@ -598,6 +645,35 @@ class Board
         foreach (array_unique($keys) as $key) {
             $this->cache()->forget($key);
         }
+    }
+
+    /**
+     * Shows to the next visitor that all kills of these pilots are gone or back, because a ban has begun or is taken
+     * back: on their pages, on those of the pilots they destroyed ships of, of their organizations and of the places.
+     * The lists that are expensive follow within a minute, as for every kill that leaves the board (refresh).
+     *
+     * When a ban ends by itself nobody says so here, and every page follows with its own time.
+     *
+     * @param  list<int>  $pilots
+     */
+    public function refreshKillsOf(array $pilots): void
+    {
+        if ($pilots === []) {
+            return;
+        }
+
+        $kills = fn (): Builder => Kill::query()->isKill()->whereIn('killer_id', $pilots);
+        $places = $kills()->select('system', 'place')->distinct()->toBase()->get()->map(fn (object $row): array => [$row->system, $row->place]);
+        $victims = $kills()->whereNotNull('victim_id')->distinct()->limit(self::VICTIMS_TOLD)->pluck('victim_id');
+
+        $this->refresh(pilots: [...$pilots, ...$victims], places: $places, killsAreGone: true);
+
+        foreach (Player::query()->whereKey($pilots)->whereNotNull('organization_id')->distinct()->pluck('organization_id') as $organizationId) {
+            $this->cache()->forget(self::organizationKey($organizationId));
+        }
+
+        // A place can be on the board with these kills only.
+        $this->sitemap->refresh();
     }
 
     /**
@@ -1049,6 +1125,11 @@ class Board
     private static function pilotKey(int $playerId): string
     {
         return self::KEPT."pilot.{$playerId}";
+    }
+
+    private static function organizationKey(int $organizationId): string
+    {
+        return self::KEPT."organization.{$organizationId}";
     }
 
     private static function placeKey(string $system, ?string $place): string

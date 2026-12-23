@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\AuditAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AppLinkRequest;
 use App\Http\Requests\AppLinkTokenRequest;
 use App\Models\AppLink;
+use App\Services\Audit\AuditLog;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -53,11 +55,11 @@ class AppLinkController extends Controller
         ], 201);
     }
 
-    public function token(AppLinkTokenRequest $request): JsonResponse
+    public function token(AppLinkTokenRequest $request, AuditLog $log): JsonResponse
     {
         $hash = hash('sha256', $request->validated('device_code'));
 
-        return DB::transaction(function () use ($hash): JsonResponse {
+        return DB::transaction(function () use ($hash, $log): JsonResponse {
             $link = AppLink::query()
                 ->with('user')
                 ->where('device_code_hash', $hash)
@@ -77,6 +79,7 @@ class AppLinkController extends Controller
             $token = $link->user->createToken($link->device_name, ['report-kills']);
             // From now on this token is good only together with the signature of the PC that asked for it.
             $token->accessToken->forceFill(['public_key' => $link->public_key])->save();
+            $log->record(AuditAction::AppConnected, $link->user->id);
 
             return response()->json([
                 'status' => 'connected',

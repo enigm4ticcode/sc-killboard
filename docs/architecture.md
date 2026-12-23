@@ -10,17 +10,19 @@ A few words first. The game is Star Citizen. The app is the Windows tray app in
 [`windows-app/`](../windows-app/). A report is what one app sends about one destroyed ship. A
 kill is what the site makes of all the reports about the same ship. A pilot is a name in the
 game; an account is a person who signed in with Discord. One account can report as several
-pilots.
+pilots. A webhook is an address of Discord's: whoever knows it can post in one channel, and can
+read nothing there.
 
 ## The parts
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| Website | [`routes/web.php`](../routes/web.php), [`app/Http/Controllers/`](../app/Http/Controllers/), [`resources/js/`](../resources/js/) | The feed, pilots, organizations, ships, places, rankings, search, the account page and the page that connects an app. Laravel 13 with Vue 3 pages through Inertia 3. Pages are rendered on the server first, by a small Node process. Sign-in is with Discord. |
+| Website | [`routes/web.php`](../routes/web.php), [`app/Http/Controllers/`](../app/Http/Controllers/), [`resources/js/`](../resources/js/) | The feed, pilots, organizations, ships, places, rankings, search, the account page, the page that connects an app and the feedback page. Laravel 13 with Vue 3 pages through Inertia 3. Pages are rendered on the server first, by a small Node process. Sign-in is with Discord. |
+| Admin pages | [`routes/web.php`](../routes/web.php), [`app/Http/Controllers/Admin/`](../app/Http/Controllers/Admin/), [`resources/js/pages/admin/`](../resources/js/pages/admin/) | Under `/admin`, for the people who run the site: accounts and kills, bans, feedback, the log and the site's own channels in Discord. For everybody else who is signed in they do not exist. |
 | The app's API | [`routes/app-api.php`](../routes/app-api.php), [`app/Http/Controllers/Api/`](../app/Http/Controllers/Api/) | Six routes under `/api/app/v1`, private to the Windows app: connect a PC, fetch its token, ask for the newest app, read or end the session, and send kills. There is no public API. |
 | Small public answers | [`routes/stateless.php`](../routes/stateless.php) | `/live` (which version of the board's first page is the newest), ship pictures, the sitemaps and the health checks. No session and no cookies. |
 | Windows app | [`windows-app/`](../windows-app/) | Written in Go. Reads `Game.log` and, while the game runs, the game's telemetry on the same PC. Sends each finished kill to the site. The window is a small Vue page drawn by WebView2 (Wails 3). |
-| Background work | [`routes/console.php`](../routes/console.php), [`app/Jobs/`](../app/Jobs/), [`app/Console/Commands/`](../app/Console/Commands/) | A queue worker and a scheduler: ships, places, pilots' profiles and pictures, the newest app release, the game's server status, backups and clean-up. |
+| Background work | [`routes/console.php`](../routes/console.php), [`app/Jobs/`](../app/Jobs/), [`app/Console/Commands/`](../app/Console/Commands/) | A queue worker and a scheduler: ships, places, pilots' profiles and pictures, the newest app release, the game's server status, what goes to Discord, backups and clean-up. |
 | Database | [`database/migrations/`](../database/migrations/) | Postgres. It holds the data, and also the sessions, the queue, the shared cache and the ship pictures. |
 
 In production one machine on Fly.io runs everything
@@ -45,7 +47,7 @@ are kept in Cloudflare R2.
                repository, SHA-256 checked
                                                 queue worker and scheduler
                                                 server-side rendering (Node, 127.0.0.1)
-                                                    |
+                                                    |     `--> Discord: kills, feedback, log
                                                     v
                                                 Postgres (Fly Managed Postgres)
                                                 Cloudflare R2: backups, pilot pictures
@@ -111,7 +113,8 @@ are kept in Cloudflare R2.
    against its rule ([`KillReportRequest`](../app/Http/Requests/KillReportRequest.php)). When the
    site asks the app to send the rest later, the app keeps it and does.
 8. **The ingestor records the reports.** [`KillIngestor`](../app/Services/Kills/KillIngestor.php)
-   applies every rule of the board again: nothing the app says is taken on trust. The pilot in
+   looks first whether a ban is in the way ("Bans", below); then nothing is stored. It applies
+   every rule of the board again: nothing the app says is taken on trust. The pilot in
    the report becomes the account's pilot when nobody has it yet; an account may have five
    pilots that are not verified. A pilot that belongs to another account is refused with a link
    to the page that verifies pilots ([`Pilots`](../app/Services/Kills/Pilots.php)), and so is a
@@ -131,7 +134,8 @@ are kept in Cloudflare R2.
     refreshes the cached data of the pages that changed. Open pages ask `/live` every 30 seconds
     for the version of the board's first page and reload their list only when it changed
     ([`useLive.ts`](../resources/js/composables/useLive.ts)). The feeds list every kill on the
-    board, those of test servers with a label.
+    board, those of test servers with a label. When the player has chosen channels in Discord,
+    their own new kills go there too ("What goes to Discord", below).
 
 Everything the pages count comes from the servers `LIVE` and `HOTFIX`
 ([`Kill`](../app/Models/Kill.php)):
@@ -179,6 +183,142 @@ Nobody types a password into the app. The person approves a short code in the br
 The account page lists the connected PCs, with when each was connected and last used, and can
 disconnect each one. The app's own "Disconnect" deletes what it keeps and asks the site to
 delete the token (`DELETE /api/app/v1/session`).
+
+## Bans
+
+A ban is for somebody who makes kills up or misuses the site. It is on an account and on its
+pilots ([`Bans`](../app/Services/Kills/Bans.php),
+[`Moderation`](../app/Services/Kills/Moderation.php)), and lasts from one day to a year, or for
+good ([`BanLength`](../app/Enums/BanLength.php)). An admin sets it on the page of the account, or
+a command does (`accounts:ban`).
+
+The table `bans` keeps what a ban holds: a row for the account, and one for each pilot it has when
+the ban begins, with the number that the pilot's own app had sent. A pilot that was taken off the
+board at the person's wish is held too. Each row has its beginning and its end, or none when the ban
+is for good, and a code made from the person's number at Discord, which finds them again when they
+delete the account and sign in anew. It stays as it is whoever gets the pilot or the number later. For the pages, the account itself has the ban that lasts now (`banned_at`, `banned_until`).
+
+- **What it stops.** Nothing counts that the account reports, and nothing that another account
+  reports as a pilot with the same name and the same number. So a banned person can neither add a
+  kill nor confirm one, with a second account either. The person can verify no pilot, choose no
+  channel in Discord and send no feedback
+  ([`NotWhileBanned`](../app/Http/Middleware/NotWhileBanned.php)).
+- **What it hides.** The kills of the banned pilots, whoever reported them: from every list, number,
+  leaderboard and search, and their own pages answer "not found". Nothing is written into the kills.
+  Every question the pages ask starts from the kills that are on the board
+  ([`Kill::notHidden()`](../app/Models/Kill.php)), and that looks at `bans`, so they are back the
+  moment the ban ends, however it ends. Pages that are kept follow within minutes; when a ban ends
+  by itself, the lists for search engines can take two hours. The ships the pilots lost stay: those
+  are the kills of others. What others report about a banned pilot is stored and is there after the
+  ban; the app that sent it gets no address for the kill until then. Hidden kills are judged like all
+  others, and the admins see them. When somebody else shows that the pilot is theirs, only what the
+  banned account itself had reported as this pilot stays hidden (`is_taken_over` in `bans`).
+  `pilots:release` shows all of the pilot's kills again.
+- **What the pilot's page says.** "Banned", and that the kills are hidden while the ban lasts; not
+  until when. A name that nobody has verified can be somebody else's, whom the banned account had
+  wronged. The page of such a pilot says that an account that reported as the pilot is banned, and
+  leads to the page where the owner can verify the pilot. The label goes when another account has
+  verified the pilot. A pilot who was taken off the board has none, and neither has one that nobody
+  has verified once the false kills are removed: then nothing is hidden
+  ([`Board::pilotFacts()`](../app/Services/Board.php)).
+- **When only the name or only the number is the same.** That can be somebody the banned account
+  had wronged: anybody can report under a name that nobody has claimed, or with a number they have
+  read in their own log. The site answers as for every pilot that belongs to another account
+  (`409`), and the app does not say that there is a ban; the pilot's page does. The app keeps the
+  kills. Whoever then shows on their RSI profile that the pilot is theirs can go on with it, unless
+  the banned account had shown the same. Whoever had the number confirmed before is not asked. It
+  can also be the banned person under a new name, so the log says it to the admins
+  (`pilot.from_banned`), for as long as the rows in `bans` are there. `pilots:release` takes a pilot out of a ban.
+- **What it leaves.** The connected PCs stay connected. The person can sign in, look at everything,
+  connect and disconnect PCs, stop the posts in Discord and delete the account. Every page tells them
+  of the ban and when it ends ([`BanNotice.vue`](../resources/js/components/BanNotice.vue)). A ban
+  takes the admin pages away from an admin.
+- **What the app hears.** `POST /api/app/v1/kills` answers `200`. Each kill is "ignored", with a
+  message that names the ban, so that the app does not send it again. Beside `results` stands
+  `ban`: `until`, the end or null when there is none; `pilot`, the pilot's name when the ban is on
+  another account that has this pilot, else null; and `url`, the page that says more.
+  `GET /api/app/v1/session` has a `ban` with `until` and `url`, or null, so that the app knows it
+  before the next kill. The app shows it as the problem `banned` or `pilot_banned` until the ban
+  is over, and with one notification
+  ([`internal/engine/engine.go`](../windows-app/internal/engine/engine.go)). Older versions
+  of the app show only the message beside each kill.
+- **How it ends.** By itself, or when somebody takes it back (`accounts:unban`). A new length for
+  somebody who is banned counts from that moment. What happened during the ban does not count
+  afterwards either, when the app sends it only then: the rows in `bans` stay until no kill from
+  that time can be reported any more. A ban that was taken back covers nothing. If another account's
+  verified pilot has reported with the banned pilot's number in the meantime, the number stays with
+  that pilot until an admin releases it (`pilots:release`); the log has it.
+- **When the person deletes the account.** The number at Discord, the pilots with their game
+  numbers, and the link from the reports to the account stay until the ban is over, or it would
+  end with a new sign-in. The name, the picture, the PCs and everything else go at once, and the
+  rest within a day after the ban is over
+  ([`AccountRemoval`](../app/Services/AccountRemoval.php)). A ban for good keeps it for good.
+  Whoever signs in again before that has the old account back, with the ban.
+
+## What goes to Discord
+
+The site posts in Discord through webhooks; it has no bot
+([`app/Services/Discord/`](../app/Services/Discord/)). Each message is in the language of the page
+on which the channel was chosen.
+
+- **A player's kills.** On the account page a player chooses one of their servers and a channel in
+  it, on a page of Discord's own (OAuth, with the scope `webhook.incoming`). Discord sends people
+  back only to addresses it was told of, so the answer comes to the address of the sign-in,
+  `/sign-in/discord/callback`. A random state in the session tells the two apart
+  ([`ChannelPicker`](../app/Services/Discord/ChannelPicker.php)). Discord makes a webhook for the
+  channel, the site posts a first message and keeps the webhook: five for each account at most.
+  From then on every new kill that the player's own app reports is posted there, with links to the
+  kill, the pilots, their organizations, the ships and the place
+  ([`KillMessage`](../app/Services/Discord/KillMessage.php)). A kill that only others credit to the
+  pilot is not, and neither is one that is over an hour old.
+- **Feedback.** Anybody can open `/feedback`, and whoever is signed in can send a problem or an
+  idea. It is stored first. Then it becomes a thread of its own in the owner's forum, with the
+  person's name and number at Discord, their account, their pilots, the page they came from, their
+  browser and the version of their app
+  ([`FeedbackMessage`](../app/Services/Discord/FeedbackMessage.php)). When Discord does not take
+  the text, because of a link in it for example, the thread is opened without it and points to the
+  admin page.
+- **The log**, which the next section describes, goes to a channel of the owner's
+  ([`LogMessage`](../app/Services/Discord/LogMessage.php)). Accounts are in it by number, with a
+  link to their admin page, those of the admins too.
+
+A full admin sets up the two channels of the site at `/admin/discord` (README, "Admin pages,
+feedback and the log"). The admin pages show feedback and the log without them too. Feedback waits
+until there is a forum that works and is posted then; a new channel for the log starts with what
+happens from then on.
+
+All requests to Discord go through [`DiscordApi`](../app/Services/Discord/DiscordApi.php). While
+Discord is away or asks everybody here to slow down, the site asks it nothing. Kills are tried again
+for three hours, after which they are no news any more. A webhook that Discord no longer knows is
+not used again, and the account page or the admin page says so. Stopping deletes a webhook in
+Discord too when Discord made it for the site; one that somebody made by hand is theirs.
+
+## The admin pages and the log
+
+There are two roles ([`AdminRole`](../app/Enums/AdminRole.php)):
+
+| | Full admin | Sub-admin |
+| --- | --- | --- |
+| Look up accounts and kills | yes | yes |
+| Ban an account that is no admin's, change how long, take the ban back | yes | yes |
+| Take back what an account reported, or remove kills | yes | no |
+| Make and remove sub-admins, on the page of the account | yes | no |
+| Read the feedback and the whole log, and choose the site's channels in Discord | yes | no |
+| Is made with | the command `accounts:admin` only | a full admin's button |
+
+[`OnlyAdmins`](../app/Http/Middleware/OnlyAdmins.php) guards every page under `/admin`. Whoever is
+signed in and has no role, or not the role a page needs, gets "not found". An admin must have come
+from Discord in this session, at most 12 hours ago; otherwise the page sends them there first. A
+long list of reports or kills takes a while to remove, so a first part goes at once and the rest
+follows in the background ([`FinishCleanUp`](../app/Jobs/FinishCleanUp.php)).
+
+The log ([`AuditLog`](../app/Services/Audit/AuditLog.php)) keeps what happened to accounts and what
+the people who run the site did: accounts created, deleted, banned and unbanned, admins made, removed
+and signed in, PCs connected and disconnected, pilots verified, released and removed, reports and
+kills removed, feedback sent, and channels chosen and taken back
+([`AuditAction`](../app/Enums/AuditAction.php)). What a command did is in it as well. It holds the
+numbers of accounts, pilots and kills and no names; the admin pages look the names of accounts up
+when somebody reads it, so a deleted account has none.
 
 ## How the app stays up to date
 
@@ -242,8 +382,9 @@ used for a place only when two accounts reported it
 
 ## Background work
 
-The queue worker runs the jobs in [`app/Jobs/`](../app/Jobs/) from two queues, `default` and
-`profiles`. The scheduler runs what [`routes/console.php`](../routes/console.php) lists:
+The queue worker runs the jobs in [`app/Jobs/`](../app/Jobs/) from three queues, in this order:
+`default`, `discord` (everything that is posted there) and `profiles`, which can be many. The
+scheduler runs what [`routes/console.php`](../routes/console.php) lists:
 
 | What | How often |
 | --- | --- |
@@ -254,22 +395,31 @@ The queue worker runs the jobs in [`app/Jobs/`](../app/Jobs/) from two queues, `
 | The game's server status from RSI's status page | Every 5 minutes |
 | The newest app release from GitHub, and a copy of its installer when there is none yet | Every 10 minutes |
 | Pilot pictures that wait for a copy (`pictures:catch-up`) | Every minute, while there are any |
+| Feedback and the log for the owner's channels in Discord | Every minute, while something waits and there is a channel for it |
+| Entries of the log older than a year | Daily at 04:05 |
+| Bans that are over, and what was kept for them of deleted accounts | Daily at 04:15 |
 | Expired links, cache entries, failed jobs older than 14 days, ended sessions, expired page data | Daily, hourly or every 5 minutes |
 
 Pages and the app's API never wait for GitHub, the wikis or RSI's status page: jobs ask them,
-and requests read the last answer. Two requests do ask another site while the person waits:
-signing in asks Discord, and verifying a pilot asks RSI for that pilot's profile.
+and requests read the last answer. A few requests do ask another site while the person waits:
+signing in and choosing a channel ask Discord, so does an admin who saves or tests a channel of the
+site, and verifying a pilot asks RSI for that pilot's profile.
 
 ## Where data is kept
 
 - **Postgres**: pilots, ships, places, kills and reports, accounts, connected apps, sessions, the
-  queue, the shared cache (rate limits, locks, the newest release) and the ship pictures.
+  queue, the shared cache (rate limits, locks, the newest release) and the ship pictures. The
+  webhooks of chosen channels (`discord_channels`, their secret half encrypted) stay until somebody
+  stops the posts or deletes the account, feedback (`feedback`) until the person deletes the
+  account, and the log (`audit_entries`) for a year.
 - **The machine's disk**: the data of the pages, cached for a short time
   (`KILLBOARD_CACHE_STORE`, [`config/killboard.php`](../config/killboard.php)), and ship pictures
   already served once.
 - **Cloudflare R2**: copies of the database in a private bucket, and pilot pictures and the app's
   installers in a public one (README, "Backups", "Pilot pictures" and "Installers for the
   Microsoft Store").
+- **Discord**: what was posted there. It stays when the posts are stopped and when an account is
+  deleted; whoever runs the channel can delete it.
 - **On the player's PC**: `settings.json` and `queue.json` in `%APPDATA%\SC Killboard`; the app's
   log, the window's browser data and downloaded updates in `%LOCALAPPDATA%\SC Killboard`; the
   token and the PC's key in Windows' Credential Manager.
@@ -279,7 +429,9 @@ signing in asks Discord, and verifying a pilot asks RSI for that pilot's profile
 The site speaks English, German, Spanish, French, Korean, Russian, Ukrainian and Chinese in
 simplified and traditional characters. Every text is in `lang/<language>/site.php`, for `en`,
 `de`, `es`, `fr`, `ko`, `ru`, `uk`, `zh-CN` and `zh-TW` ([`lang/`](../lang/)), and
-[`config/killboard.php`](../config/killboard.php) lists them under `locales`.
+[`config/killboard.php`](../config/killboard.php) lists them under `locales`. The texts of the admin
+pages, and of what the site posts in the owner's own channels, are beside it in `admin.php`; only the
+admin pages hand them to a browser ([`AdminText`](../app/Support/AdminText.php)).
 [`SetLocale`](../app/Http/Middleware/SetLocale.php) uses the language the visitor chose, kept in
 a cookie for a year, else the best match for the browser's languages, else English.
 [`HandleInertiaRequests`](../app/Http/Middleware/HandleInertiaRequests.php) hands a page the
@@ -300,17 +452,19 @@ in their languages, when a text is missing, or when a text names a button by ano
 | --- | --- |
 | [`routes/`](../routes/) | `web.php` (pages), `app-api.php` (the app's API), `stateless.php` (small public answers), `console.php` (the schedule) |
 | [`bootstrap/app.php`](../bootstrap/app.php) | Middleware order, the forgery check, error pages |
-| [`app/Http/Controllers/`](../app/Http/Controllers/) | Pages; `Api/` holds the app's API |
+| [`app/Http/Controllers/`](../app/Http/Controllers/) | Pages; `Api/` holds the app's API, `Admin/` the admin pages |
 | [`app/Http/Requests/`](../app/Http/Requests/) | The rules every request body is checked against |
-| [`app/Http/Middleware/`](../app/Http/Middleware/) | Security headers, the PC's signature, the visitor's address, sessions only when needed, language |
+| [`app/Http/Middleware/`](../app/Http/Middleware/) | Security headers, the PC's signature, the visitor's address, sessions only when needed, language, who may open the admin pages, what somebody who is banned cannot do |
 | [`app/Providers/RateLimitServiceProvider.php`](../app/Providers/RateLimitServiceProvider.php) | Every rate limit |
-| [`app/Services/Kills/`](../app/Services/Kills/) | Reports to kills: ingestor, merger, standings, pilots, moderation, suspicious accounts |
+| [`app/Services/Kills/`](../app/Services/Kills/) | Reports to kills: ingestor, merger, standings, pilots, bans, moderation, suspicious accounts |
+| [`app/Services/Discord/`](../app/Services/Discord/) | Channels in Discord: choosing one, its webhook, and the messages with kills, feedback and the log |
+| [`app/Services/Audit/`](../app/Services/Audit/), [`AccountRemoval.php`](../app/Services/AccountRemoval.php) | The log and its words, and deleting an account |
 | [`app/Services/Board.php`](../app/Services/Board.php) | Everything the public pages read |
 | [`app/Services/Ships/`](../app/Services/Ships/), [`Places/`](../app/Services/Places/), [`Rsi/`](../app/Services/Rsi/), [`Pictures/`](../app/Services/Pictures/), [`Backups/`](../app/Services/Backups/) | Data from other sites, pictures and backups |
-| [`app/Console/Commands/`](../app/Console/Commands/) | Commands for the owner: list the accounts with the most suspicious kills, remove false reports, ban an account and take that back, release or remove a pilot, back up and restore |
+| [`app/Console/Commands/`](../app/Console/Commands/) | Commands for the owner: list the accounts with the most suspicious kills, remove false reports, ban an account and take that back, make an admin, release or remove a pilot, back up and restore |
 | [`config/killboard.php`](../config/killboard.php) | The killboard's own settings and limits; nothing secret |
 | [`database/`](../database/) | Migrations, factories, seeders and `data/ships.json` |
-| [`lang/`](../lang/) | The site's texts in nine languages |
+| [`lang/`](../lang/) | The site's texts in nine languages, `admin.php` those of the admin pages |
 | [`resources/js/`](../resources/js/) | The Vue pages, components and layout |
 | [`resources/views/app.blade.php`](../resources/views/app.blade.php) | The one HTML page around them |
 | [`Dockerfile`](../Dockerfile), [`docker/`](../docker/), [`fly.toml`](../fly.toml) | The production image, its processes and the Fly.io machine |
