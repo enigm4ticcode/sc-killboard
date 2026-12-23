@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useForm } from '@inertiajs/vue3';
+import { useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import PageHead from '@/components/PageHead.vue';
 import StepList from '@/components/StepList.vue';
@@ -8,6 +8,7 @@ import { useText } from '@/composables/useText';
 
 const props = defineProps<{ pilot: string | null; code: string; profileUrl: string; verified: string[] }>();
 const { t } = useText();
+const page = usePage();
 const form = useForm({ pilot: props.pilot ?? '' });
 
 const { state: copy, copy: copyText } = useCopy();
@@ -33,7 +34,8 @@ async function copyCode(): Promise<void> {
         <p class="mt-4 max-w-[40rem] text-lg">{{ t('verify.intro') }}</p>
         <p v-if="verified.length" class="mt-4 max-w-[40rem] font-semibold">{{ t('verify.already', { names: verified.join(', ') }) }}</p>
     </div>
-    <StepList :steps="steps" :current="current" class="max-w-[46rem]">
+    <p v-if="page.props.auth?.ban" class="panel max-w-[46rem] text-lg">{{ t('flash.banned') }}</p>
+    <StepList v-else :steps="steps" :current="current" class="max-w-[46rem]">
         <template #copy>
             <p class="cut mb-5 w-fit max-w-full bg-field px-4 py-3 text-lg font-semibold break-all select-all">{{ code }}</p>
             <p v-if="copy === 'failed'" class="mb-4" role="alert">{{ t('copy.failed') }}</p>

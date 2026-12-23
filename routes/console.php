@@ -2,11 +2,17 @@
 
 use App\Jobs\RefreshAppReleases;
 use App\Jobs\RefreshServerStatus;
+use App\Jobs\RelayToOwner;
 use App\Jobs\RenameKillPlaces;
 use App\Models\AppLink;
+use App\Models\AuditEntry;
 use App\Models\Place;
 use App\Models\Ship;
+use App\Services\AccountRemoval;
+use App\Services\Audit\AuditLog;
 use App\Services\Backups\BackupStore;
+use App\Services\Discord\OwnerRelay;
+use App\Services\Kills\Bans;
 use App\Services\Pictures\Pictures;
 use App\Services\Places\PlaceRenamer;
 use Illuminate\Support\Facades\DB;
@@ -47,6 +53,18 @@ Schedule::job(new RefreshAppReleases)->everyTenMinutes()->onOneServer();
 // few every minute, never a burst (App\Services\Rsi\Pace), and no process is started while there is nothing to do.
 Schedule::command('pictures:catch-up')->everyMinute()->withoutOverlapping(10)->onOneServer()
     ->when(fn (): bool => app(Pictures::class)->hasWork());
+
+// Feedback and the log, for the owner's channels in Discord. Nothing is queued while nothing waits.
+Schedule::job(new RelayToOwner)->everyMinute()->onOneServer()
+    ->when(fn (): bool => app(OwnerRelay::class)->hasWork());
+
+Schedule::call(fn () => AuditEntry::query()->where('created_at', '<', now()->subDays(AuditLog::KEEP_DAYS))->delete())
+    ->name('delete old log entries')->dailyAt('04:05')->onOneServer();
+
+Schedule::call(function (): void {
+    app(AccountRemoval::class)->finish();
+    app(Bans::class)->forget();
+})->name('delete what was kept for bans that are over')->dailyAt('04:15')->onOneServer();
 
 Schedule::call(fn () => AppLink::query()->where('expires_at', '<', now())->delete())
     ->name('delete expired app links')->dailyAt('04:10')->onOneServer();

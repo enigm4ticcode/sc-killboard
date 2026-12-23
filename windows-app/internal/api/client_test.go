@@ -60,7 +60,7 @@ func TestSendKillsSendsExactlyTheContract(t *testing.T) {
 	atControls := report
 	atControls.Kill.AtControls = true
 
-	results, err := client.SendKills(context.Background(), "1|token", []Report{report, withPlace, atControls})
+	results, ban, err := client.SendKills(context.Background(), "1|token", []Report{report, withPlace, atControls})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,8 +81,8 @@ func TestSendKillsSendsExactlyTheContract(t *testing.T) {
 	if request.Method != http.MethodPost || request.URL.Path != "/api/app/v1/kills" || request.Header.Get("Authorization") != "Bearer 1|token" || request.Header.Get("Content-Type") != "application/json" {
 		t.Fatalf("got %s %s %v", request.Method, request.URL, request.Header)
 	}
-	if want := []Result{{Key: "a", Status: "recorded", KillURL: "https://example.com/kills/1"}, {Key: "b", Status: "duplicate"}}; !reflect.DeepEqual(results, want) {
-		t.Fatalf("got %+v", results)
+	if want := []Result{{Key: "a", Status: "recorded", KillURL: "https://example.com/kills/1"}, {Key: "b", Status: "duplicate"}}; !reflect.DeepEqual(results, want) || ban != nil {
+		t.Fatalf("got %+v and %+v", results, ban)
 	}
 }
 
@@ -112,14 +112,14 @@ func TestAnswersBecomeTypedErrors(t *testing.T) {
 	for name, test := range tests {
 		t.Run(name, func(t *testing.T) {
 			client, _, _ := answering(t, test.status, test.header, test.body)
-			if _, err := client.SendKills(context.Background(), "t", []Report{report}); !reflect.DeepEqual(err, test.want) {
+			if _, _, err := client.SendKills(context.Background(), "t", []Report{report}); !reflect.DeepEqual(err, test.want) {
 				t.Fatalf("got %#v, want %#v", err, test.want)
 			}
 		})
 	}
 
 	client, _, _ := answering(t, 200, nil, "<html>not JSON")
-	if _, err := client.SendKills(context.Background(), "t", []Report{report}); err == nil {
+	if _, _, err := client.SendKills(context.Background(), "t", []Report{report}); err == nil {
 		t.Fatal("an unreadable answer is an error")
 	}
 }
@@ -216,7 +216,7 @@ func TestRequestsAreSignedByTheConnectedPC(t *testing.T) {
 	if _, err := client.Session(context.Background(), token); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := client.SendKills(context.Background(), token, []Report{report}); err != nil {
+	if _, _, err := client.SendKills(context.Background(), token, []Report{report}); err != nil {
 		t.Fatal(err)
 	}
 	if err := client.Revoke(context.Background(), token); err != nil {
@@ -262,6 +262,39 @@ func TestSession(t *testing.T) {
 	client, request, _ = answering(t, 204, nil, "")
 	if err := client.Revoke(context.Background(), "t"); err != nil || request.Method != http.MethodDelete {
 		t.Fatalf("got %v after %s", err, request.Method)
+	}
+}
+
+func TestABanIsKnownFromEveryAnswer(t *testing.T) {
+	until := time.Date(2027, 1, 5, 14, 0, 0, 0, time.UTC)
+
+	client, _, _ := answering(t, 200, nil, `{"account":{"name":"Sample"},"pilots":[],"ban":{"until":"2027-01-05T14:00:00.000000Z","url":"https://example.com/account"}}`)
+	session, err := client.Session(context.Background(), "t")
+	if want := (&Ban{Until: &until, URL: "https://example.com/account"}); err != nil || !reflect.DeepEqual(session.Ban, want) {
+		t.Fatalf("got %+v, %v", session.Ban, err)
+	}
+
+	client, _, _ = answering(t, 200, nil, `{"results":[{"key":"a","status":"ignored","kill_url":null,"message":"This pilot is banned."}],"ban":{"until":null,"pilot":"Sample_Vex","url":"javascript:alert(1)"}}`)
+	results, ban, err := client.SendKills(context.Background(), "t", []Report{report})
+	if want := (&Ban{Pilot: "Sample_Vex"}); err != nil || !reflect.DeepEqual(ban, want) || !results[0].Final() {
+		t.Fatalf("got %+v and %+v, %v", results, ban, err)
+	}
+}
+
+func TestABanEnds(t *testing.T) {
+	before, after := time.Now().Add(-time.Second), time.Now().Add(time.Minute)
+	for name, test := range map[string]struct {
+		ban  *Ban
+		want bool
+	}{
+		"none":             {nil, false},
+		"without an end":   {&Ban{}, true},
+		"not over":         {&Ban{Until: &after}, true},
+		"over by a second": {&Ban{Until: &before}, false},
+	} {
+		if got := test.ban.Active(); got != test.want {
+			t.Errorf("%s: got %v", name, got)
+		}
 	}
 }
 

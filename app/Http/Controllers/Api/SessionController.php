@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\AuditAction;
 use App\Http\Controllers\Controller;
 use App\Models\Player;
+use App\Services\Audit\AuditLog;
 use App\Services\Kills\AppVersion;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -29,13 +31,16 @@ class SessionController extends Controller
             'latest' => AppVersion::latest(),
             // The button "My kills on the website". The account page lists the pilots of somebody with several.
             'kills_url' => $pilots->count() === 1 ? route('players.show', $pilots->first()->name) : route('account'),
+            // So that the app can say it at once, and not only with the next kill.
+            'ban' => $user->isBanned() ? ['until' => $user->banned_until?->toJSON(), 'url' => route('account')] : null,
             'log_only' => (bool) config('killboard.app.log_only'),
         ]);
     }
 
-    public function destroy(Request $request): Response
+    public function destroy(Request $request, AuditLog $log): Response
     {
         $request->user()->currentAccessToken()->delete();
+        $log->record(AuditAction::AppDisconnected, $request->user()->id);
 
         return response()->noContent();
     }

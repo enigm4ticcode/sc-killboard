@@ -126,22 +126,6 @@ it('removes nothing without a yes', function (): void {
     expect(KillReport::query()->count())->toBe(1);
 });
 
-it('shuts a banned account out everywhere', function (): void {
-    $this->forger->forceFill(['avatar' => 'https://cdn.discordapp.com/avatars/1/a.webp', 'rsi_code' => 'ABCDEFGHJK'])->save();
-    $kill = tell($this->forger, ['Forger_One', '666'], '1', ['Forger_One', '666'], '102');
-    $token = $this->forger->createToken('Test-PC', ['report-kills'])->plainTextToken;
-    DB::table('sessions')->insert(['id' => 'x', 'user_id' => $this->forger->id, 'payload' => '', 'last_activity' => 0]);
-
-    $this->artisan('reports:remove', ['kill' => $kill->id, '--ban' => true, '--force' => true])->assertSuccessful();
-
-    $this->withToken($token)->getJson('/api/app/v1/session')->assertUnauthorized();
-    expect($this->forger->fresh())->banned_at->not->toBeNull()
-        // Of the person only the number stays that keeps them out.
-        ->name->toBe('Banned account')->avatar->toBeNull()->rsi_code->toBeNull()->discord_id->toBe($this->forger->discord_id)
-        ->and(DB::table('sessions')->count())->toBe(0)
-        ->and($this->forger->players()->count())->toBe(0);
-});
-
 it('judges the kills of a pilot again when those before them are removed', function (): void {
     config(['killboard.counting.most_in_a_day' => 1]);
     // The forger says that Vex destroyed two ships, and another bystander saw a third one.
@@ -161,19 +145,22 @@ it('bans an account and keeps its kills, and takes that back', function (): void
     $this->forger->update(['avatar' => 'https://cdn.discordapp.com/x.webp']);
     $kill = tell($this->forger, ['Forger_One', '666'], '1', ['Forger_One', '666'], '102');
     $account = ['account' => $this->forger->id];
-    $question = "Ban Forger (account {$this->forger->id})? Pilots: Forger_One. Its 1 reports stay.";
+    $question = fn (string $length): string => "Ban Forger (account {$this->forger->id}) {$length}? Pilots: Forger_One. Its 1 reports stay.";
 
-    $this->artisan('accounts:ban', $account)->expectsConfirmation($question, 'no')->assertFailed();
+    $this->artisan('accounts:ban', $account)->expectsConfirmation($question('Forever'), 'no')->assertFailed();
     expect($this->forger->fresh()->banned_at)->toBeNull();
 
-    $this->artisan('accounts:ban', $account)->expectsConfirmation($question, 'yes')->assertSuccessful();
-    expect($this->forger->fresh()->banned_at)->not->toBeNull()
+    $this->artisan('accounts:ban', [...$account, '--for' => 'long'])->expectsOutputToContain('--for is one of')->assertFailed();
+    $this->artisan('accounts:ban', $account)->expectsConfirmation($question('Forever'), 'yes')->assertSuccessful();
+    expect($this->forger->fresh())->isBanned()->toBeTrue()->banned_until->toBeNull()
         ->and($kill->fresh())->not->toBeNull()
         ->and($kill->reports()->count())->toBe(1);
-    $this->artisan('accounts:ban', $account)->expectsOutputToContain('banned already')->assertSuccessful();
+    $this->artisan('accounts:ban', [...$account, '--for' => '3d'])
+        ->expectsConfirmation("Account {$this->forger->id} is banned already. ".$question('3 days'), 'yes')->assertSuccessful();
+    expect($this->forger->fresh()->banned_until->diffInDays(now(), absolute: true))->toEqualWithDelta(3, 0.01);
 
     $this->artisan('accounts:unban', $account)
-        ->expectsConfirmation("Let account {$this->forger->id}, banned on ".now()->toDateString().', with 1 reports, sign in and report again?', 'yes')
+        ->expectsConfirmation("Let account {$this->forger->id}, banned on ".now()->toDateString().', with 1 reports, report again?', 'yes')
         ->assertSuccessful();
     expect($this->forger->fresh()->banned_at)->toBeNull();
     $this->artisan('accounts:unban', $account)->expectsOutputToContain('is not banned')->assertSuccessful();
@@ -220,14 +207,14 @@ it('lists the accounts answerable for the most suspicious kills', function (): v
     suspiciousKill($vex, [$this->vex->id => $killer], ['environment' => 'PTU']);
 
     $ofForger = [
-        'account' => $this->forger->id, 'name' => 'Forger', 'isBanned' => false, 'pilots' => ['Another_Forger', 'Forger_One'],
+        'account' => $this->forger->id, 'former' => null, 'name' => 'Forger', 'isBanned' => false, 'pilots' => ['Another_Forger', 'Forger_One'],
         'suspicious' => 3, 'tooMany' => 1, 'sameVictim' => 2, 'kills' => 4,
         'against' => ['pilot' => 'Second_Account', 'number' => null, 'account' => $friend->id, 'kills' => 2], 'latest' => $latest->id,
     ];
 
     DB::enableQueryLog();
     expect(app(SuspiciousAccounts::class)->most(20))->toBe([$ofForger, [
-        'account' => $friend->id, 'name' => 'Friend', 'isBanned' => false, 'pilots' => ['Second_Account'],
+        'account' => $friend->id, 'former' => null, 'name' => 'Friend', 'isBanned' => false, 'pilots' => ['Second_Account'],
         'suspicious' => 1, 'tooMany' => 1, 'sameVictim' => 0, 'kills' => 4,
         'against' => ['pilot' => null, 'number' => '100000000088', 'account' => null, 'kills' => 1], 'latest' => $made->id,
     ]])

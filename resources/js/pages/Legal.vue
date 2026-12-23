@@ -8,7 +8,7 @@ const page = usePage();
 const { t } = useText();
 const sections: [string, number][] = [
     ['fansite', 3],
-    ['data', 5],
+    ['data', 8],
     ['kills', 3],
     ['cookies', 1],
     ['rights', 2],

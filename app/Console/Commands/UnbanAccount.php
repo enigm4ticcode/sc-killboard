@@ -14,7 +14,7 @@ use function Laravel\Prompts\confirm;
  * For a ban that was a mistake. Reports that were removed do not come back.
  */
 #[Signature('accounts:unban {account : The number of the account} {--force : Do not ask}')]
-#[Description('Let a banned account sign in and report kills again')]
+#[Description('Let a banned account and its pilots report kills again')]
 class UnbanAccount extends Command
 {
     public function handle(Moderation $moderation): int
@@ -27,20 +27,20 @@ class UnbanAccount extends Command
             return self::FAILURE;
         }
 
-        if ($user->banned_at === null) {
+        if (! $user->isBanned()) {
             $this->components->info("Account {$user->id} is not banned.");
 
             return self::SUCCESS;
         }
 
-        $question = "Let account {$user->id}, banned on {$user->banned_at->toDateString()}, with {$user->killReports()->count()} reports, sign in and report again?";
+        $question = "Let account {$user->id}, banned on {$user->banned_at->toDateString()}, with {$user->killReports()->count()} reports, report again?";
 
         if (! $this->option('force') && ! confirm($question, default: false)) {
             return self::FAILURE;
         }
 
         $moderation->unban($user);
-        $this->components->info("Account {$user->id} is no longer banned. Its owner has to sign in and connect the app again.");
+        $this->components->info("Account {$user->id} is no longer banned.");
 
         return self::SUCCESS;
     }

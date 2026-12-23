@@ -14,7 +14,7 @@ class RateLimitServiceProvider extends ServiceProvider
     private const PER_CLIENT = ['pages' => 240, 'sign-in' => 10, 'search' => 60, 'suggestions' => 120, 'app-link' => 10, 'app-link-poll' => 60, 'app-release' => 30];
 
     /** Requests a minute, counted per signed-in person. */
-    private const PER_USER = ['app-api' => 120, 'connect' => 20, 'verify' => 6];
+    private const PER_USER = ['app-api' => 120, 'connect' => 20, 'verify' => 6, 'channels' => 20, 'feedback' => 6, 'admin' => 120];
 
     public function boot(): void
     {
@@ -26,7 +26,7 @@ class RateLimitServiceProvider extends ServiceProvider
 
         foreach (self::PER_USER as $name => $perMinute) {
             RateLimiter::for($name, fn (Request $request): Limit => Limit::perMinute($perMinute)
-                ->by('user:'.$request->user()->id));
+                ->by('user:'.$request->user()->limitKey()));
         }
     }
 

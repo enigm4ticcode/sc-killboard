@@ -71,7 +71,8 @@ class AppServiceProvider extends ServiceProvider
     /**
      * Nightwatch sends its recordings to another company, once a NIGHTWATCH_TOKEN is set. Who visited the site is
      * nothing it needs: names, network addresses (some headers hold them too), and what stands behind the "?" of an
-     * address, such as a search or the code of a sign-in. The privacy page has to name the service before it is used.
+     * address, such as a search or the code of a sign-in. Of an address at Discord nothing is left: the secret of a
+     * webhook is in its path. The privacy page has to name the service before it is used.
      */
     private function keepVisitorsOutOfTheRecordings(): void
     {
@@ -84,7 +85,7 @@ class AppServiceProvider extends ServiceProvider
         });
 
         Nightwatch::redactOutgoingRequests(function (OutgoingRequest $request): void {
-            $request->url = Str::before($request->url, '?');
+            $request->url = parse_url($request->url, PHP_URL_HOST) === 'discord.com' ? 'https://discord.com/' : Str::before($request->url, '?');
         });
     }
 

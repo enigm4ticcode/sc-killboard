@@ -66,6 +66,11 @@ ul {
     color: var(--ink-2);
 }
 
+/* A ban: what somebody has lost, not what they are to do. */
+.alarm {
+    color: var(--loss);
+}
+
 .note,
 .failure {
     width: 100%;

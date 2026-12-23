@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import { useAction, useApp } from '../app';
 import type { Method } from '../bridge';
-import { has, t, type TextKey } from '../text';
+import { has, moment, t, type TextKey } from '../text';
 
 /** What keeps the app from recording, and the one thing to do about it. */
 const { state } = useApp();
@@ -15,6 +15,7 @@ const title = computed<TextKey>(() => {
     const key = gone.value ? 'problem.game_moved' : `problem.${code.value}`;
     return has(key) ? key : 'menu.attention';
 });
+const banned = computed(() => ['banned', 'pilot_banned'].includes(code.value));
 const text = computed<TextKey | null>(() => {
     const key = `${title.value}_text`;
     return has(key) ? key : null;
@@ -30,6 +31,9 @@ const action = computed<{ label: TextKey; method: Method; args: string[] } | nul
             return gone.value
                 ? { label: 'action.find', method: 'FindGame', args: [] }
                 : { label: 'action.choose', method: 'ChooseGameLog', args: [] };
+        case 'banned':
+        case 'pilot_banned':
+            return state.problem!.url ? { label: 'action.website', method: 'OpenPage', args: ['problem'] } : null;
         case 'name_taken':
             return state.problem!.url ? { label: 'action.verify', method: 'OpenPage', args: ['problem'] } : null;
         default:
@@ -39,7 +43,8 @@ const action = computed<{ label: TextKey; method: Method; args: string[] } | nul
 </script>
 
 <template>
-    <h1>{{ t(title) }}</h1>
+    <h1 :class="{ alarm: banned }">{{ t(title) }}</h1>
+    <p v-if="banned"><strong>{{ state.problem!.until ? t('problem.ban_until', { time: moment(state.problem!.until) }) : t('problem.ban_forever') }}</strong></p>
     <p v-if="text">{{ t(text) }}</p>
     <p v-if="code === 'log_unreadable'" class="path">{{ state.gameLog.path }}</p>
     <button v-if="action" type="button" class="main" :disabled="busy" @click="run(action.method, ...action.args)">{{ t(action.label) }}</button>

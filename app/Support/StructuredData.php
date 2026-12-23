@@ -52,13 +52,13 @@ final class StructuredData
     }
 
     /**
-     * One kill in a few words of the visitor's language, the same ones its page has as its title.
+     * One kill in a few words of the visitor's language, or another one, the same ones its page has as its title.
      */
-    public static function killName(Kill $kill): string
+    public static function killName(Kill $kill, ?string $locale = null): string
     {
-        $unknown = self::text('pilot.unknown');
+        $unknown = self::text('pilot.unknown', $locale);
 
-        return strtr(self::text($kill->victim === null ? 'kill.sentence_unknown' : 'kill.title'), [
+        return strtr(self::text($kill->victim === null ? 'kill.sentence_unknown' : 'kill.title', $locale), [
             '{killer}' => $kill->killer->name ?? $unknown,
             '{victim}' => $kill->victim->name ?? $unknown,
             '{ship}' => $kill->ship->name,
@@ -68,9 +68,9 @@ final class StructuredData
     /**
      * A text of the site (lang/<locale>/site.php), in English where the language has none.
      */
-    public static function text(string $key): string
+    public static function text(string $key, ?string $locale = null): string
     {
-        return (string) __("site.{$key}");
+        return (string) __("site.{$key}", locale: $locale);
     }
 
     /**

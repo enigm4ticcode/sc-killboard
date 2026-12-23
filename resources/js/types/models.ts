@@ -151,4 +151,14 @@ export interface ConnectedApp {
     lastUsedAt: string | null;
 }
 
+/** A channel in Discord that gets this person's new kills. */
+export interface DiscordChannel {
+    id: number;
+    /** Null when Discord did not say where it is. */
+    url: string | null;
+    addedAt: string;
+    /** False once Discord no longer lets the site post there. */
+    works: boolean;
+}
+
 export type ServerStatus = 'operational' | 'degraded' | 'maintenance' | 'outage' | 'unknown';

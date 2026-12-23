@@ -1,6 +1,9 @@
 <?php
 
+use App\Http\Controllers\FeedbackController;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\NotWhileBanned;
+use App\Http\Middleware\OnlyAdmins;
 use App\Http\Middleware\RedirectToOwnAddress;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
@@ -49,10 +52,14 @@ return Application::configure(basePath: dirname(__DIR__))
         // The choice of language has no session to keep a form token in. PreferencesRequest checks who sends it.
         $middleware->preventRequestForgery(except: ['preferences']);
 
-        // What a token of the Windows app may do (routes/app-api.php).
-        $middleware->alias(['ability' => CheckForAnyAbility::class]);
+        // What a token of the Windows app may do (routes/app-api.php), and who runs the site (routes/web.php).
+        $middleware->alias(['ability' => CheckForAnyAbility::class, 'admin' => OnlyAdmins::class, 'not-banned' => NotWhileBanned::class]);
 
-        $middleware->redirectGuestsTo(fn () => route('sign-in'));
+        // Somebody whose session ended while they wrote a feedback goes back to the form, which has kept the text and
+        // says what to do.
+        $middleware->redirectGuestsTo(fn (Request $request): string => $request->routeIs('feedback.store')
+            ? FeedbackController::form($request->input('page'))
+            : route('sign-in'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

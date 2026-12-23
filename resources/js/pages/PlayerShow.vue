@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import EntityPage from '@/components/EntityPage.vue';
 import PageHead from '@/components/PageHead.vue';
@@ -20,6 +20,7 @@ const props = defineProps<{
     show: Side;
     isViewer: boolean;
 }>();
+const page = usePage();
 const { t, n } = useText();
 // For search engines and link previews.
 const scores = computed(() => ({
@@ -52,6 +53,7 @@ const sideOf = (kill: Kill) => (kill.killer?.name === props.pilot.name ? 'kill' 
             <Link v-if="pilot.organization" :href="pilot.organization.url" class="link">{{ pilot.organization.name }}</Link>
             <span v-if="pilot.verified" class="font-semibold">{{ t('pilot.verified') }}</span>
             <Link v-else-if="isViewer" :href="`/verify?pilot=${pilot.name}`" class="link">{{ t('pilot.verify') }}</Link>
+            <Link v-if="page.props.auth?.isAdmin" :href="`/admin?q=${encodeURIComponent(pilot.name)}`" class="link">{{ t('nav.admin') }}</Link>
         </template>
         <template #numbers><ScoreLine :tally="tally" :kills="n('total.kills', tally.kills.total)" :losses="n('total.losses', tally.losses.total)" /></template>
         <template #side>

@@ -52,6 +52,9 @@
 //	link_expired        nobody approved the code in 15 minutes         button: StartLink
 //	reconnect           the site forgot this PC ("Connect this PC again")  button: StartLink
 //	not_connected       first start                                    button: StartLink
+//	banned              the site counts nothing this account reports   button: URL, where it says more. Until is the end,
+//	                                                                   or nil. It goes by itself when the ban is over
+//	pilot_banned        the same for this pilot, whichever account reports   button: URL
 //	game_not_found      no Star Citizen folder, or the picked one is gone  button: pick a folder, SetGameLogPath
 //	log_unreadable      Windows does not let the app open Game.log     tell them to check the folder's permissions
 //	log_not_understood  kills are held back, the log does not say who plays; a new version of the app is needed.
@@ -199,6 +202,7 @@ type Engine struct {
 	nameTaken      *api.NameTakenError
 	nameTakenPilot string
 	offline        bool
+	pilotBan       *api.Ban // on a pilot this PC reported for; the one on the account is in session
 
 	newest         *api.Newest // what the site said last about the versions
 	updateStep     string      // "" until Update, then UpdateDownloading, UpdateInstalling or UpdateFailed

@@ -2,6 +2,7 @@ package main
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/enigm4ticcode/sc-killboard/windows-app/frontend"
@@ -30,7 +31,7 @@ func TestAProblemThatKeepsKillsFromTheBoardIsSaidOnce(t *testing.T) {
 		s.tellAboutProblem(status)
 		for len(s.notices) > 0 {
 			n := <-s.notices
-			if n.text != frontend.Text("notify.problem_text") {
+			if want := map[bool]string{false: "notify.problem_text", true: "notify.banned_text"}[strings.HasSuffix(status.Problem.Code, "banned")]; n.text != frontend.Text(want) {
 				t.Errorf("%q says %q", n.title, n.text)
 			}
 			titles = append(titles, n.title)
@@ -58,6 +59,8 @@ func TestAProblemThatKeepsKillsFromTheBoardIsSaidOnce(t *testing.T) {
 
 	for code, title := range map[string]string{
 		engine.ProblemReconnect:        "Connect this PC again",
+		engine.ProblemBanned:           "Your account is banned",
+		engine.ProblemPilotBanned:      "This pilot is banned",
 		engine.ProblemNameTaken:        "Is this pilot yours?",
 		engine.ProblemLogUnknown:       "Game.log has changed",
 		engine.ProblemLogNotUnderstood: "Your kills are on hold",

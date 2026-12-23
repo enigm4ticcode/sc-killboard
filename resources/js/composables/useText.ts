@@ -9,13 +9,15 @@ function fill(text: string, params: Params = {}): string {
 
 /**
  * The site's texts in the visitor's language (lang/<locale>/site.php, English where a translation is missing).
+ * The admin pages bring texts of their own along, whose keys begin with "admin." (lang/<locale>/admin.php).
  * Counted texts have one key per plural form: "kills.one", "kills.few", "kills.many", "kills.other".
  */
 export function useText() {
     const page = usePage();
+    const find = (key: string): string | undefined => page.props.messages[key] ?? page.props.adminMessages?.[key];
 
     function t(key: string, params: Params = {}): string {
-        return fill(page.props.messages[key] ?? key, params);
+        return fill(find(key) ?? key, params);
     }
 
     /** A bare number the way the language writes it. */
@@ -25,7 +27,7 @@ export function useText() {
 
     function n(key: string, count: number, params: Params = {}): string {
         const form = new Intl.PluralRules(page.props.locale).select(count);
-        const text = page.props.messages[`${key}.${form}`] ?? page.props.messages[`${key}.other`] ?? key;
+        const text = find(`${key}.${form}`) ?? find(`${key}.other`) ?? key;
 
         return fill(text, { count: number(count), ...params });
     }

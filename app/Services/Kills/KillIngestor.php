@@ -2,6 +2,7 @@
 
 namespace App\Services\Kills;
 
+use App\Enums\AuditAction;
 use App\Enums\KillStanding;
 use App\Enums\ReporterRole;
 use App\Jobs\RefreshPlayerProfile;
@@ -10,7 +11,9 @@ use App\Models\KillReport;
 use App\Models\Player;
 use App\Models\Ship;
 use App\Models\User;
+use App\Services\Audit\AuditLog;
 use App\Services\Board;
+use App\Services\Discord\KillAnnouncer;
 use App\Services\Places\PlaceNames;
 use App\Services\Ships\ShipCatalog;
 use Carbon\CarbonImmutable;
@@ -69,20 +72,41 @@ class KillIngestor
         private readonly KillMerger $merger,
         private readonly DailyLimit $limit,
         private readonly Board $board,
+        private readonly KillAnnouncer $announcer,
+        private readonly Bans $bans,
+        private readonly AuditLog $log,
     ) {}
 
     /**
      * @param  array<string, mixed>  $report  the validated body of POST /kills (KillReportRequest)
      * @return list<array{key: string, status: string, kill_url: string|null, message: string|null}>
      *
-     * @throws PilotNameTaken
+     * @throws PilotNameTaken|ReporterBanned
      */
     public function ingest(User $user, array $report): array
     {
         $environment = $report['environment'];
         $gameId = $report['pilot']['game_id'];
+        $name = $report['pilot']['name'];
+        $bans = $this->bans->behind($user, $environment, $name, $gameId);
 
-        $pilot = $this->pilots->claim($user, $report['pilot']['name']);
+        // Before anything is learned from the report.
+        if (($current = $bans->current()) !== null) {
+            throw new ReporterBanned($current);
+        }
+
+        if ($bans->takesTheName()) {
+            throw PilotNameTaken::byAnother($bans->pilot);
+        }
+
+        $pilot = $this->pilots->claim($user, $name);
+        $known = $this->pilots->number($environment, $gameId);
+        $hadTheNumber = $known?->player_id === $pilot->id && $known->confirmed_at !== null;
+
+        if ($bans->takesTheNumber() && ! $hadTheNumber) {
+            throw PilotNameTaken::byNumber($pilot->name);
+        }
+
         $pilotsWithChangedLosses = $this->pilots->learn($environment, $gameId, $pilot, confirmed: true);
 
         $number = $this->pilots->number($environment, $gameId);
@@ -97,6 +121,10 @@ class KillIngestor
 
         if (! $isTheirs) {
             Log::warning("{$pilot->name} reports with the game number of {$number?->player->name} on {$environment}. Both are verified, so their kills stay unconfirmed until one is released (pilots:release).");
+        }
+
+        if ($isTheirs && ! $hadTheNumber && ($bannedAccount = $bans->bannedAccountWithTheNumber()) !== null) {
+            $this->log->record(AuditAction::PilotFromBanned, $user->id, ['banned' => $bannedAccount]);
         }
 
         $reporter = new Reporter(
@@ -120,6 +148,7 @@ class KillIngestor
         $stored = 0;
         $playerIds = [$pilot->id];
         $kills = [];
+        $news = [];
 
         try {
             foreach (self::onTime($report['kills'], $report['sent_at'] ?? null) as $item) {
@@ -131,7 +160,9 @@ class KillIngestor
                     continue;
                 }
 
-                $refusal = $this->refusal($reporter, $item);
+                $refusal = $bans->cover(self::destroyedAt($item))
+                    ? __('site.report.during_ban')
+                    : $this->refusal($reporter, $item);
 
                 if ($refusal !== null) {
                     $results[] = $this->result($item, 'ignored', message: $refusal);
@@ -145,6 +176,10 @@ class KillIngestor
                 array_push($playerIds, $kill->killer_id, $kill->victim_id);
                 $results[] = $this->answer($item, $status, $kill);
                 array_push($kills, ...$shownDifferently);
+
+                if ($status !== 'duplicate' && $this->isTheirNewKill($reporter, $item, $kill)) {
+                    $news[] = $kill->id;
+                }
             }
         } finally {
             // Kills recorded before a failure are saved, so the pages have to learn about them even then. Trouble
@@ -159,9 +194,23 @@ class KillIngestor
                 $this->limit->count($user, $stored);
                 $this->refreshProfiles($user, array_unique(array_filter($playerIds)));
             });
+            rescue(fn () => $this->announcer->announce($user, $news));
         }
 
         return $results;
+    }
+
+    /**
+     * Whether this report is the pilot's own app telling of a kill of theirs that is on the board, for the channels in
+     * Discord they have chosen. Nothing else about the kill matters there: a channel that left some out would say why.
+     *
+     * @param  array<string, mixed>  $item
+     */
+    private function isTheirNewKill(Reporter $reporter, array $item, Kill $kill): bool
+    {
+        return $kill->standing !== KillStanding::AtControls
+            && $reporter->roleIn($item['owner_id'], $item['killer']['game_id']) === ReporterRole::Killer
+            && KillAnnouncer::isNews($kill, $reporter->pilot);
     }
 
     /**

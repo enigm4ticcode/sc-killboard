@@ -123,6 +123,24 @@ it('sets no cookie for a visitor who is not signed in', function (string $page):
     expect(browserSends('GET', $page)->assertOk()->headers->getCookies())->toBe([]);
 })->with(['/', '/kills', '/leaderboards', '/app', '/legal', '/sign-in']);
 
+it('keeps somebody signed in when their session has run out', function (): void {
+    $cookies = signedInBrowser();
+    DB::table('sessions')->delete();
+    unset($cookies[config('session.cookie')]);
+
+    $answer = browserSends('GET', '/account', $cookies)->assertOk();
+
+    // With a new session, which the next page finds.
+    $cookies = cookiesAfter($answer, $cookies);
+    expect($cookies)->toHaveKey(config('session.cookie'));
+    browserSends('GET', '/account', $cookies)->assertOk();
+    expect(DB::table('sessions')->count())->toBe(1);
+
+    // Signing out ends it for good.
+    $cookies = cookiesAfter(browserSends('POST', '/sign-out', $cookies)->assertRedirect(route('home')), $cookies);
+    browserSends('GET', '/account', $cookies)->assertRedirect(route('sign-in'));
+});
+
 it('asks the sessions table nothing about a visitor who is not signed in', function (): void {
     browserSends('GET', '/leaderboards')->assertOk();
 

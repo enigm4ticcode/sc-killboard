@@ -34,7 +34,7 @@ use Illuminate\Support\Facades\DB;
 class Board
 {
     /** Relations Present::kill() reads; loading them up front keeps the number of queries the same for any page size. */
-    private const array KILL_RELATIONS = [
+    public const array KILL_RELATIONS = [
         'killer.organization', 'victim.organization', 'ship.baseShip', 'ship.listedAs', 'killerShip.baseShip', 'killerShip.listedAs',
     ];
 

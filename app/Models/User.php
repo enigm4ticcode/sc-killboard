@@ -2,9 +2,12 @@
 
 namespace App\Models;
 
+use App\Enums\AdminRole;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -12,6 +15,12 @@ use Laravel\Sanctum\HasApiTokens;
 
 /**
  * A person who signed in with Discord. Their in-game pilots are players.
+ *
+ * "admin_role" opens the admin pages. It is not fillable: only the command accounts:admin makes an admin, and only an
+ * admin makes a sub-admin (Admin\RoleController).
+ *
+ * A ban begins at "banned_at" and ends at "banned_until", or never when that is null. What it holds, and what is left of
+ * it afterwards, is in the table "bans" (App\Services\Kills\Bans).
  */
 #[Fillable(['discord_id', 'name', 'avatar', 'rsi_code'])]
 #[Hidden(['discord_id', 'rsi_code', 'remember_token'])]
@@ -22,7 +31,49 @@ class User extends Authenticatable
 
     protected function casts(): array
     {
-        return ['banned_at' => 'datetime'];
+        return ['banned_at' => 'datetime', 'banned_until' => 'datetime', 'closed_at' => 'datetime', 'admin_role' => AdminRole::class];
+    }
+
+    public function isBanned(): bool
+    {
+        return $this->banned_at !== null && ($this->banned_until === null || $this->banned_until->isFuture());
+    }
+
+    /**
+     * Nobody here has a password. Laravel remembers no browser of somebody whose password is null.
+     */
+    public function getAuthPassword(): string
+    {
+        return '';
+    }
+
+    /**
+     * Reads the account again and keeps it from changing until the transaction is over, for what depends on whether it
+     * is banned.
+     */
+    public function lockAndRefresh(): static
+    {
+        static::query()->whereKey($this->getKey())->lockForUpdate()->firstOrFail();
+
+        return $this->refresh();
+    }
+
+    /**
+     * What limits go by: the same after somebody has deleted the account and signed in again, and it does not show
+     * which account at Discord it stands for.
+     */
+    public function limitKey(): string
+    {
+        return hash_hmac('sha256', (string) $this->discord_id, (string) config('app.key'));
+    }
+
+    /**
+     * @param  Builder<User>  $users
+     */
+    #[Scope]
+    protected function banned(Builder $users): void
+    {
+        $users->whereNotNull('banned_at')->where(fn (Builder $users) => $users->whereNull('banned_until')->orWhere('banned_until', '>', now()));
     }
 
     /**
@@ -39,5 +90,23 @@ class User extends Authenticatable
     public function killReports(): HasMany
     {
         return $this->hasMany(KillReport::class);
+    }
+
+    /**
+     * The channels in Discord that get this person's new kills.
+     *
+     * @return HasMany<DiscordChannel, $this>
+     */
+    public function discordChannels(): HasMany
+    {
+        return $this->hasMany(DiscordChannel::class);
+    }
+
+    /**
+     * @return HasMany<Feedback, $this>
+     */
+    public function feedback(): HasMany
+    {
+        return $this->hasMany(Feedback::class);
     }
 }

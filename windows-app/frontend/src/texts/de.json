@@ -27,6 +27,7 @@
     "notify.update_required_text": "Bis dahin sendet es keine Abschüsse. Aktualisiere es, wenn du fertig gespielt hast, dann findet es sie trotzdem.",
     "notify.telemetry_lost": "Keine Telemetrie von Star Citizen",
     "notify.telemetry_lost_text": "Deine Abschüsse werden weiter aufgezeichnet, nur aus Game.log.",
+    "notify.banned_text": "Die Abschüsse, die du meldest, zählen nicht. Klick hier, um zu sehen, wie lange der Bann dauert.",
     "notify.problem_text": "Bis das behoben ist, kommen deine Abschüsse nicht auf dem Killboard an. Klick hier, um zu sehen, was zu tun ist.",
 
     "fatal.text": "SC Killboard kann nicht starten. Starte deinen PC neu und versuch es noch einmal. Wenn das nicht hilft, lade SC Killboard noch einmal von der Website herunter und installiere es einfach darüber.",
@@ -89,6 +90,12 @@
     "problem.reconnect_text": "Die Website kennt diesen PC nicht mehr. Deine Abschüsse bleiben erhalten und werden gesendet, sobald er verbunden ist.",
     "problem.not_connected": "Mit deinem Konto verbinden",
     "problem.not_connected_text": "Dein Browser öffnet sich. Melde dich dort mit Discord an und bestätige, dass dieser PC dir gehört.",
+    "problem.banned": "Dein Konto ist gebannt",
+    "problem.banned_text": "Solange der Bann dauert, zählt nichts, was du meldest: keine neuen Abschüsse und keine Bestätigungen. Gebannt wird wegen falscher Meldungen und wegen Missbrauchs der Website. Du hältst diesen Bann für einen Fehler? Auf der Website steht, an wen du schreiben kannst.",
+    "problem.pilot_banned": "Dieser Pilot ist gebannt",
+    "problem.pilot_banned_text": "Solange der Bann dauert, zählt nichts, was irgendjemand mit diesem Piloten meldet: keine neuen Abschüsse und keine Bestätigungen. Gebannt wird wegen falscher Meldungen und wegen Missbrauchs der Website. Du hältst diesen Bann für einen Fehler? Auf der Website steht, an wen du schreiben kannst.",
+    "problem.ban_until": "Der Bann endet am {time}.",
+    "problem.ban_forever": "Der Bann gilt für immer.",
     "problem.game_not_found": "Star Citizen nicht gefunden",
     "problem.game_not_found_text": "Wähle den Ordner, in dem Star Citizen installiert ist. Meistens ist das „Roberts Space Industries\\StarCitizen“.",
     "problem.game_not_found_later": "Noch nicht installiert? Sobald du das Spiel einmal gestartet hast, findet die App es von selbst.",
@@ -111,6 +118,7 @@
     "action.choose": "Ordner des Spiels wählen",
     "action.find": "Star Citizen suchen",
     "action.update": "Update herunterladen",
+    "action.website": "Website öffnen",
     "action.verify": "Zeigen, dass er mir gehört",
     "action.retry_telemetry": "Telemetrie noch einmal versuchen",
 

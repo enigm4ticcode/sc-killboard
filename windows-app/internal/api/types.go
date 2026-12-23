@@ -139,7 +139,20 @@ type Session struct {
 	KillsURL       string         `json:"kills_url"`
 	// LogOnly tells every app to leave the game's telemetry alone, whatever the person chose.
 	LogOnly bool `json:"log_only"`
+	Ban     *Ban `json:"ban"`
 }
+
+// Ban says that nothing counts for now that is reported, and until when.
+type Ban struct {
+	Until *time.Time `json:"until"` // nil when it has no end
+	// Pilot is the name when the ban is on the pilot alone, whichever account reports for them, and "" when it is on
+	// the account.
+	Pilot string `json:"pilot"`
+	URL   string `json:"url"` // the page that says more
+}
+
+// Active tells whether the ban still lasts.
+func (b *Ban) Active() bool { return b != nil && (b.Until == nil || time.Now().Before(*b.Until)) }
 
 // Account is the person's account on the site.
 type Account struct {

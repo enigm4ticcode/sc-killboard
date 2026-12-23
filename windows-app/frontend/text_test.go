@@ -19,7 +19,7 @@ func TestText(t *testing.T) {
 		"menu.open", "menu.kills", "menu.settings", "menu.quit", "notify.kill", "notify.kill_text", "notify.loss",
 		"notify.loss_text", "notify.tray", "notify.tray_text", "action.choose", "fatal.text", "tray.update_required",
 		"menu.update_required", "notify.update", "notify.update_text", "notify.update_required", "notify.update_required_text",
-		"notify.telemetry_lost", "notify.telemetry_lost_text", "notify.problem_text", "kill.too_old",
+		"notify.telemetry_lost", "notify.telemetry_lost_text", "notify.problem_text", "notify.banned_text", "kill.too_old",
 	} {
 		if Text(key) == key {
 			t.Errorf("there is no text %s", key)

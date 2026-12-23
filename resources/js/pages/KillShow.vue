@@ -140,6 +140,7 @@ const { state: copyState, copy } = useCopy();
                 <p v-if="copyState === 'failed'" class="w-fit max-w-full bg-field px-4 py-2.5 break-all select-all">{{ address }}</p>
                 <button v-else type="button" class="btn-quiet" @click="copy(address)">{{ copyState === 'copied' ? t('kill.copied') : t('kill.copy') }}</button>
                 <span class="sr-only" aria-live="polite">{{ copyState === 'copied' ? t('kill.copied') : '' }}</span>
+                <Link v-if="page.props.auth?.isAdmin" :href="`/admin/kills/${kill.id}`" class="link ml-5">{{ t('nav.admin') }}</Link>
             </div>
         </div>
     </article>

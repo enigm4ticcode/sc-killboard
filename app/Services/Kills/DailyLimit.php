@@ -31,6 +31,6 @@ class DailyLimit
 
     private static function key(User $user): string
     {
-        return 'kills-today:'.hash_hmac('sha256', (string) $user->discord_id, (string) config('app.key'));
+        return 'kills-today:'.$user->limitKey();
     }
 }

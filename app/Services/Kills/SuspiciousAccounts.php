@@ -30,7 +30,7 @@ class SuspiciousAccounts
      * in these kills, and the account of that pilot, which can be a second account of the same person.
      *
      * @param  int|null  $days  only kills of the past days
-     * @return list<array{account: int|null, name: string|null, isBanned: bool, pilots: list<string>, suspicious: int, tooMany: int, sameVictim: int, kills: int, against: array{pilot: string|null, number: string|null, account: int|null, kills: int}, latest: int}>
+     * @return list<array{account: int|null, former: string|null, name: string|null, isBanned: bool, pilots: list<string>, suspicious: int, tooMany: int, sameVictim: int, kills: int, against: array{pilot: string|null, number: string|null, account: int|null, kills: int}, latest: int}>
      */
     public function most(int $limit, ?int $days = null): array
     {
@@ -38,7 +38,7 @@ class SuspiciousAccounts
         $against = $this->mostlyAgainst($accounts, $days)->keyBy(self::key(...));
         $users = User::query()->leftJoin('players', 'players.user_id', '=', 'users.id')
             ->whereKey($accounts->pluck('user_id')->filter())->orderBy('players.name_key')
-            ->toBase()->get(['users.id', 'users.name', 'users.banned_at', 'players.name as pilot'])->groupBy('id');
+            ->get(['users.id', 'users.name', 'users.banned_at', 'users.banned_until', 'users.closed_at', 'players.name as pilot'])->groupBy('id');
 
         return $accounts->map(function (object $row) use ($against, $users): array {
             $user = $users->get($row->user_id);
@@ -46,8 +46,9 @@ class SuspiciousAccounts
 
             return [
                 'account' => $row->user_id,
-                'name' => $user?->first()->name,
-                'isBanned' => $user?->first()->banned_at !== null,
+                'former' => $row->former_account,
+                'name' => $user?->first()->closed_at === null ? $user?->first()->name : null,
+                'isBanned' => $user?->first()->isBanned() ?? false,
                 'pilots' => $user === null ? [] : $user->pluck('pilot')->filter()->values()->all(),
                 'suspicious' => (int) $row->suspicious,
                 'tooMany' => (int) $row->suspicious - (int) $row->same_victim,
@@ -57,6 +58,21 @@ class SuspiciousAccounts
                 'latest' => (int) $row->latest,
             ];
         })->all();
+    }
+
+    /**
+     * The suspicious kills one account is answerable for, the newest first.
+     *
+     * @return Builder<Kill>
+     */
+    public function killsOf(ReportingAccount $account): Builder
+    {
+        return $this->answeredFor(null)
+            ->where(fn (Builder $reports) => $account->userId !== null
+                ? $reports->where('kill_reports.user_id', $account->userId)
+                : $reports->where('kill_reports.former_account', $account->former ?? ''))
+            ->select('kills.*')
+            ->orderByDesc('kills.destroyed_at')->orderByDesc('kills.id');
     }
 
     /**

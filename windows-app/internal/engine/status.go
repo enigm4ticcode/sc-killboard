@@ -113,6 +113,8 @@ type Problem struct {
 	Message  string `json:"message"` // the site's own words, often ""
 	URL      string `json:"url"`     // the page that solves it, or ""
 	Optional bool   `json:"optional"`
+	// Until is when the problem ends by itself, or nil when that is not known or never.
+	Until *time.Time `json:"until"`
 }
 
 // The codes of Problem, most important first. The package comment says what each one asks for.
@@ -121,6 +123,8 @@ const (
 	ProblemLinkExpired      = "link_expired"
 	ProblemReconnect        = "reconnect"
 	ProblemNotConnected     = "not_connected"
+	ProblemBanned           = "banned"
+	ProblemPilotBanned      = "pilot_banned"
 	ProblemGameNotFound     = "game_not_found"
 	ProblemLogUnreadable    = "log_unreadable"
 	ProblemLogUnknown       = "log_unknown"
@@ -227,6 +231,10 @@ func (e *Engine) problem(status Status, restartNeeded bool) *Problem {
 		return &Problem{Code: ProblemReconnect}
 	case status.Account.State == Disconnected:
 		return &Problem{Code: ProblemNotConnected}
+	case e.session.Ban.Active():
+		return &Problem{Code: ProblemBanned, URL: e.session.Ban.URL, Until: e.session.Ban.Until}
+	case e.pilotBan.Active() && (status.Pilot == nil || strings.EqualFold(status.Pilot.Name, e.pilotBan.Pilot)):
+		return &Problem{Code: ProblemPilotBanned, URL: e.pilotBan.URL, Until: e.pilotBan.Until}
 	case e.logState == LogNotFound:
 		return &Problem{Code: ProblemGameNotFound}
 	case e.logState == LogUnreadable:

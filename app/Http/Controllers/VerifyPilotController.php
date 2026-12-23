@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\AuditAction;
 use App\Http\Requests\VerifyPilotRequest;
 use App\Jobs\RefreshPlayerProfile;
 use App\Models\Player;
 use App\Models\User;
+use App\Services\Audit\AuditLog;
 use App\Services\Board;
+use App\Services\Kills\Bans;
 use App\Services\Kills\Pilots;
 use App\Services\Rsi\CitizenPage;
 use App\Services\Rsi\Pace;
@@ -42,7 +45,7 @@ class VerifyPilotController extends Controller
         ]);
     }
 
-    public function store(VerifyPilotRequest $request, CitizenPage $rsi, Pace $pace, Pilots $pilots, Board $board): RedirectResponse
+    public function store(VerifyPilotRequest $request, CitizenPage $rsi, Pace $pace, Pilots $pilots, Board $board, Bans $bans, AuditLog $log): RedirectResponse
     {
         $user = $request->user();
         $name = $request->validated('pilot');
@@ -74,16 +77,39 @@ class VerifyPilotController extends Controller
             return $back->with('error', 'verify.code_missing');
         }
 
-        $player = DB::transaction(function () use ($user, $pilots, $profile): Player {
+        // Only now: nobody else is to find out here whether a pilot is banned.
+        $known = $pilots->find($profile->name);
+
+        if ($known !== null && $bans->holds($known, $user)) {
+            return $back->with('error', 'verify.banned');
+        }
+
+        $bannedAccount = $known === null || $known->user_id === $user->id ? null : $bans->accountBehind($known);
+
+        $player = DB::transaction(function () use ($user, $pilots, $profile): ?Player {
+            // RSI can take seconds to answer, and a ban may have begun in between.
+            if ($user->lockAndRefresh()->isBanned()) {
+                return null;
+            }
+
             $user->update(['rsi_code' => self::newCode()]);
 
             return $pilots->award($user, $profile->name);
         });
 
+        if ($player === null) {
+            return to_route('account')->with('error', 'banned');
+        }
+
         // A pilot taken from another account loses the ships that account's app put their name on, and the owner
         // usually opens the pilot's page next. Told only now: a page read before everything is stored would be the
         // old one again.
         $board->refresh(pilots: [$player->id]);
+        $log->record(AuditAction::PilotVerified, $user->id, ['pilot' => $player->id]);
+
+        if ($bannedAccount !== null) {
+            $log->record(AuditAction::PilotFromBanned, $user->id, ['banned' => $bannedAccount]);
+        }
 
         RefreshPlayerProfile::dispatch($player);
 

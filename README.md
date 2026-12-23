@@ -27,7 +27,7 @@ Is it safe to use? [SECURITY.md](SECURITY.md#what-the-app-does-to-stay-safe) lis
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| Website | `app/`, `resources/js/` | Feed, pilots, organizations, leaderboards. Laravel 13 with Vue 3 pages (Inertia), rendered on the server first. Sign-in with Discord. |
+| Website | `app/`, `resources/js/` | Feed, pilots, organizations, leaderboards, a feedback page, and admin pages for the people who run it. Laravel 13 with Vue 3 pages (Inertia), rendered on the server first. Sign-in with Discord. |
 | API of the app | `routes/app-api.php` | Receives kills. It is private to the Windows app: every copy gets its own token when its owner approves it on the website. There is no public API. |
 | Windows app | `windows-app/` | The tray app. |
 
@@ -49,10 +49,10 @@ cp .env.example .env
 ./vendor/bin/sail npm run dev
 ```
 
-The site is then at http://localhost. Ship pictures and player profiles are fetched by the queue worker:
+The site is then at http://localhost. Ship pictures and player profiles are fetched by the queue worker, which also posts in Discord:
 
 ```bash
-./vendor/bin/sail artisan queue:work
+./vendor/bin/sail artisan queue:work --queue=default,discord,profiles
 ```
 
 "Sign in with Discord" needs an application of your own; `.env.example` says where to make one.
@@ -93,7 +93,7 @@ fly mpg attach <cluster id> -a sc-killboard     # sets DATABASE_URL
 fly secrets set -a sc-killboard APP_KEY="$(php artisan key:generate --show)" DISCORD_CLIENT_ID=... DISCORD_CLIENT_SECRET=...
 ```
 
-The Discord application needs the redirect `https://sc-killboard.com/sign-in/discord/callback`.
+The Discord application needs the redirect `https://sc-killboard.com/sign-in/discord/callback`. That one address serves the sign-in and the choice of a channel for kills or for the log, so nothing else has to be set up in Discord's developer portal, and no bot.
 
 A command on the live machine: `fly ssh console -C "artisan migrate:status"`.
 
@@ -130,7 +130,7 @@ If the database itself is gone, create and attach a new one, deploy, and add `--
 
 Everything in the database is replaced, or nothing if any of it fails. A copy from before a newer release works too: tables that release added go, and the site then adds what is missing.
 
-Whatever was taken back since that copy is there again: accounts banned or deleted, PCs disconnected, false reports removed, pilots removed or released. Do it once more, above all after going back because of false kills.
+Whatever was taken back since that copy is there again: accounts banned or deleted, admins removed, PCs disconnected, channels in Discord stopped, false reports removed, pilots removed or released. Do it once more, above all after going back because of false kills.
 
 A bigger database: Fly's dashboard, Managed Postgres, `sc-killboard-db`, Settings, "Update Configuration". The address stays the same. From "Basic" on, Fly keeps backups for 10 days and can go back to any moment.
 
@@ -180,6 +180,21 @@ To set it up, once: in Cloudflare under R2 object storage, open the bucket `sc-k
 4. Submit it. Microsoft checks it, usually within a few days.
 5. Leave the old installer where it is until the Store offers the new one.
 
+### Admin pages, feedback and the log
+
+What people send on `/feedback` becomes a thread of its own in a forum of yours in Discord. The log of what happens with accounts goes to another channel of yours. Both are set up on the admin pages, once, after the deploy that brings them:
+
+1. With an account on the site, make it the first admin, by the name of one of its pilots or by its number: `fly ssh console --pty -C "artisan accounts:admin Your_Pilot"`. `--remove` takes that away again.
+2. Sign in on the site. Your account page now has a link to the admin pages, `/admin`. They send you to Discord once more when your last sign-in in this browser is over 12 hours old.
+3. Open `/admin/discord`. For feedback, make a channel of the type "Forum" in your Discord server, then a webhook in its settings under "Integrations", and paste the webhook's address. The site posts a first thread, and what was sent before follows.
+4. For the log, press the button there and choose a server and a channel on Discord's page. Take one that only admins can read.
+
+Whoever has the address of a webhook can post in its channel. The site stores it encrypted and never shows it again; do not keep it anywhere else.
+
+To have somebody help you, look them up under `/admin` and make them a sub-admin on their page. A sub-admin can look up accounts and kills, ban, and take bans back. They cannot remove anything, choose admins, or read the feedback and the log. Full admins are made with the command only.
+
+The log keeps the numbers of accounts and no names, and is deleted after a year. What was posted in Discord stays there until you delete it. That goes for feedback too: when somebody deletes their account, their feedback is gone here and not there.
+
 ### Without telemetry
 
 Kills always come from Game.log; the game's telemetry only adds the ship flown and a more exact place. Should CIG take it away from players, this makes every app leave it alone within the hour, without an update:
@@ -190,16 +205,26 @@ fly secrets set -a sc-killboard KILLBOARD_LOG_ONLY=true
 
 ### False kills and removal requests
 
+The admin pages do the first four of these too; the last two are commands only.
+
 ```bash
-fly ssh console -C "artisan reports:suspicious --days=7"  # the accounts answerable for the most suspicious kills
-fly ssh console --pty -C "artisan accounts:ban 45"        # stops account 45 from reporting and signing in; its kills stay
-fly ssh console --pty -C "artisan accounts:unban 45"      # takes that back
-fly ssh console -C "artisan reports:remove 123 --ban"     # everything the account behind kill 123 reported
-fly ssh console -C "artisan pilots:release Some_Pilot"    # a pilot the wrong account has
-fly ssh console -C "artisan pilots:remove Some_Pilot"     # somebody who wants to be taken off the board
+fly ssh console -C "artisan reports:suspicious --days=7"       # the accounts answerable for the most suspicious kills
+fly ssh console --pty -C "artisan accounts:ban 45 --for=7d"    # nothing counts for a week that account 45 or its pilots report; its kills stay
+fly ssh console --pty -C "artisan accounts:unban 45"           # takes that back
+fly ssh console --pty -C "artisan reports:remove 123 --ban"    # everything the account behind kill 123 reported, and bans it for good
+fly ssh console -C "artisan pilots:release Some_Pilot"         # a pilot the wrong account has
+fly ssh console --pty -C "artisan pilots:remove Some_Pilot"    # somebody who wants to be taken off the board
 ```
 
-`reports:suspicious` is a list of where to look, not a verdict: open the kills and the pilot's page before you ban anybody. What it shows is for the owner only. A ban deletes the name and the picture the account had; its number at Discord stays, or it could just sign in again.
+`--for` is `1d`, `3d`, `7d`, `14d`, `30d`, `90d`, `180d`, `365d` or `forever`; without it the ban is for good. For somebody who is banned already, `accounts:ban` changes how long, from now on.
+
+`reports:suspicious` is a list of where to look, not a verdict: open the kills and the pilot's page before you ban anybody. What it shows is for the owner and the admins only.
+
+A ban is on the account and on its pilots. Nobody can report as such a pilot with another account. The person can still sign in, and reads on every page and in the app when the ban ends. When they delete the account, its number at Discord and its pilots stay until the ban is over, or they could just sign in again.
+
+If a banned account had somebody else's pilot, that player verifies the pilot on the site and can go on. The log then says that the pilot or its game number comes from a banned account: look at both, because it can also be the banned person under a new name. If the app still tells the player that the pilot is banned, `pilots:release` gives it free.
+
+`pilots:remove` takes a pilot's name off the board. What the site has posted in Discord channels stays there; whoever runs the channel can delete it.
 
 ## License
 

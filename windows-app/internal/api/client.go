@@ -199,6 +199,7 @@ func (c *Client) Session(ctx context.Context, token string) (Session, error) {
 	}
 	session.KillsURL = webAddress(session.KillsURL)
 	session.Latest = safeRelease(session.Latest)
+	session.Ban = safeBan(session.Ban)
 
 	return session, nil
 }
@@ -222,10 +223,11 @@ func (c *Client) Revoke(ctx context.Context, token string) error {
 	return err
 }
 
-// SendKills reports up to MaxKills kills that satisfy SameRequest.
-func (c *Client) SendKills(ctx context.Context, token string, reports []Report) ([]Result, error) {
+// SendKills reports up to MaxKills kills that satisfy SameRequest. The ban is what keeps the site from counting any of
+// them, or nil.
+func (c *Client) SendKills(ctx context.Context, token string, reports []Report) ([]Result, *Ban, error) {
 	if len(reports) == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 
 	request := struct {
@@ -248,15 +250,24 @@ func (c *Client) SendKills(ctx context.Context, token string, reports []Report) 
 
 	var answer struct {
 		Results []Result `json:"results"`
+		Ban     *Ban     `json:"ban"`
 	}
 	if _, err := c.call(ctx, http.MethodPost, "/kills", token, request, &answer); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	for i := range answer.Results {
 		answer.Results[i].KillURL = webAddress(answer.Results[i].KillURL)
 	}
 
-	return answer.Results, nil
+	return answer.Results, safeBan(answer.Ban), nil
+}
+
+func safeBan(ban *Ban) *Ban {
+	if ban != nil {
+		ban.URL = webAddress(ban.URL)
+	}
+
+	return ban
 }
 
 func safeRelease(release *Release) *Release {
