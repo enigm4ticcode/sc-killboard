@@ -19,10 +19,10 @@ beforeEach(function (): void {
 /**
  * Connects a PC the way the app does it, with the public half of its key, and returns the token.
  */
-function connectPc(User $user, ?string $keys): string
+function connectPc(User $user, string $keys): string
 {
-    $publicKey = $keys === null ? [] : ['public_key' => base64_encode(sodium_crypto_sign_publickey($keys))];
-    $link = test()->postJson('/api/app/v1/links', ['device_name' => 'Test-PC', 'app_version' => '1.0.0', ...$publicKey])->assertCreated()->json();
+    $publicKey = base64_encode(sodium_crypto_sign_publickey($keys));
+    $link = test()->postJson('/api/app/v1/links', ['device_name' => 'Test-PC', 'app_version' => '1.0.0', 'public_key' => $publicKey])->assertCreated()->json();
     AppLink::query()->sole()->update(['user_id' => $user->id, 'approved_at' => now()]);
 
     return test()->postJson('/api/app/v1/links/token', ['device_code' => $link['device_code']])->assertOk()->json('token');
@@ -105,15 +105,14 @@ it('refuses a signature it cannot read', function (string $signature): void {
 })->with(['not base64' => ['***'], 'too short' => [base64_encode('short')]]);
 
 it('lets a PC through that was connected before requests were signed', function (): void {
-    $token = connectPc($this->user, null);
-
-    expect(PersonalAccessToken::query()->sole()->public_key)->toBeNull();
+    $token = connectPc($this->user, $this->keys);
+    PersonalAccessToken::query()->sole()->forceFill(['public_key' => null])->save();
 
     sendAsApp($token, 'GET', '/api/app/v1/session', '', null)->assertOk();
 });
 
-it('refuses a key it cannot read when a PC is connected', function (string $key): void {
+it('connects no PC without a key it can read', function (?string $key): void {
     $this->postJson('/api/app/v1/links', ['device_name' => 'Test-PC', 'app_version' => '1.0.0', 'public_key' => $key])
         ->assertUnprocessable()
         ->assertJsonValidationErrors('public_key');
-})->with(['too short' => [base64_encode('short')], 'not base64' => [str_repeat('*', 43).'=']]);
+})->with(['none' => [null], 'too short' => [base64_encode('short')], 'not base64' => [str_repeat('*', 43).'=']]);

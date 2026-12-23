@@ -16,21 +16,28 @@ use Symfony\Component\HttpFoundation\Response;
  * This does not prove that a kill happened: the owner of the PC has the key. KillMerger and Standings deal with that.
  *
  * A copy of a whole request can be sent again as it is. That does nothing: the site ignores a kill it already has.
- * A PC that was connected by a version of the app from before requests were signed has no key and is let through.
+ * A PC that was connected by a version of the app from before requests were signed has no key and is let through,
+ * except where ALWAYS says otherwise. No new one can be connected without a key.
  */
 class VerifyAppSignature
 {
     public const string HEADER = 'X-Killboard-Signature';
 
+    private const string MAY_PASS = 'old-apps-pass';
+
+    /** For what cannot be undone: a PC without a key is refused too. */
+    public const string ALWAYS = self::class.':refused';
+
     /**
      * @param  Closure(Request): (Response)  $next
+     * @param  string  $unsigned  what happens to a request of a PC without a key
      */
-    public function handle(Request $request, Closure $next): Response
+    public function handle(Request $request, Closure $next, string $unsigned = self::MAY_PASS): Response
     {
         $token = $request->user()?->currentAccessToken();
         $key = $token instanceof PersonalAccessToken ? $token->public_key : null;
 
-        if ($key !== null && ! self::isSignedWith($key, $request)) {
+        if ($key === null ? $unsigned !== self::MAY_PASS : ! self::isSignedWith($key, $request)) {
             return response()->json([
                 'error' => 'not_signed',
                 'message' => 'This request was not signed by the PC that was connected. Connect this PC again.',

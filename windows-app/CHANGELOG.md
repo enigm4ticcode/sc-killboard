@@ -10,6 +10,8 @@ numbers keep to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-23
+
 ### Added
 
 - From January 1, 2027, the app asks Windows for your age group when it starts, if your region in
@@ -19,6 +21,12 @@ numbers keep to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   your PC is connected to. If you are under 18, it asks for a parent or guardian to agree to the
   terms of use, also if you agreed before, and remembers on your PC that they did. For everybody
   else nothing changes.
+
+### Changed
+
+- The terms of use now say that the law of California applies and that only courts in California can
+  decide a dispute, so the app asks you to agree once more. You keep the rights that the law where
+  you live gives you and that terms like these cannot take away.
 
 ## [0.7.0] - 2026-12-23
 
@@ -186,7 +194,8 @@ and are sent after the update.
 - The app gives way to the game, so that it keeps its use of the processor and of memory low
   while the game runs.
 
-[Unreleased]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.7.0...HEAD
+[Unreleased]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.8.0...HEAD
+[0.8.0]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.7.0...windows-v0.8.0
 [0.7.0]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.6.2...windows-v0.7.0
 [0.6.2]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.6.1...windows-v0.6.2
 [0.6.1]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.6.0...windows-v0.6.1

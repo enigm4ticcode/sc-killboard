@@ -31,8 +31,8 @@ class AppLinkRequest extends FormRequest
         return [
             'device_name' => ['required', 'string', 'max:64'],
             'app_version' => ['required', 'string', 'max:32', 'regex:'.AppVersion::PATTERN],
-            // 32 bytes in base64. A version of the app from before requests were signed sends none.
-            'public_key' => ['nullable', 'string', 'regex:/^[A-Za-z0-9+\/]{43}=$/'],
+            // 32 bytes in base64. The app has sent one since requests are signed (version 0.2.0).
+            'public_key' => ['required', 'string', 'regex:/^[A-Za-z0-9+\/]{43}=$/'],
         ];
     }
 
@@ -44,7 +44,7 @@ class AppLinkRequest extends FormRequest
         return [
             'device_name.*' => 'The name of this PC is missing or unreadable.',
             'app_version.*' => 'The version of the app is missing or unreadable.',
-            'public_key.*' => 'The key of this PC is unreadable.',
+            'public_key.*' => 'The key of this PC is missing or unreadable. Update the app and connect again.',
         ];
     }
 }

@@ -69,7 +69,7 @@ it('keeps what happens to an account while its owner uses it, in numbers', funct
     // A PC is connected by its app, with nobody signed in.
     $this->flushSession();
     Auth::forgetGuards();
-    $code = $this->postJson('/api/app/v1/links', ['device_name' => 'Secret-PC', 'app_version' => '1.0.0'])->assertCreated()->json('device_code');
+    $code = $this->postJson('/api/app/v1/links', ['device_name' => 'Secret-PC', 'app_version' => '1.0.0', 'public_key' => base64_encode(random_bytes(32))])->assertCreated()->json('device_code');
     AppLink::query()->sole()->update(['user_id' => $user->id, 'approved_at' => now()]);
     $this->postJson('/api/app/v1/links/token', ['device_code' => $code])->assertOk();
 

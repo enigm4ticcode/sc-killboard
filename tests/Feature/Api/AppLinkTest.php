@@ -10,7 +10,7 @@ use Laravel\Sanctum\PersonalAccessToken;
  */
 function startLink(string $device = 'Test-PC'): array
 {
-    return test()->postJson('/api/app/v1/links', ['device_name' => $device, 'app_version' => '1.0.0'])
+    return test()->postJson('/api/app/v1/links', ['device_name' => $device, 'app_version' => '1.0.0', 'public_key' => base64_encode(random_bytes(32))])
         ->assertCreated()
         ->json();
 }
@@ -34,7 +34,7 @@ it('starts a link with a short code for the person and a secret one for the app'
 });
 
 it('refuses a link request it cannot read', function (array $body, string $field): void {
-    $this->postJson('/api/app/v1/links', [...['device_name' => 'Test-PC', 'app_version' => '1.0.0'], ...$body])
+    $this->postJson('/api/app/v1/links', [...['device_name' => 'Test-PC', 'app_version' => '1.0.0', 'public_key' => base64_encode(random_bytes(32))], ...$body])
         ->assertUnprocessable()
         ->assertJsonValidationErrors($field);
 
@@ -57,7 +57,7 @@ it('does not connect an app too old to report kills', function (): void {
 });
 
 it('accepts a PC with any name and shows what can be seen of it', function (string $name, string $shown): void {
-    $this->postJson('/api/app/v1/links', ['device_name' => $name, 'app_version' => '1.0.0'])->assertCreated();
+    $this->postJson('/api/app/v1/links', ['device_name' => $name, 'app_version' => '1.0.0', 'public_key' => base64_encode(random_bytes(32))])->assertCreated();
 
     expect(AppLink::query()->sole()->device_name)->toBe($shown);
 })->with([
@@ -100,7 +100,8 @@ it('hands out the token exactly once', function (): void {
         ->and($token->tokenable->is($user))->toBeTrue()
         ->and(AppLink::query()->count())->toBe(0);
 
-    $this->withToken($answer['token'])->getJson('/api/app/v1/session')->assertOk();
+    // The site knows the token, and wants the signature of the PC as well (SignedRequestTest).
+    $this->withToken($answer['token'])->getJson('/api/app/v1/session')->assertUnauthorized()->assertJson(['error' => 'not_signed']);
 
     $this->postJson('/api/app/v1/links/token', ['device_code' => $deviceCode])
         ->assertGone()
@@ -135,7 +136,7 @@ it('slows down whoever starts links all the time', function (): void {
         startLink();
     }
 
-    $this->postJson('/api/app/v1/links', ['device_name' => 'Test-PC', 'app_version' => '1.0.0'])
+    $this->postJson('/api/app/v1/links', ['device_name' => 'Test-PC', 'app_version' => '1.0.0', 'public_key' => base64_encode(random_bytes(32))])
         ->assertTooManyRequests()
         ->assertHeader('Retry-After');
 });

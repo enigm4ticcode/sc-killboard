@@ -59,7 +59,7 @@ func (s *shell) start() {
 	}()
 }
 
-// openForTheQuestion opens the window of an app that started without one, when there is something to answer. Nothing happens
+// openForTheQuestion opens the window once the age is known, when there is something to answer. Nothing happens
 // before the person has agreed to the terms of use, so the question does not wait for a click. A child has none to answer;
 // a notification tells them.
 func (s *shell) openForTheQuestion() {
@@ -210,9 +210,13 @@ func (s *shell) agreed() {
 // closed tells once that closing the window does not end the app. Without the person's agreement to the terms of use it
 // does: there is nothing the app could do.
 func (s *shell) closed() {
-	if s.app.Context().Err() == nil && !s.engine.Status().Terms.Agreed {
+	terms := s.engine.Status().Terms
+	if s.app.Context().Err() == nil && !terms.Agreed {
 		go s.app.Quit()
 		return
+	}
+	if terms.Asking {
+		go s.openForTheQuestion() // Windows may say that a parent has to agree
 	}
 	if s.app.Context().Err() == nil && s.engine.TellAboutTray() {
 		s.notices <- notice{"tray", frontend.Text("notify.tray"), frontend.Text("notify.tray_text")}
