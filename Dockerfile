@@ -10,7 +10,7 @@
 FROM node:24-trixie-slim@sha256:fc3d17e5f2086c620cceb5410af6a7b1e44e6e3079865fbd991101784c896fe6 AS node
 
 # ---- PHP with the extensions the application needs ----------------------------------------------------------------
-FROM dunglas/frankenphp:1.14-php8.6-trixie@sha256:5fd550203a558a149774bc2c7e11cb5335b8f0f0942d331d13cddcadb1c978ad AS base
+FROM dunglas/frankenphp:1.14-php8.6-trixie@sha256:34a37bfc4191e800c03000e038e0ecd13e24f54a89596ad0289e504fb2fd5d6c AS base
 # mbstring by name: the base image for PHP 8.6 comes without it, and the stand-in among the packages lacks functions
 # that Laravel calls (Str::limit needs mb_strimwidth).
 RUN install-php-extensions pdo_pgsql pgsql gd intl mbstring pcntl zip
