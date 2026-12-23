@@ -23,6 +23,25 @@ func TestKillNotice(t *testing.T) {
 	}
 }
 
+// Also after a start without a window, and when the first start was never finished.
+func TestAChildIsTold(t *testing.T) {
+	s := &shell{notices: make(chan notice, 8), told: map[string]bool{}}
+	child := engine.Status{Problem: &engine.Problem{Code: engine.ProblemTerms}, Terms: engine.Terms{Age: age.Child}}
+	for _, step := range []struct{ account, text string }{
+		{"", "consent.child_text"}, {engine.AccountDeleting, "consent.child_deleting"}, {engine.AccountDeleted, "consent.child_deleted"},
+	} {
+		child.Terms.Account = step.account
+		s.tellAboutProblem(child)
+		s.tellAboutProblem(child) // is said once
+		if len(s.notices) != 1 {
+			t.Fatalf("a child, account %q: %d notices", step.account, len(s.notices))
+		}
+		if n := <-s.notices; n.title != "You must be at least 13 to use SC Killboard" || n.text != frontend.Text(step.text) {
+			t.Errorf("a child, account %q: said %+v", step.account, n)
+		}
+	}
+}
+
 func TestAProblemThatKeepsKillsFromTheBoardIsSaidOnce(t *testing.T) {
 	s := &shell{notices: make(chan notice, 8), told: map[string]bool{}}
 	status := func(code string) engine.Status {
@@ -63,17 +82,6 @@ func TestAProblemThatKeepsKillsFromTheBoardIsSaidOnce(t *testing.T) {
 	changed.Terms.Changed = true
 	if got := said(changed); !slices.Equal(got, []string{"The terms of use have changed"}) {
 		t.Errorf("new terms: said %q", got)
-	}
-
-	child := status(engine.ProblemTerms)
-	child.Terms.Age = age.Child
-	for account, text := range map[string]string{
-		"": "consent.child_text", engine.AccountDeleting: "consent.child_deleting", engine.AccountDeleted: "consent.child_deleted",
-	} {
-		child.Terms.Account = account
-		if n, wanted := problemNotice(child); !wanted || n.title != "You must be at least 13 to use SC Killboard" || n.text != frontend.Text(text) {
-			t.Errorf("a child: said %+v, %v", n, wanted)
-		}
 	}
 
 	for code, title := range map[string]string{

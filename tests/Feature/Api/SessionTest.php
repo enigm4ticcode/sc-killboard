@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\AuditAction;
+use App\Http\Middleware\VerifyAppSignature;
 use App\Models\AuditEntry;
 use App\Models\Kill;
 use App\Models\Player;
@@ -78,9 +79,19 @@ it('deletes the account of a child when the app asks', function (): void {
     $other = User::factory()->create();
     $user->createToken('Other-PC', ['report-kills']);
     $other->createToken('Their-PC', ['report-kills']);
-    $token = $user->createToken('Test-PC', ['report-kills'])->plainTextToken;
+    $token = $user->createToken('Test-PC', ['report-kills']);
 
-    $this->withToken($token)->deleteJson('/api/app/v1/account')->assertNoContent();
+    // A copied token is not enough, not even one of a PC from before requests were signed.
+    $this->withToken($token->plainTextToken)->deleteJson('/api/app/v1/account')->assertUnauthorized();
+    $keys = sodium_crypto_sign_keypair();
+    $token->accessToken->forceFill(['public_key' => base64_encode(sodium_crypto_sign_publickey($keys))])->save();
+    $this->app['auth']->forgetGuards();
+    $this->deleteJson('/api/app/v1/account')->assertUnauthorized();
+    expect($user->fresh())->not->toBeNull();
+
+    $this->app['auth']->forgetGuards();
+    $signature = sodium_crypto_sign_detached(VerifyAppSignature::signedText('DELETE', '/api/app/v1/account', '[]'), sodium_crypto_sign_secretkey($keys));
+    $this->withHeader(VerifyAppSignature::HEADER, base64_encode($signature))->deleteJson('/api/app/v1/account')->assertNoContent();
 
     expect(User::query()->pluck('id')->all())->toBe([$other->id])
         ->and(PersonalAccessToken::query()->pluck('name')->all())->toBe(['Their-PC'])
@@ -97,7 +108,7 @@ it('deletes the account of a child when the app asks', function (): void {
 
     // An app that has lost the answer asks again, and learns that the account is gone.
     $this->app['auth']->forgetGuards();
-    $this->withToken($token)->deleteJson('/api/app/v1/account')->assertUnauthorized();
+    $this->withToken($token->plainTextToken)->deleteJson('/api/app/v1/account')->assertUnauthorized();
 });
 
 it('lets nobody in without a token of the app', function (): void {

@@ -141,8 +141,9 @@ one is a security problem: [SECURITY.md](../SECURITY.md#what-counts) says how to
   [SECURITY.md](../SECURITY.md#check-the-installer) says how to check the signature and the
   SHA-256.
 - **A key on every connected PC.** A PC connected by a version of the app from before requests
-  were signed has a token without a key, and the site lets its requests through unsigned.
-  Disconnect it and connect it again to give it a key.
+  were signed (0.1.0) has a token without a key, and the site lets its requests through unsigned,
+  except for the deletion of the account. Disconnect it and connect it again to give it a key. No
+  such PC was left on the site on December 23, 2026, and without a key none can be connected now.
 - **Privacy of the board.** What the board shows is public: pilots' names, their kills and
   losses, ships, places and times, and the pictures and organizations of their RSI profiles.
 - **A review of the game or of CIG's work.** This project does not review Star Citizen, its
@@ -429,7 +430,7 @@ The machine:
 | --- | --- | --- | --- |
 | Discord sign-in | Who a person is | At Discord. The site keeps the Discord account number, name and picture, no password and no Discord token. | Signing out ends the session. Deleting the account ends everything; during a ban the number stays until the ban is over. |
 | Session and "remember me" cookies | Keeping a person signed in | In the browser, encrypted; sessions in the database | Signing out; 120 minutes without a visit for the session; deleting the account. A ban ends neither: the person stays signed in and reads there how long it lasts. |
-| The app's token | One PC reporting kills for one account | On the PC in Windows' Credential Manager, under the site's host name. On the site only its SHA-256 hash, allowed only to report kills, without expiry. | Disconnect on the account page or in the app, or delete the account. Connecting the PC again gives it a new token. A ban leaves it: the app asks with it how long the ban lasts, and nothing it reports counts. |
+| The app's token | One PC reporting kills for one account | On the PC in Windows' Credential Manager, under the site's host name. On the site only its SHA-256 hash, allowed only to report kills, end itself and delete the account it belongs to, without expiry. | Disconnect on the account page or in the app, or delete the account. Connecting the PC again gives it a new token. A ban leaves it: the app asks with it how long the ban lasts, and nothing it reports counts. |
 | The PC's key, Ed25519 | Signing every request of the PC | The secret half on the PC, beside the token; the public half on the site, beside the token's hash | It ends with its token. Connecting again makes a new key pair. |
 | Device code and short code | Connecting one PC | The device code in the app's memory, and as a SHA-256 hash on the site | 15 minutes. The link is deleted when the token is handed out; expired links are deleted every day. |
 | The code for verifying a pilot | Proving a pilot through the RSI profile | On the account, hidden from every page but the person's own | A new one after each verification. |
@@ -468,7 +469,7 @@ how each is countered. CWE is MITRE's list of kinds of weakness, and each has a 
 | Cross-site scripting (CWE-79) | Vue escapes every text. The site's pages use no `v-html`. Besides what Inertia writes, the HTML template's one raw output is structured data for search engines, encoded so that it holds no `<`, `>`, `&` or quote ([`app.blade.php`](../resources/views/app.blade.php)). The Content Security Policy allows only the site's own scripts. |
 | SQL injection (CWE-89) | Queries are built with Laravel's query builder. Where a query has a raw part, the values in it are bound, and the raw text comes from the code ([`Lookup`](../app/Services/Lookup.php)). |
 | Cross-site request forgery (CWE-352) | Every form of a signed-in person needs the form token. The choice of language needs Inertia's header, which another site's page cannot add here. The session cookie is `SameSite=Lax`. The app's API takes no cookies. The answer about a chosen channel counts only with the state that this session and this account were given, and once. |
-| Missing or wrong authorisation (CWE-862, CWE-863) | Pages that change something are behind a sign-in. A person finds only their own tokens and links. A token may only report kills. A report is about the reporting account's own pilot, and another account's pilot is refused. The admin pages and what each role may do there are checked in one place, for every request ([`routes/web.php`](../routes/web.php), [`OnlyAdmins`](../app/Http/Middleware/OnlyAdmins.php)). |
+| Missing or wrong authorisation (CWE-862, CWE-863) | Pages that change something are behind a sign-in. A person finds only their own tokens and links. A token may only report kills, end itself and delete the account it belongs to. A report is about the reporting account's own pilot, and another account's pilot is refused. The admin pages and what each role may do there are checked in one place, for every request ([`routes/web.php`](../routes/web.php), [`OnlyAdmins`](../app/Http/Middleware/OnlyAdmins.php)). |
 | Improper authentication (CWE-287) | Discord's sign-in, with the state of the sign-in checked. The app: a token and a signature of the PC that was connected. |
 | Session fixation (CWE-384) | The session gets a new id at sign-in; signing out ends it and its form token. |
 | Clickjacking (CWE-1021) | `X-Frame-Options: DENY` and `frame-ancestors 'none'`. |

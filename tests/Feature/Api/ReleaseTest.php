@@ -129,7 +129,7 @@ it('never asks GitHub while an app or a visitor waits', function (): void {
     Http::fake([GITHUB_RELEASES => Http::response([githubRelease('0.3.0')])]);
 
     $this->getJson('/api/app/v1/release')->assertOk();
-    $this->postJson('/api/app/v1/links', ['device_name' => 'Test-PC', 'app_version' => '0.2.0'])->assertCreated();
+    $this->postJson('/api/app/v1/links', ['device_name' => 'Test-PC', 'app_version' => '0.2.0', 'public_key' => base64_encode(random_bytes(32))])->assertCreated();
     $this->withoutVite()->get('/app')->assertOk();
 
     Http::assertNothingSent();

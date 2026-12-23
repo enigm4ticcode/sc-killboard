@@ -24,8 +24,9 @@ numbers keep to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- The terms of use now say that the law of California applies, so the app asks you to agree once
-  more. If you live somewhere else, you keep the rights that the law there gives you.
+- The terms of use now say that the law of California applies and that only courts in California can
+  decide a dispute, so the app asks you to agree once more. You keep the rights that the law where
+  you live gives you and that terms like these cannot take away.
 
 ## [0.7.0] - 2026-12-23
 
@@ -193,7 +194,8 @@ and are sent after the update.
 - The app gives way to the game, so that it keeps its use of the processor and of memory low
   while the game runs.
 
-[Unreleased]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.7.0...HEAD
+[Unreleased]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.8.0...HEAD
+[0.8.0]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.7.0...windows-v0.8.0
 [0.7.0]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.6.2...windows-v0.7.0
 [0.6.2]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.6.1...windows-v0.6.2
 [0.6.1]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.6.0...windows-v0.6.1

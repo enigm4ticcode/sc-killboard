@@ -42,24 +42,28 @@ func (s *shell) telemetryLost() {
 
 // problemNotice returns the notification about a problem that keeps kills from the board until the person does something,
 // and false for everything else. The tray icon alone is easy to miss, and nobody opens the window without a reason. The
-// first start happens in the window, and a forced update has a notification of its own.
+// first start happens in the window, and a forced update has a notification of its own. A child is always told, because no
+// window opens for them after a hidden start.
 func problemNotice(status engine.Status) (notice, bool) {
-	if status.Problem == nil || !status.SetupDone || forced(status) {
+	if status.Problem == nil || forced(status) {
+		return notice{}, false
+	}
+	if status.Terms.Age == age.Child {
+		text := "consent.child_text"
+		switch status.Terms.Account {
+		case engine.AccountDeleting:
+			text = "consent.child_deleting"
+		case engine.AccountDeleted:
+			text = "consent.child_deleted"
+		}
+		return notice{"problem", frontend.Text("consent.child_title"), frontend.Text(text)}, true
+	}
+	if !status.SetupDone {
 		return notice{}, false
 	}
 
 	switch code := status.Problem.Code; code {
 	case engine.ProblemTerms:
-		if status.Terms.Age == age.Child {
-			text := "consent.child_text"
-			switch status.Terms.Account {
-			case engine.AccountDeleting:
-				text = "consent.child_deleting"
-			case engine.AccountDeleted:
-				text = "consent.child_deleted"
-			}
-			return notice{"problem", frontend.Text("consent.child_title"), frontend.Text(text)}, true
-		}
 		// Somebody who has never agreed sees the question in the window, which opens by itself.
 		return notice{"problem", frontend.Text("consent.title_changed"), frontend.Text("notify.problem_text")}, status.Terms.Changed
 	case engine.ProblemReconnect, engine.ProblemNameTaken, engine.ProblemLogUnknown, engine.ProblemLogNotUnderstood, engine.ProblemLogUnreadable:
@@ -74,10 +78,14 @@ func problemNotice(status engine.Status) (notice, bool) {
 }
 
 // tellAboutProblem says each such problem once while the app runs. One that comes back with every session of the game
-// would only be a nuisance.
+// would only be a nuisance. That the account of a child is being deleted, and that it is deleted, are two things to say.
 func (s *shell) tellAboutProblem(status engine.Status) {
-	if n, wanted := problemNotice(status); wanted && !s.told[status.Problem.Code] {
-		s.told[status.Problem.Code] = true
+	n, wanted := problemNotice(status)
+	if !wanted {
+		return
+	}
+	if what := status.Problem.Code + status.Terms.Account; !s.told[what] {
+		s.told[what] = true
 		s.tell(n)
 	}
 }

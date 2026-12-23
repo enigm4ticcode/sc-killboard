@@ -178,7 +178,7 @@ Nobody types a password into the app. The person approves a short code in the br
    the PC's name. The person presses "Yes, connect it". Only one account can approve a code.
 4. Meanwhile the app asks `POST /api/app/v1/links/token` every 3 seconds. Once the code is
    approved, the site deletes the link and hands out a token, once: a Sanctum token named after
-   the PC, allowed only to report kills, with the public half of the PC's key stored beside it.
+   the PC, allowed only to report kills, end itself and delete the account it belongs to, with the public half of the PC's key stored beside it.
 5. The app keeps the token and the secret half of the key together in Windows' Credential
    Manager, under the site's host name ([`internal/secret/`](../windows-app/internal/secret/)).
    From then on every request carries the token and is signed with the key.
