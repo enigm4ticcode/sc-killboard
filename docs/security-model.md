@@ -91,13 +91,14 @@ one is a security problem: [SECURITY.md](../SECURITY.md#what-counts) says how to
     account number and your pilots stay until the ban is over, or a new sign-in would end it.
 12. **Your kills go to Discord only where you chose.** The site posts them only in a channel that
     you chose yourself, signed in, on a page of Discord's own, or in one of another player who
-    invited you, after you agreed on the site. Discord tells the site the numbers
-    of that server and channel and gives it a webhook, an address with which it can post in that
+    invited you, after you agreed on the site. Discord tells the site the numbers of that server
+    and channel and gives it a webhook, an address with which it can post in that
     one channel and read nothing there. The site keeps the secret half of it encrypted and shows it
     to nobody, the players you invite included. Only kills that your own app reported are posted,
     and those of players you invited, so nobody else can fill your channel. You see who they are
-    and can remove each of them; they see your name at Discord, and you see theirs. When you stop
-    it, the site forgets the webhook and has Discord delete it.
+    and can remove each of them; whoever has your link sees your name at Discord, and you see the
+    names of those who agreed and of their pilots. When you stop it, the site forgets the webhook
+    and has Discord delete it.
 
 ## What you cannot expect
 
@@ -169,7 +170,7 @@ on 22 December 2026, and invitations to a channel on 23 December 2026.
 | A banned person wants to go on. | Signs in with a second account, reports as the same pilot or under the pilot's new name, has a friend's kill confirmed, verifies the pilot for another account, deletes the account and signs in again, or lets the app send everything after the ban. | The ban is on the account and on its pilots, by name and by the game number their own app has sent, and is looked up with every report before anything is stored. When only one of the two is the same, the report is refused until the pilot is verified, and the log tells the admins about it. A pilot the banned account had verified cannot be verified for anybody else. The number at Discord and the pilots outlive the account until the ban is over. What happened during a ban does not count later either. |
 | Somebody wants another player banned. | Reports made-up kills under that player's name or with their game number, and is banned with the pilot. | The player shows on their RSI profile that the pilot is theirs, and goes on. Until then the pilot's kills are hidden with the ban; afterwards only those that the banned account itself had reported as this pilot. The pilot's page says "Banned" meanwhile, that an account that reported as the pilot is the reason, and how the owner gets the pilot back. A ban never takes a pilot along that somebody else has verified. When both the name and the number were taken, an admin gives the pilot back (`pilots:release`); the site and the app say whom to write to. |
 | Somebody wants the powers of an admin. | Tries the addresses of the admin pages, finds a browser that is still signed in, or takes over an admin's account. A sub-admin wants to do more. | Every request to an admin page checks the role, and answers "not found" without it. It needs a sign-in with Discord in the same session, at most 12 hours old. That stops a copied session cookie in time and a browser that is signed out at Discord. It does not stop somebody at a browser where the admin is still signed in at Discord, which answers without asking: admins lock their computers and use two-factor sign-in there. A full admin is made only with a command on the machine, so a stolen account makes no other. A sub-admin looks up, bans and unbans, and can do nothing that cannot be undone. The pages ban no admin. What an admin does, and each sign-in of one, is in the log, which no page can change. |
-| Somebody misuses what the site posts in Discord. | Has another person's kills sent to their own channel, fills somebody's channel through an invitation that was passed on, hides a link in a pilot's name or in feedback, pings a whole server, or finds the address of a webhook. | The choice of a channel belongs to the session and the account that asked, and counts once. An invitation is a random address nobody can guess, and whoever follows it is asked before anything is posted. The player who sent it sees who has joined, and removing somebody also ends the link they came with. Names and texts are written so that Discord shows them as they are, and no message pings anybody. The secret half of a webhook is encrypted in the database and in the queue, and no page and no error message has it. |
+| Somebody misuses what the site posts in Discord. | Has another person's kills sent to their own channel, fills somebody's channel through an invitation that was passed on, hides a link in a pilot's name or in feedback, pings a whole server, or finds the address of a webhook. | The choice of a channel belongs to the session and the account that asked, and counts once. An invitation is a random address nobody can guess, and whoever follows it is asked before anything is posted. The player who sent it sees who has joined and with which pilots, which are the names in the messages, and removing somebody also ends the link they came with. Names and texts are written so that Discord shows them as they are, and no message pings anybody. The secret half of a webhook is encrypted in the database and in the queue, and no page and no error message has it. |
 | A player wants to take or rewrite another pilot's kills. | Reports under another pilot's name. Claims another pilot's game number. Says that another pilot's kill was blown up from its own controls. | A pilot belongs to the first account that reports as it, and an account may have five pilots that are not verified. Another account is refused and sent to verification, which needs a code in the RSI profile's bio, which only the profile's owner can write. The same goes for a game number that a pilot of another account has. The own app of a killer or victim is believed over others only when that pilot was known before the kill. "At the controls" is believed only from the pilot the other reports credit. |
 | Somebody has a token that is not theirs. | Copied from a backup, a screenshot or a request. | The token works only with the PC's signature. The site keeps only a hash. The account page lists every connected PC, with when it was last used, and disconnects it. |
 | Somebody approves a code that is not theirs. | Tries codes on the connect page, or gets a person to approve theirs. | A code lasts 15 minutes, has three letters out of 20 and four digits out of 8, and needs a signed-in person. The connect page allows 20 requests a minute per account. The page shows the code and the PC's name, and says to close it when the code differs from the app's. The app shows which account it is connected to. |
@@ -355,8 +356,9 @@ Other limits, from [`config/killboard.php`](../config/killboard.php) and the cod
 report; 100 RSI profile look-ups a day because of one account's reports; 50 look-ups a day of
 ships nobody has heard of, for all reports together; 10 requests a minute to RSI from all
 machines together, and as many again only for people who verify a pilot; 20 times feedback a day and
-ten channels in Discord for each account, those it was invited to included, and 500 invited players for each channel. While Discord is away or asks the site to slow down, the
-site asks it nothing.
+ten channels in Discord for each account, those it was invited to included, and 500 invited players
+for each channel. While Discord is away or asks the site to slow down, the site asks it nothing;
+when it wants fewer messages in one channel, only those wait.
 
 The machine:
 

@@ -248,7 +248,7 @@ it('puts a channel that had stopped working in order when it is chosen again', f
     $stopped = DiscordChannel::factory()->for($user)->shared('Sample Wing')->create(['channel_id' => CHOSEN_WEBHOOK['channel_id'], 'failure' => 'gone']);
     ChannelGuest::factory()->for($stopped, 'channel')->create();
 
-    comeBack(goAndChoose($user))->assertSessionHas('status', 'discord.added');
+    comeBack(goAndChoose($user))->assertSessionHas('status', 'discord.mended');
 
     assertWebhookIsDeleted($stopped->webhook_id);
     Queue::assertPushed(DeleteWebhook::class, 1);
@@ -258,6 +258,18 @@ it('puts a channel that had stopped working in order when it is chosen again', f
         ->webhook_id->toBe(CHOSEN_WEBHOOK['id'])->token->toBe(CHOSEN_WEBHOOK['token'])->failure->toBeNull()
         ->name->toBe('Sample Wing')->invitation->toBe($stopped->invitation)
         ->and($stopped->guests()->count())->toBe(1);
+});
+
+it('ends an invitation to the same channel that stopped working when a player chooses it on their own', function (): void {
+    fakeDiscord();
+    $user = User::factory()->create();
+    $stopped = DiscordChannel::factory()->shared()->create(['channel_id' => CHOSEN_WEBHOOK['channel_id'], 'failure' => 'gone']);
+    [$visit, $elsewhere] = [ChannelGuest::factory()->for($user)->for($stopped, 'channel')->create(), ChannelGuest::factory()->for($user)->create()];
+
+    comeBack(goAndChoose($user))->assertSessionHas('status', 'discord.added');
+
+    $this->assertModelMissing($visit);
+    $this->assertModelExists($elsewhere);
 });
 
 it('has room for a few channels only', function (): void {
@@ -291,7 +303,7 @@ it('gives a channel the name a player writes, on one line', function (string $wr
     'nothing' => ['  ', null],
 ]);
 
-it('refuses a name that is too long, none for a channel others know by it, and one for somebody else\'s channel', function (): void {
+it('refuses a name that is too long, none for a channel others know by it, one for somebody else\'s channel, and any from somebody who is banned', function (): void {
     $channel = DiscordChannel::factory()->create(['name' => 'Before']);
     $shared = DiscordChannel::factory()->for($channel->user)->shared('Shared')->create();
     $others = DiscordChannel::factory()->create(['name' => 'Not theirs']);
@@ -301,6 +313,9 @@ it('refuses a name that is too long, none for a channel others know by it, and o
     $this->patch("/account/discord/{$channel->id}", ['name' => ['a list']])->assertSessionHasErrors('name');
     $this->patch("/account/discord/{$shared->id}", ['name' => ' '])->assertSessionHasErrors(['name' => 'Please enter a name.']);
     $this->patch("/account/discord/{$others->id}", ['name' => 'Taken over']);
+    // Those who were invited would read what somebody who is banned writes.
+    $channel->user->forceFill(['banned_at' => now()])->save();
+    $this->patch("/account/discord/{$shared->id}", ['name' => 'An insult'])->assertSessionHas('error', 'banned');
 
     expect([$channel->fresh()->name, $shared->fresh()->name, $others->fresh()->name])->toBe(['Before', 'Shared', 'Not theirs']);
 });

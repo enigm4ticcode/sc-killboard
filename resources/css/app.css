@@ -973,6 +973,11 @@
         color: var(--ink);
         text-decoration-color: currentColor;
     }
+    /* As wide as a fingertip needs, also beside a name that is cut off for it (KillParty, RSI_WIDTH). */
+    .kill-name > .rsi,
+    .kill-org > .rsi {
+        min-width: 1.5rem;
+    }
     .kill-org:hover {
         color: var(--ink);
     }
@@ -1186,7 +1191,8 @@
             margin-top: calc(var(--tap) * -1);
             padding-top: var(--tap);
         }
-        .kill-more > a {
+        .kill-more > a,
+        .kill-org > a {
             margin-bottom: calc(var(--tap) * -1);
             padding-bottom: var(--tap);
         }

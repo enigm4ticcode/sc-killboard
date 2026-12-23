@@ -167,7 +167,8 @@ export interface DiscordChannel extends PostingPlace {
     addedAt: string;
     /** The whole address others can join it with, once there is one. */
     invitation: string | null;
-    guests: { id: number; name: string }[];
+    /** The pilots are how the messages in Discord name them. */
+    guests: { id: number; name: string; pilots: string[] }[];
 }
 
 /** A channel that somebody else chose, and invited this player to. */

@@ -46,14 +46,17 @@ class AccountController extends Controller
             'discord' => [
                 'isSetUp' => ChannelPicker::isSetUp(),
                 'channels' => $user->discordChannels()
-                    ->with('guests.user:id,name')
+                    ->with(['guests.user:id,name', 'guests.user.players:id,user_id,name'])
                     ->oldest('id')
                     ->get()
                     ->map(fn (DiscordChannel $channel): array => [
                         ...$this->channel($channel),
                         'addedAt' => $channel->created_at->toJSON(),
                         'invitation' => $channel->invitation === null ? null : route('join', $channel->invitation),
-                        'guests' => $channel->guests->map(fn (ChannelGuest $guest): array => ['id' => $guest->id, 'name' => $guest->user->name]),
+                        // The messages in Discord name the pilot, so the pilots tell who sent one.
+                        'guests' => $channel->guests->map(fn (ChannelGuest $guest): array => [
+                            'id' => $guest->id, 'name' => $guest->user->name, 'pilots' => $guest->user->players->pluck('name')->sort()->values(),
+                        ]),
                     ]),
                 'joined' => $user->channelVisits()
                     ->with('channel.user:id,name')

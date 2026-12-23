@@ -65,7 +65,7 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/join/{code}', [ChannelInvitationController::class, 'store'])->middleware('not-banned')->name('join.store');
 
         Route::prefix('/account/discord/{channel}')->whereNumber(['channel', 'guest'])->group(function (): void {
-            Route::patch('/', [DiscordChannelController::class, 'rename'])->name('account.discord.rename');
+            Route::patch('/', [DiscordChannelController::class, 'rename'])->middleware('not-banned')->name('account.discord.rename');
             Route::delete('/', [DiscordChannelController::class, 'destroy'])->name('account.discord.destroy');
             Route::post('/invitation', [DiscordChannelController::class, 'invite'])->middleware('not-banned')->name('account.discord.invite');
             Route::delete('/guests/{guest}', [DiscordChannelController::class, 'dismiss'])->name('account.discord.dismiss');

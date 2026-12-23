@@ -189,6 +189,76 @@ it('asks nothing of Discord for a while when it is away or asks for that', funct
     'too many requests, and nothing about how long' => [fn () => Http::response('', 429), 30],
 ]);
 
+it('sends no message with a webhook that has had its last one for now, and leaves the others alone', function (Closure $lastOne): void {
+    $this->freezeSecond();
+    fakeDiscord(post: fn (Request $request) => str_contains($request->url(), CHOSEN_WEBHOOK['id']) ? $lastOne() : Http::response(['id' => '1']));
+    $discord = app(DiscordApi::class);
+    rescue(fn () => $discord->post(chosenWebhook(), A_MESSAGE), report: false);
+
+    $this->travel(2)->seconds();
+    expect(fn () => $discord->post(chosenWebhook(), A_MESSAGE))->toThrow(DiscordUnavailable::class)
+        ->and($discord->post(new Webhook('300000000000000002', str_repeat('b', 68)), A_MESSAGE))->toBe(['id' => '1'])
+        ->and($discord->pausedFor())->toBe(0);
+    Http::assertSentCount(2);
+
+    $this->travel(1)->seconds();
+    rescue(fn () => $discord->post(chosenWebhook(), A_MESSAGE), report: false);
+    Http::assertSentCount(3);
+})->with([
+    'Discord says so in time' => [fn () => Http::response(['id' => '1'], 200, ['X-RateLimit-Remaining' => '0', 'X-RateLimit-Reset-After' => '2.4'])],
+    'Discord refuses one' => [fn () => Http::response(['message' => 'You are being rate limited.', 'retry_after' => 2.4, 'global' => false], 429)],
+]);
+
+it('works off a crowd of messages for one channel without holding up another, and hardly ever asks in vain', function (bool $saysWhenItIsTheLast): void {
+    config()->set('queue.default', 'database');
+    $this->freezeSecond();
+    [$busy, $other] = DiscordChannel::factory()->count(2)->create()->all();
+    $kill = Kill::factory()->create();
+    $start = now()->getTimestamp();
+    [$taken, $refused, $otherAt] = [[], 0, null];
+    // As at Discord: five messages in two seconds for each webhook.
+    fakeDiscord(post: function (Request $request) use ($busy, $saysWhenItIsTheLast, $start, &$taken, &$refused, &$otherAt) {
+        $now = now()->getTimestamp();
+
+        if (! str_contains($request->url(), $busy->webhook_id)) {
+            $otherAt = $now - $start;
+
+            return Http::response(['id' => '1']);
+        }
+
+        $inWindow = count(array_filter($taken, fn (int $at): bool => $at > $now - 2));
+
+        if ($inWindow >= 5) {
+            $refused++;
+
+            return Http::response(['message' => 'You are being rate limited.', 'retry_after' => 1.4, 'global' => false], 429);
+        }
+
+        $taken[] = $now;
+
+        return Http::response(['id' => '1'], 200, $saysWhenItIsTheLast ? ['X-RateLimit-Remaining' => (string) (4 - $inWindow), 'X-RateLimit-Reset-After' => '1.4'] : []);
+    });
+
+    foreach (range(1, 40) as $message) {
+        PostKills::dispatch($busy->id, [$kill->id]);
+    }
+
+    PostKills::dispatch($other->id, [$kill->id]);
+
+    for ($second = 0; $second < 180 && DB::table('jobs')->exists(); $second++) {
+        while (DB::table('jobs')->where('available_at', '<=', now()->getTimestamp())->exists()) {
+            workOffOneJob();
+        }
+
+        $this->travel(1)->seconds();
+    }
+
+    expect($taken)->toHaveCount(40)
+        ->and($otherAt)->toBe(0)
+        ->and($refused)->toBeLessThanOrEqual($saysWhenItIsTheLast ? 0 : 10)
+        ->and(DB::table('jobs')->count())->toBe(0);
+})->with(['Discord says which is the last one' => true, 'it does not' => false]);
+
 it('does not wait without an end, whatever Discord says', function (): void {
     $this->freezeSecond();
     fakeDiscord(post: Http::response(['message' => 'You are being rate limited.', 'retry_after' => 10 ** 9, 'global' => true], 429));

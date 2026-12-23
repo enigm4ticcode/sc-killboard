@@ -7,6 +7,7 @@ use App\Models\ChannelGuest;
 use App\Models\DiscordChannel;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -48,10 +49,12 @@ class Invitations
      */
     public function obstacle(User $user, DiscordChannel $channel): ?ChoiceOutcome
     {
-        $channels = DiscordChannel::query()->forKillsOf($user)->get();
+        $channels = DiscordChannel::query()->forKillsOf($user)->get()
+            // Joining ends these (endStopped).
+            ->reject(fn (DiscordChannel $other): bool => $other->user_id !== $user->id && $other->failure !== null && $other->isSamePlaceAs($channel->channel_id));
 
         return match (true) {
-            $channels->contains(fn (DiscordChannel $other): bool => $other->is($channel) || $other->isSamePlaceAs($channel->channel_id)) => ChoiceOutcome::Already,
+            $channels->contains(fn (DiscordChannel $other): bool => $other->is($channel) || ($other->failure === null && $other->isSamePlaceAs($channel->channel_id))) => ChoiceOutcome::Already,
             $channels->count() >= Channels::MOST => ChoiceOutcome::TooMany,
             $channel->guests()->count() >= self::GUESTS => ChoiceOutcome::Full,
             default => null,
@@ -60,20 +63,41 @@ class Invitations
 
     public function join(User $user, DiscordChannel $channel): ChoiceOutcome
     {
-        $obstacle = $this->obstacle($user, $channel);
+        return DB::transaction(function () use ($user, $channel): ChoiceOutcome {
+            // One after the other: the player who chose it may be stopping it or making a new link at this moment, and
+            // two people may be taking the last place.
+            $isStillOpen = DiscordChannel::query()->working()->whereKey($channel->id)->where('invitation', $channel->invitation)->lockForUpdate()->exists();
+            $obstacle = $isStillOpen ? $this->obstacle($user, $channel) : ChoiceOutcome::Failed;
 
-        if ($obstacle !== null) {
-            return $obstacle;
-        }
+            if ($obstacle !== null) {
+                return $obstacle;
+            }
 
-        DB::transaction(function () use ($user, $channel): void {
+            $this->endStopped($user, $channel->channel_id);
+
             // Pressed twice, the second one finds the first.
             if (ChannelGuest::query()->createOrFirst(['discord_channel_id' => $channel->id, 'user_id' => $user->id])->wasRecentlyCreated) {
                 $this->log->record(AuditAction::ChannelJoined, $user->id, ['account' => $channel->user_id]);
             }
-        });
 
-        return ChoiceOutcome::Joined;
+            return ChoiceOutcome::Joined;
+        });
+    }
+
+    /**
+     * For somebody whose kills go to a channel in Discord again, in another way: where they had been invited to it
+     * before and it stopped working, they are no longer needed.
+     */
+    public function endStopped(User $user, ?string $channelId): void
+    {
+        if ($channelId === null) {
+            return;
+        }
+
+        $user->channelVisits()
+            ->whereHas('channel', fn (Builder $channels) => $channels->whereNotNull('failure')->where('channel_id', $channelId))
+            ->get()
+            ->each($this->end(...));
     }
 
     /**

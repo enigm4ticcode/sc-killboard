@@ -6,8 +6,10 @@ use App\Models\AuditEntry;
 use App\Models\ChannelGuest;
 use App\Models\DiscordChannel;
 use App\Models\Kill;
+use App\Models\Player;
 use App\Models\User;
 use App\Services\Discord\Channels;
+use App\Services\Discord\ChoiceOutcome;
 use App\Services\Discord\Invitations;
 use App\Services\Discord\KillAnnouncer;
 use Illuminate\Support\Facades\Queue;
@@ -37,17 +39,17 @@ it('makes a link for a channel that has a name, and a new one in the place of th
     $address = "/account/discord/{$channel->id}/invitation";
     $this->actingAs($this->rhea);
 
-    $this->post($address)->assertRedirect(route('account'));
+    $this->post($address)->assertRedirect(route('account'))->assertSessionHas('error', 'discord.no_link');
     expect($channel->fresh()->invitation)->toBeNull();
 
     $channel->update(['name' => 'Another Wing']);
-    $this->post($address)->assertRedirect(route('account'))->assertSessionMissing('status');
+    $this->post($address)->assertRedirect(route('account'))->assertSessionMissing('error');
     $first = $channel->fresh()->invitation;
     expect($first)->toMatch('/^[A-Za-z0-9]{24}$/');
     $this->get('/account')->assertInertia(fn (Page $page) => $page->where('discord.channels.1.invitation', "http://localhost/join/{$first}")->where('discord.channels.1.guests', []));
 
     $guest = ChannelGuest::factory()->for($channel, 'channel')->create();
-    $this->post($address)->assertSessionHas('status', 'discord.new_link');
+    $this->post($address)->assertRedirect(route('account'));
     expect($channel->fresh()->invitation)->not->toBe($first);
     $this->get("/join/{$first}")->assertNotFound();
     $this->assertModelExists($guest);
@@ -74,7 +76,8 @@ it('shows anybody with the link who invites them to what, and nothing that would
     $answer = $this->get($this->link)->assertOk()->assertInertia(fn (Page $page) => $page
         ->component('JoinChannel')
         ->where('invitation', ['url' => $this->link, 'channel' => 'Sample Wing', 'owner' => 'Rhea'])
-        ->where('state', 'open'));
+        ->where('state', 'open')
+        ->where('hasApp', false));
 
     expect($answer->getContent())->not->toContain($this->channel->webhook_id)->not->toContain($this->channel->token)->not->toContain($this->channel->channel_id);
 });
@@ -107,6 +110,8 @@ it('signs somebody in and brings them back', function (): void {
 
 it('lets somebody join once, and shows it to both', function (): void {
     $maru = User::factory()->create(['name' => 'Maru']);
+    $maru->createToken('Gaming PC');
+    Player::factory()->for($maru)->count(2)->sequence(['name' => 'Vex_99'], ['name' => 'Maru_Sample'])->create();
     $this->post($this->link)->assertRedirect(route('sign-in'));
 
     $this->actingAs($maru)->post($this->link)->assertRedirect(route('account'))->assertSessionHas('status', 'discord.joined');
@@ -122,8 +127,59 @@ it('lets somebody join once, and shows it to both', function (): void {
         ->where('discord.joined', [['id' => $this->channel->id, 'name' => 'Sample Wing', 'url' => $this->channel->url(), 'works' => true, 'owner' => 'Rhea']]));
     $this->actingAs($this->rhea)->get('/account')->assertInertia(fn (Page $page) => $page
         ->where('discord.joined', [])
-        ->where('discord.channels.0.guests', [['id' => $guest->id, 'name' => 'Maru']]));
+        ->where('discord.channels.0.guests', [['id' => $guest->id, 'name' => 'Maru', 'pilots' => ['Maru_Sample', 'Vex_99']]]));
 });
+
+it('sends whoever has joined without the app to the page with it', function (): void {
+    $maru = User::factory()->create();
+
+    $this->actingAs($maru)->get($this->link)->assertInertia(fn (Page $page) => $page->where('hasApp', false));
+    $this->post($this->link)->assertRedirect(route('app'))->assertSessionHas('status', 'discord.joined_no_app');
+
+    $maru->createToken('Gaming PC');
+    $this->get($this->link)->assertInertia(fn (Page $page) => $page->where('hasApp', true));
+});
+
+it('lets somebody join the same channel in Discord anew when the way they had there stopped working', function (): void {
+    $maru = User::factory()->create();
+    $stopped = DiscordChannel::factory()->shared()->create(['channel_id' => $this->channel->channel_id, 'failure' => 'gone']);
+    $elsewhere = DiscordChannel::factory()->shared()->create(['failure' => 'gone']);
+    $unknown = DiscordChannel::factory()->shared()->create(['channel_id' => null, 'failure' => 'gone']);
+
+    foreach ([$stopped, $elsewhere, $unknown] as $channel) {
+        ChannelGuest::factory()->for($maru)->for($channel, 'channel')->create();
+    }
+
+    // The one that is no longer needed makes room.
+    DiscordChannel::factory()->for($maru)->count(Channels::MOST - 3)->create();
+
+    $this->actingAs($maru);
+    expect(stateOfPage($this->link))->toBe('open');
+    $this->post($this->link);
+
+    expect($maru->channelVisits()->pluck('discord_channel_id')->all())->toEqualCanonicalizing([$this->channel->id, $elsewhere->id, $unknown->id]);
+});
+
+it('lets somebody join whose own way to the same channel stopped working, and keeps that one for them to mend', function (): void {
+    $own = DiscordChannel::factory()->shared()->create(['channel_id' => $this->channel->channel_id, 'failure' => 'gone']);
+
+    $this->actingAs($own->user)->post($this->link);
+
+    expect($own->user->channelVisits()->sole()->discord_channel_id)->toBe($this->channel->id);
+    $this->assertModelExists($own);
+});
+
+it('lets nobody join a channel that changed since they opened the page', function (Closure $change): void {
+    $channel = app(Invitations::class)->find($this->channel->invitation);
+    $change($this->channel);
+
+    expect(app(Invitations::class)->join(User::factory()->create(), $channel))->toBe(ChoiceOutcome::Failed)
+        ->and(ChannelGuest::query()->count())->toBe(0);
+})->with([
+    'it was taken back' => [fn (DiscordChannel $channel) => $channel->delete()],
+    'it stopped working' => [fn (DiscordChannel $channel) => $channel->update(['failure' => 'gone'])],
+    'there is a new link' => [fn (DiscordChannel $channel) => app(Invitations::class)->renew($channel)],
+]);
 
 it('lets nobody join who has no use for it or no room, and says why', function (string $state, Closure $prepare): void {
     $maru = User::factory()->create();

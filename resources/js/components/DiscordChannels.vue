@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
 import TimeAgo from '@/components/TimeAgo.vue';
 import { useCopy } from '@/composables/useCopy';
 import { useText } from '@/composables/useText';
@@ -16,11 +16,14 @@ const { t, n } = useText();
 const { state: copyState, copy } = useCopy();
 const MAX_LENGTH = 40;
 
-type Task = 'name' | 'name-first' | 'invite' | 'stop' | 'leave';
+type Task = 'name' | 'name-new' | 'name-first' | 'invite' | 'stop' | 'remove' | 'leave';
+const NAMING: Task[] = ['name', 'name-new', 'name-first'];
 const open = ref<{ task: Task; id: number } | null>(newcomer());
 /** The guest somebody is about to send away. */
 const leaving = ref<number | null>(null);
 const busy = ref(false);
+/** Whether the link that is shown has just taken the place of another one. */
+const isNewLink = ref(false);
 const box = ref<HTMLElement | null>(null);
 const form = useForm({ name: '' });
 
@@ -32,20 +35,37 @@ const hasRoom = computed(() => props.isSetUp && count.value < props.most && !isB
 function newcomer(): { task: Task; id: number } | null {
     const last = props.channels.at(-1);
 
-    return page.props.flash.status === 'discord.added' && props.channels.length > 1 && last && !last.name ? { task: 'name', id: last.id } : null;
+    return page.props.flash.status === 'discord.added' && props.channels.length > 1 && last && !last.name ? { task: 'name-new', id: last.id } : null;
 }
 
 const isOpen = (id: number, ...tasks: Task[]): boolean => open.value?.id === id && tasks.includes(open.value.task);
 const nameOf = (channel: DiscordChannel, index: number): string => channel.name ?? t('discord.channel', { number: index + 1 });
 
-/** The pressed button is gone after this, or something new stands below it: the focus goes there. */
-async function show(task: Task | null, id: number): Promise<void> {
-    open.value = task ? { task, id } : null;
+/** The pressed button is gone after this, or something new stands below it: the focus goes there, or to the title. */
+async function show(task: Task | null, id?: number): Promise<void> {
+    open.value = task && id ? { task, id } : null;
     leaving.value = null;
     copyState.value = 'idle';
-    await nextTick();
-    box.value?.querySelector<HTMLElement>(`[data-place="${id}"]`)?.focus();
+    isNewLink.value = false;
+    await focusOn(`[data-place="${id}"]`);
 }
+
+async function askAbout(guest: number | null, place: number): Promise<void> {
+    leaving.value = guest;
+    await focusOn(`[data-guest="${place}"]`);
+}
+
+async function focusOn(place: string): Promise<void> {
+    await nextTick();
+    (box.value?.querySelector<HTMLElement>(place) ?? box.value?.querySelector<HTMLElement>('h2'))?.focus();
+}
+
+// The question for the name may be far down the page.
+onMounted(() => {
+    if (open.value) {
+        show(open.value.task, open.value.id);
+    }
+});
 
 function editName(channel: DiscordChannel, task: Task = 'name'): void {
     form.clearErrors();
@@ -55,6 +75,13 @@ function editName(channel: DiscordChannel, task: Task = 'name'): void {
 
 function saveName(channel: DiscordChannel): void {
     const goesOn = isOpen(channel.id, 'name-first');
+
+    if (!form.name.trim() && (goesOn || channel.invitation)) {
+        // The browser takes a space for a name.
+        form.setError('name', t('discord.name_needed'));
+
+        return;
+    }
 
     form.patch(`/account/discord/${channel.id}`, { preserveScroll: true, onSuccess: () => (goesOn ? makeLink(channel.id) : show(null, channel.id)) });
 }
@@ -70,7 +97,15 @@ function invite(channel: DiscordChannel): void {
 }
 
 function makeLink(id: number): void {
-    send('post', `/account/discord/${id}/invitation`, () => show('invite', id));
+    const link = (): string | null => props.channels.find((channel) => channel.id === id)?.invitation ?? null;
+    const old = link();
+
+    send('post', `/account/discord/${id}/invitation`, async () => {
+        await nextTick();
+        // There is none when the channel has stopped working or was removed in the meantime.
+        await show(link() ? 'invite' : null, id);
+        isNewLink.value = old !== null && link() !== null;
+    });
 }
 
 async function copyLink(channel: DiscordChannel): Promise<void> {
@@ -82,7 +117,7 @@ async function copyLink(channel: DiscordChannel): Promise<void> {
     }
 }
 
-function send(method: 'post' | 'delete', address: string, after: () => void = () => (open.value = null)): void {
+function send(method: 'post' | 'delete', address: string, after: () => unknown = () => show(null)): void {
     router.visit(address, {
         method,
         preserveScroll: true,
@@ -96,7 +131,7 @@ function send(method: 'post' | 'delete', address: string, after: () => void = ()
 
 <template>
     <section ref="box" class="panel">
-        <h2 class="mb-2">{{ t('discord.title') }}</h2>
+        <h2 class="mb-2 outline-none" tabindex="-1">{{ t('discord.title') }}</h2>
         <p class="mb-4 text-ink-2">{{ t('discord.text', { most }) }}</p>
         <p v-if="count && !hasApp" class="mb-4 font-semibold">{{ t('discord.no_app') }} <Link href="/app" class="link">{{ t('home.get_app') }}</Link></p>
         <ul v-if="count" class="mb-5 border-y border-seam">
@@ -106,7 +141,13 @@ function send(method: 'post' | 'delete', address: string, after: () => void = ()
                         <strong class="block text-lg wrap-anywhere">{{ nameOf(channel, index) }}</strong>
                         <span class="flex flex-wrap gap-x-4 text-ink-2">
                             <span>{{ t('discord.added') }} <TimeAgo :at="channel.addedAt" /></span>
-                            <button v-if="!isOpen(channel.id, 'name', 'name-first')" type="button" class="link" @click="editName(channel)">
+                            <button
+                                v-if="!isBanned && !isOpen(channel.id, ...NAMING)"
+                                type="button"
+                                class="link"
+                                :data-place="channel.works || open ? undefined : channel.id"
+                                @click="editName(channel)"
+                            >
                                 {{ t(channel.name ? 'discord.rename' : 'discord.name_it') }}
                             </button>
                         </span>
@@ -119,8 +160,8 @@ function send(method: 'post' | 'delete', address: string, after: () => void = ()
                     </div>
                 </div>
 
-                <form v-if="isOpen(channel.id, 'name', 'name-first')" class="mt-3" @submit.prevent="saveName(channel)">
-                    <p v-if="isOpen(channel.id, 'name-first')" class="mb-2.5">{{ t('discord.name_first') }}</p>
+                <form v-if="isOpen(channel.id, ...NAMING)" class="mt-3" @submit.prevent="saveName(channel)">
+                    <p v-if="!isOpen(channel.id, 'name')" class="mb-2.5">{{ t(isOpen(channel.id, 'name-new') ? 'discord.name_new' : 'discord.name_first') }}</p>
                     <label class="grid max-w-[28rem] gap-1.5">
                         <span class="font-semibold">{{ t('discord.name') }}</span>
                         <input
@@ -152,18 +193,22 @@ function send(method: 'post' | 'delete', address: string, after: () => void = ()
                         <button type="button" class="btn" @click="copyLink(channel)">{{ t(copyState === 'copied' ? 'kill.copied' : 'kill.copy') }}</button>
                         <span class="sr-only" aria-live="polite">{{ copyState === 'copied' ? t('kill.copied') : '' }}</span>
                     </div>
+                    <p class="mt-2 font-semibold" aria-live="polite">{{ copyState === 'failed' ? t('discord.copy_failed') : isNewLink && copyState === 'idle' ? t('discord.new_link') : '' }}</p>
                     <h3 class="mt-5 font-semibold">{{ t('discord.guests_title') }}</h3>
                     <p v-if="!channel.guests.length" class="text-ink-2">{{ t('discord.guests_none') }}</p>
                     <ul v-else class="max-h-80 overflow-y-auto">
                         <li v-for="guest in channel.guests" :key="guest.id" class="border-t border-seam py-2 first:border-t-0">
                             <span class="flex items-center justify-between gap-x-6">
-                                <span class="min-w-0 wrap-anywhere">{{ guest.name }}</span>
-                                <button v-if="leaving !== guest.id" type="button" class="link shrink-0" @click="leaving = guest.id">
+                                <span class="min-w-0 wrap-anywhere">
+                                    {{ guest.name }}
+                                    <span v-if="guest.pilots.length" class="block text-[0.9375rem] text-ink-2">{{ t('discord.guest_pilots', { names: guest.pilots.join(', ') }) }}</span>
+                                </span>
+                                <button v-if="leaving !== guest.id" type="button" class="link shrink-0" :data-guest="guest.id" @click="askAbout(guest.id, guest.id)">
                                     {{ t('discord.guest_remove') }}<span class="sr-only">: {{ guest.name }}</span>
                                 </button>
                             </span>
                             <span v-if="leaving === guest.id" class="mt-1 block">
-                                <span role="alert">{{ t('discord.guest_sure', { name: guest.name }) }}</span>
+                                <span tabindex="-1" class="block outline-none" :data-guest="guest.id">{{ t('discord.guest_sure', { name: guest.name }) }}</span>
                                 <span class="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2">
                                     <button
                                         type="button"
@@ -173,7 +218,7 @@ function send(method: 'post' | 'delete', address: string, after: () => void = ()
                                     >
                                         {{ t('discord.guest_yes') }}
                                     </button>
-                                    <button type="button" class="link" @click="leaving = null">{{ t('discord.not_now') }}</button>
+                                    <button type="button" class="link" @click="askAbout(null, guest.id)">{{ t('discord.not_now') }}</button>
                                 </span>
                             </span>
                         </li>
@@ -196,10 +241,19 @@ function send(method: 'post' | 'delete', address: string, after: () => void = ()
 
                 <template v-if="!channel.works">
                     <p class="mt-2 font-semibold text-loss">{{ t('discord.gone') }}</p>
-                    <p class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+                    <template v-if="isOpen(channel.id, 'remove')">
+                        <p tabindex="-1" class="mt-3 outline-none" :data-place="channel.id">{{ n('discord.remove_guests', channel.guests.length) }}</p>
+                        <p class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
+                            <button type="button" class="btn-quiet text-loss" :disabled="busy" @click="send('delete', `/account/discord/${channel.id}`)">{{ t('discord.guest_yes') }}</button>
+                            <button type="button" class="link" @click="show(null, channel.id)">{{ t('discord.not_now') }}</button>
+                        </p>
+                    </template>
+                    <p v-else class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
                         <a v-if="isSetUp && !isBanned" href="/account/discord/choose" class="btn">{{ t('discord.choose_again') }}</a>
-                        <!-- Nothing more is lost with one that has stopped working, so there is nothing to ask. -->
-                        <button type="button" class="link" :disabled="busy" @click="send('delete', `/account/discord/${channel.id}`)">{{ t('discord.remove') }}</button>
+                        <!-- Without anybody who has joined, nothing more is lost, so there is nothing to ask. -->
+                        <button type="button" class="link" :disabled="busy" @click="channel.guests.length ? show('remove', channel.id) : send('delete', `/account/discord/${channel.id}`)">
+                            {{ t('discord.remove') }}
+                        </button>
                     </p>
                 </template>
             </li>
@@ -216,7 +270,7 @@ function send(method: 'post' | 'delete', address: string, after: () => void = ()
                     </div>
                 </div>
                 <div v-if="isOpen(channel.id, 'leave')" class="mt-3">
-                    <p tabindex="-1" class="outline-none" :data-place="channel.id">{{ t('discord.stop_sure') }}</p>
+                    <p tabindex="-1" class="outline-none" :data-place="channel.id">{{ t('discord.leave_sure') }}</p>
                     <p class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2">
                         <button type="button" class="btn-quiet text-loss" :disabled="busy" @click="send('delete', `/account/discord/${channel.id}/visit`)">{{ t('discord.stop_yes') }}</button>
                         <button type="button" class="link" @click="show(null, channel.id)">{{ t('discord.keep') }}</button>

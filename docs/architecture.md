@@ -279,10 +279,16 @@ on which the channel was chosen.
   others a link, `/join/` and a random code
   ([`Invitations`](../app/Services/Discord/Invitations.php)). Whoever follows it and agrees has
   their own kills posted there too (`discord_channel_guests`), and can leave at any time. The player
-  who invited them sees their names, can remove each, which also makes a new link, and can make a
-  new link that ends the old one. The kills go through that player's webhook: when they stop the
-  channel, it ends for everybody. Nobody is added by their organization, because the board knows
-  only a pilot's main one, and because everybody decides for themselves.
+  who invited them sees their names and those of their pilots, can remove each, which also makes a
+  new link, and can make a new link that ends the old one. The kills go through that player's
+  webhook: when they stop the channel, it ends for everybody. Nobody is added by their
+  organization, because the board knows only a pilot's main one, and because everybody decides for
+  themselves.
+- **Many kills in one channel.** Discord takes only so many messages a minute from a webhook, and
+  says when it has had enough. Then the site asks nothing more of that webhook for as long, and the
+  messages that come for it stand in a line, one every two seconds
+  ([`DiscordApi`](../app/Services/Discord/DiscordApi.php)). Those for other channels go out in the
+  meantime, although one process works on the queue.
 - **Feedback.** Anybody can open `/feedback`, and whoever is signed in can send a problem or an
   idea. It is stored first. Then it becomes a thread of its own in the owner's forum, with the
   person's name and number at Discord, their account, their pilots, the page they came from, their

@@ -11,6 +11,8 @@ const props = defineProps<{
     /** What stands in the way. "open" when nothing does, except perhaps that they have to sign in first. */
     state: 'gone' | 'open' | 'own' | 'already' | 'too_many' | 'full';
     signInWorks: boolean;
+    /** Whether they have connected our app, as far as the site can tell: not of somebody who is not signed in. */
+    hasApp: boolean;
 }>();
 const page = usePage();
 const { t } = useText();
@@ -42,6 +44,7 @@ const obstacle = computed(() => {
         <template v-else>
             <p class="text-lg wrap-anywhere">{{ t('join.text', names) }}</p>
             <p class="mt-3 text-ink-2 wrap-anywhere">{{ t('join.more', names) }}</p>
+            <p v-if="!hasApp" class="mt-3 text-ink-2">{{ t('join.app') }}</p>
             <button v-if="page.props.auth" type="button" class="btn mt-6" :disabled="form.processing" @click="form.post(invitation.url)">{{ t('join.yes') }}</button>
             <template v-else-if="signInWorks">
                 <p class="mt-6">{{ t('join.sign_in') }}</p>

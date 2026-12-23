@@ -165,7 +165,7 @@ return [
     'did.channel.removed_feedback' => '피드백을 올리던 Discord 채널 해제',
     'did.channel.removed_log' => '로그를 올리던 Discord 채널 해제',
     'did.channel.joined' => '계정 {number}의 Discord 채널에 참여',
-    'did.channel.left' => '계정 {number}의 Discord 채널에서 나감',
+    'did.channel.left' => '더 이상 계정 {number}의 Discord 채널에 없음',
 
     'notice.banned' => '{name} 님을 정지했어요.',
     'notice.pages_follow' => 'SC Killboard의 페이지에는 몇 분 안에 반영돼요.',

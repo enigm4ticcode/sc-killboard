@@ -60,13 +60,13 @@ class DiscordChannelController extends Controller
         $found = $request->user()->discordChannels()->working()->whereNotNull('name')->whereKey((int) $channel)->first();
 
         if ($found === null) {
-            return to_route('account');
+            return to_route('account')->with('error', 'discord.no_link');
         }
 
-        $isNew = $found->invitation !== null;
         $invitations->renew($found);
 
-        return $isNew ? to_route('account')->with('status', 'discord.new_link') : to_route('account');
+        // The page shows the link where the button was pressed.
+        return to_route('account');
     }
 
     /**

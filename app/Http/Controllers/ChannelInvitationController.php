@@ -31,6 +31,7 @@ class ChannelInvitationController extends Controller
                 'owner' => $channel->user->name,
             ],
             'state' => $this->state($request->user(), $channel),
+            'hasApp' => $request->user()?->tokens()->exists() ?? false,
             'signInWorks' => ChannelPicker::isSetUp(),
         ])->toResponse($request)->setStatusCode($channel === null ? 404 : 200);
     }
@@ -59,7 +60,10 @@ class ChannelInvitationController extends Controller
             return to_route('join', $code);
         }
 
-        return to_route('account')->with('status', 'discord.joined');
+        // Without the app no kill would ever come: then its page is the next step.
+        return $request->user()->tokens()->exists()
+            ? to_route('account')->with('status', 'discord.joined')
+            : to_route('app')->with('status', 'discord.joined_no_app');
     }
 
     /**

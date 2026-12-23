@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Log;
  */
 class ChosenChannel
 {
-    public function __construct(private readonly DiscordApi $discord, private readonly Channels $channels) {}
+    public function __construct(private readonly DiscordApi $discord, private readonly Channels $channels, private readonly Invitations $invitations) {}
 
     /**
      * @param  User|null  $user  whose kills go there, or null for a channel of the site's own
@@ -62,9 +62,17 @@ class ChosenChannel
             return $outcome;
         }
 
-        $broken === null
-            ? $this->channels->add($user, $purpose, $webhook, $facts, isOurs: true)
-            : $this->channels->mend($broken, $webhook, $facts);
+        if ($broken !== null) {
+            $this->channels->mend($broken, $webhook, $facts);
+
+            return ChoiceOutcome::Mended;
+        }
+
+        $channel = $this->channels->add($user, $purpose, $webhook, $facts, isOurs: true);
+
+        if ($user !== null) {
+            $this->invitations->endStopped($user, $channel->channel_id);
+        }
 
         return ChoiceOutcome::Added;
     }
