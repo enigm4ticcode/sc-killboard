@@ -249,7 +249,7 @@ it('bans somebody for as long as was chosen', function (string $length, ?int $da
 
     $this->from("/admin/accounts/{$user->id}")->post("/admin/accounts/{$user->id}/ban", ['length' => $length])
         ->assertRedirect("/admin/accounts/{$user->id}")
-        ->assertSessionHas('notice', 'Forger is banned. Their kills are still on the board.')->assertSessionMissing('problem');
+        ->assertSessionHas('notice', 'Forger is banned. The pages of the killboard follow within a few minutes.')->assertSessionMissing('problem');
 
     expect($user->fresh())->isBanned()->toBeTrue()
         ->banned_at->toDateTimeString()->toBe('2026-03-01 12:00:00')
@@ -306,14 +306,14 @@ it('changes how long a ban lasts, and takes it back', function (): void {
     $user = User::factory()->create(['name' => 'Forger']);
     $user->forceFill(['banned_at' => now()->subDays(5), 'banned_until' => null])->save();
 
-    $this->post("/admin/accounts/{$user->id}/ban", ['length' => '1d'])->assertSessionHas('notice', 'Forger is banned. Their kills are still on the board.');
+    $this->post("/admin/accounts/{$user->id}/ban", ['length' => '1d'])->assertSessionHas('notice', 'Forger is banned. The pages of the killboard follow within a few minutes.');
     expect($user->fresh())->banned_at->toEqual(now()->subDays(5))->banned_until->toEqual(now()->addDay());
 
-    $this->delete("/admin/accounts/{$user->id}/ban")->assertRedirect()->assertSessionHas('notice', 'Forger is no longer banned.');
+    $this->delete("/admin/accounts/{$user->id}/ban")->assertRedirect()->assertSessionHas('notice', 'Forger is no longer banned. The pages of the killboard follow within a few minutes.');
     expect($user->fresh())->banned_at->toBeNull()->banned_until->toBeNull();
 
     // The second press of the button does nothing, and the log says nothing of it.
-    $this->delete("/admin/accounts/{$user->id}/ban")->assertSessionHas('notice', 'Forger is no longer banned.');
+    $this->delete("/admin/accounts/{$user->id}/ban")->assertSessionHas('notice', 'Forger is no longer banned. The pages of the killboard follow within a few minutes.');
     expect(AuditEntry::query()->orderBy('id')->pluck('action')->all())->toBe([AuditAction::AccountBanned, AuditAction::AccountUnbanned]);
 });
 
@@ -325,7 +325,7 @@ it('takes back everything somebody has reported along with the ban, when that wa
     $this->post("/admin/accounts/{$user->id}/ban", ['length' => 'forever', ...($remove ? ['remove' => true] : [])])
         ->assertSessionHas('notice', $remove
             ? 'Forger is banned. 1 report taken back. 1 kill gone from the board.'
-            : 'Forger is banned. Their kills are still on the board.');
+            : 'Forger is banned. The pages of the killboard follow within a few minutes.');
 
     expect($user->fresh()->isBanned())->toBeTrue()
         ->and(Kill::query()->orderBy('id')->pluck('id')->all())->toBe($remove ? [$other->id] : [$alone->id, $other->id])

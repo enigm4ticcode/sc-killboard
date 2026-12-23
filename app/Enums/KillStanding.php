@@ -4,7 +4,8 @@ namespace App\Enums;
 
 /**
  * Which leaderboard a kill is on, if any. Every kill is listed and is in the totals, whatever its standing, with one
- * exception: AtControls, which is on the board nowhere.
+ * exception: AtControls, which is on the board nowhere. Whether a ban hides a kill is no matter of its standing
+ * (App\Models\Kill::notHidden()).
  */
 enum KillStanding: string
 {

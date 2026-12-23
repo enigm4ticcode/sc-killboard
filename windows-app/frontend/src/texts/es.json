@@ -91,7 +91,7 @@
     "problem.not_connected": "Conéctalo a tu cuenta",
     "problem.not_connected_text": "Se abrirá tu navegador. Inicia sesión allí con Discord y confirma que este PC es tuyo.",
     "problem.banned": "Tu cuenta está baneada",
-    "problem.banned_text": "Mientras dure el baneo, no cuenta nada de lo que notifiques: ni derribos nuevos ni confirmaciones. Los baneos son por notificaciones falsas y por el uso indebido del sitio web. ¿Crees que este es un error? El sitio web indica a quién escribir.",
+    "problem.banned_text": "Mientras dure el baneo, no cuenta nada de lo que notifiques: ni derribos nuevos ni confirmaciones. Mientras tanto, los derribos de tus pilotos están ocultos en el sitio web. Los baneos son por notificaciones falsas y por el uso indebido del sitio web. ¿Crees que este es un error? El sitio web indica a quién escribir.",
     "problem.pilot_banned": "Este piloto está baneado",
     "problem.pilot_banned_text": "Mientras dure el baneo, no cuenta nada de lo que se notifique con este piloto, lo haga quien lo haga: ni derribos nuevos ni confirmaciones. Los baneos son por notificaciones falsas y por el uso indebido del sitio web. ¿Crees que este es un error? El sitio web indica a quién escribir.",
     "problem.ban_until": "El baneo termina el {time}.",

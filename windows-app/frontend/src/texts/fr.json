@@ -91,7 +91,7 @@
     "problem.not_connected": "Associe-le à ton compte",
     "problem.not_connected_text": "Ton navigateur s’ouvre. Connecte-toi avec Discord et confirme que ce PC est le tien.",
     "problem.banned": "Ton compte est banni",
-    "problem.banned_text": "Tant que le ban dure, rien de ce que tu signales ne compte : ni nouveaux kills, ni confirmations. Les bans visent les faux signalements et l’utilisation abusive du site. Tu penses que celui-ci est une erreur ? Le site indique à qui écrire.",
+    "problem.banned_text": "Tant que le ban dure, rien de ce que tu signales ne compte : ni nouveaux kills, ni confirmations. Pendant ce temps, les kills de tes pilotes sont masqués sur le site. Les bans visent les faux signalements et l’utilisation abusive du site. Tu penses que celui-ci est une erreur ? Le site indique à qui écrire.",
     "problem.pilot_banned": "Ce pilote est banni",
     "problem.pilot_banned_text": "Tant que le ban dure, rien de ce qui est signalé avec ce pilote ne compte, peu importe par qui : ni nouveaux kills, ni confirmations. Les bans visent les faux signalements et l’utilisation abusive du site. Tu penses que celui-ci est une erreur ? Le site indique à qui écrire.",
     "problem.ban_until": "Le ban prend fin le {time}.",

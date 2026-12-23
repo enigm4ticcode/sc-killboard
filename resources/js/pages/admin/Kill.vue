@@ -13,6 +13,10 @@ defineProps<{
     isFull: boolean;
     kill: Kill;
     why: string | null;
+    /** Whether everybody can see it on a page of its own. */
+    hasPage: boolean;
+    /** It has none because its pilot is banned. */
+    isHidden: boolean;
     /** The account whose page led here, to go back to when the kill is gone. */
     from: string | null;
     reports: KillSource[];
@@ -24,7 +28,8 @@ defineProps<{
     <div class="grid gap-6">
         <section class="panel">
             <AdminKills :kills="[{ kill, why }]" />
-            <p class="mt-2"><Link :href="kill.url" class="link">{{ t('admin.kill.see') }}</Link></p>
+            <p v-if="hasPage" class="mt-2"><Link :href="kill.url" class="link">{{ t('admin.kill.see') }}</Link></p>
+            <p v-else-if="isHidden" class="mt-2">{{ t('admin.kill.hidden') }}</p>
             <ConfirmButton
                 v-if="isFull"
                 class="mt-5"

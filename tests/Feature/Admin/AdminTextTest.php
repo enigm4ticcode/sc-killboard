@@ -26,7 +26,7 @@ it('gives the admin pages their texts in the language of the page', function (st
         ->where('adminMessages', fn (Collection $messages): bool => $messages['admin.tab.users'] === $texts['tab.users'] && $messages['admin.ban.yes'] === $texts['ban.yes'])
         ->where('entries.0.text', $texts['did.account.unbanned'])->where('entries.0.by', $texts['log.command']));
     $this->post("/admin/accounts/{$user->id}/ban", ['length' => 'forever'])
-        ->assertSessionHas('notice', str_replace('{name}', 'Forger', $texts['notice.banned']).' '.$texts['notice.kills_stay']);
+        ->assertSessionHas('notice', str_replace('{name}', 'Forger', $texts['notice.banned']).' '.$texts['notice.pages_follow']);
     $this->get('/admin/log')->assertInertia(fn (Page $page) => $page->where('entries.0.text', $texts['did.account.banned_forever']));
 })->with(['en', 'de', 'es', 'fr', 'ko', 'ru', 'uk', 'zh-CN', 'zh-TW']);
 

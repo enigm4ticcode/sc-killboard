@@ -173,7 +173,7 @@ it('lets a banned pilot confirm no kill, with whichever account', function (): v
         ->and(Kill::query()->where('vehicle_id', '2')->sole())->standing->isConfirmed()->toBeFalse()->reports_count->toBe(1);
 });
 
-it('still counts what others report about a banned pilot', function (): void {
+it('stores what others report about a banned pilot', function (): void {
     sendKill($this->vex, ['Sample_Vex', '101'], '1');
     ban($this->vex);
 

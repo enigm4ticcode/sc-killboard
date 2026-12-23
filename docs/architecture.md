@@ -202,8 +202,17 @@ delete the account and sign in anew. It stays as it is whoever gets the pilot or
   reports as a pilot with the same name and the same number. So a banned person can neither add a
   kill nor confirm one, with a second account either. The person can verify no pilot, choose no
   channel in Discord and send no feedback
-  ([`NotWhileBanned`](../app/Http/Middleware/NotWhileBanned.php)). What others report about a
-  banned pilot still counts.
+  ([`NotWhileBanned`](../app/Http/Middleware/NotWhileBanned.php)).
+- **What it hides.** The kills of the banned pilots, whoever reported them: from every list, number,
+  leaderboard and search, and their own pages answer "not found". Nothing is written into the kills.
+  Every question the pages ask starts from the kills that are on the board
+  ([`Kill::notHidden()`](../app/Models/Kill.php)), and that looks at `bans`, so they are back the
+  moment the ban ends, however it ends. Pages that are kept follow within minutes; when a ban ends
+  by itself, the lists for search engines can take two hours. The ships the pilots lost stay: those are the kills of others. What others report about a banned pilot is stored
+  and is there after the ban; the app that sent it gets no address for the kill until then. Hidden
+  kills are judged like all others, and the admins see them. When somebody else shows that the pilot
+  is theirs, only what the banned account itself had reported as this pilot stays hidden
+  (`is_taken_over` in `bans`). `pilots:release` shows all of the pilot's kills again.
 - **When only the name or only the number is the same.** That can be somebody the banned account
   had wronged: anybody can report under a name that nobody has claimed, or with a number they have
   read in their own log. The site answers as for every pilot that belongs to another account
@@ -212,11 +221,10 @@ delete the account and sign in anew. It stays as it is whoever gets the pilot or
   the same. Whoever had the number confirmed before is not asked. It can also be the banned person
   under a new name, so the log says it to the admins (`pilot.from_banned`), for as long as the rows
   in `bans` are there. `pilots:release` takes a pilot out of a ban.
-- **What it leaves.** The kills stay on the board, and the connected PCs stay connected. The
-  person can sign in, look at everything, connect and disconnect PCs, stop the posts in Discord
-  and delete the account. Every page tells them of the ban and when it ends
-  ([`BanNotice.vue`](../resources/js/components/BanNotice.vue)). A ban takes the admin pages away
-  from an admin.
+- **What it leaves.** The connected PCs stay connected. The person can sign in, look at everything,
+  connect and disconnect PCs, stop the posts in Discord and delete the account. Every page tells them
+  of the ban and when it ends ([`BanNotice.vue`](../resources/js/components/BanNotice.vue)). A ban
+  takes the admin pages away from an admin.
 - **What the app hears.** `POST /api/app/v1/kills` answers `200`. Each kill is "ignored", with a
   message that names the ban, so that the app does not send it again. Beside `results` stands
   `ban`: `until`, the end or null when there is none; `pilot`, the pilot's name when the ban is on

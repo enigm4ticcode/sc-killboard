@@ -23,7 +23,8 @@ use Illuminate\Support\Facades\DB;
  * can go on, unless the banned account had shown the same. The log tells the admins about them (KillIngestor), because
  * it can be the banned person under a new name.
  *
- * What others report about a banned pilot still counts. They did nothing wrong.
+ * The kills of a banned pilot are hidden while the ban lasts, whoever reported them (Kill::notHidden()). What others
+ * report about the pilot is stored all the same, because they did nothing wrong, and is there when the ban is over.
  */
 class Bans
 {
@@ -74,6 +75,16 @@ class Bans
     }
 
     /**
+     * The pilots whose kills are hidden because of the ban this account has now.
+     *
+     * @return list<int>
+     */
+    public function pilotsHeld(User $user): array
+    {
+        return Ban::query()->current()->where('user_id', $user->id)->whereNotNull('player_id')->distinct()->pluck('player_id')->all();
+    }
+
+    /**
      * Begins a ban, or changes the end of the one that lasts.
      */
     public function put(User $user, ?CarbonInterface $until): void
@@ -121,9 +132,9 @@ class Bans
     }
 
     /**
-     * Takes the ban back that lasts, and what happened during it counts again. A number that another account's verified
-     * pilot has reported with in the meantime stays with that pilot. The log has it (KillIngestor), and an admin can
-     * give it back (Moderation::release).
+     * Takes the ban back that lasts, and what happened during it counts when it is reported from now on. A number that
+     * another account's verified pilot has reported with in the meantime stays with that pilot. The log has it
+     * (KillIngestor), and an admin can give it back (Moderation::release).
      */
     public function takeBack(User $user): void
     {

@@ -145,7 +145,7 @@ it('bans an account and keeps its kills, and takes that back', function (): void
     $this->forger->update(['avatar' => 'https://cdn.discordapp.com/x.webp']);
     $kill = tell($this->forger, ['Forger_One', '666'], '1', ['Forger_One', '666'], '102');
     $account = ['account' => $this->forger->id];
-    $question = fn (string $length): string => "Ban Forger (account {$this->forger->id}) {$length}? Pilots: Forger_One. Its 1 reports stay.";
+    $question = fn (string $length): string => "Ban Forger (account {$this->forger->id}) {$length}? Pilots: Forger_One. Their kills are hidden while the ban lasts.";
 
     $this->artisan('accounts:ban', $account)->expectsConfirmation($question('Forever'), 'no')->assertFailed();
     expect($this->forger->fresh()->banned_at)->toBeNull();
@@ -160,7 +160,7 @@ it('bans an account and keeps its kills, and takes that back', function (): void
     expect($this->forger->fresh()->banned_until->diffInDays(now(), absolute: true))->toEqualWithDelta(3, 0.01);
 
     $this->artisan('accounts:unban', $account)
-        ->expectsConfirmation("Let account {$this->forger->id}, banned on ".now()->toDateString().', with 1 reports, report again?', 'yes')
+        ->expectsConfirmation("Let account {$this->forger->id}, banned on ".now()->toDateString().', with 1 reports, report again, and show the kills of its pilots again?', 'yes')
         ->assertSuccessful();
     expect($this->forger->fresh()->banned_at)->toBeNull();
     $this->artisan('accounts:unban', $account)->expectsOutputToContain('is not banned')->assertSuccessful();

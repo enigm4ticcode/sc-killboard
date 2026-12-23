@@ -136,13 +136,14 @@ class SuspiciousAccounts
     }
 
     /**
-     * What the board counts: a made-up kill on a test server is worth nothing to anybody.
+     * What the board counts, with the kills that a ban hides: somebody may still want to remove those for good. A
+     * made-up kill on a test server is worth nothing to anybody.
      *
      * @return Builder<Kill>
      */
     private function kills(?int $days): Builder
     {
-        return Kill::query()->onTheBoard()->live()
+        return Kill::query()->isKill()->live()
             ->when($days !== null, fn (Builder $kills) => $kills->where('destroyed_at', '>=', now()->subDays((int) $days)));
     }
 

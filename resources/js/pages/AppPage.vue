@@ -13,7 +13,8 @@ const { t } = useText();
 const onWindows = ref(true);
 onMounted(() => (onWindows.value = /Windows/.test(navigator.userAgent)));
 const FACTS = ['reads', 'sends', 'counts', 'confirmed', 'limits'];
-const address = `${usePage().props.appUrl.replace(/^https?:\/\//, '')}/app`;
+const page = usePage();
+const address = `${page.props.appUrl.replace(/^https?:\/\//, '')}/app`;
 
 // Kept while the tab is open: after a release the page loads itself afresh (app.ts) and must not go back a step.
 const downloaded = ref(false);
@@ -30,7 +31,9 @@ const steps = computed(() => [
 // The page moves on by itself once the app is connected and the first kill has arrived. Who signed in meanwhile, in
 // the tab the app opened, is signed in here too. Nobody asked for these requests, so nobody is told when one fails.
 const { start, stop } = usePoll(5000, { only: ['progress', 'auth'], onHttpException: () => false, onNetworkError: () => false }, { autoStart: false });
-const waiting = computed(() => (downloaded.value || connected.value) && !props.progress?.firstKillUrl);
+// During a ban no kill arrives. The notice at the top of the page says so.
+const isBanned = computed(() => Boolean(page.props.auth?.ban));
+const waiting = computed(() => (downloaded.value || connected.value) && !props.progress?.firstKillUrl && !(connected.value && isBanned.value));
 watch(waiting, (now) => (now ? start() : stop()));
 onMounted(() => {
     downloaded.value = sessionStorage.getItem('downloaded') === 'yes';
@@ -84,7 +87,7 @@ onMounted(() => {
                     <p class="mb-4">{{ t('app.first_kill') }}</p>
                     <Link :href="progress.firstKillUrl" class="btn">{{ t('app.see_kill') }}</Link>
                 </template>
-                <p v-else>{{ t('app.play_text') }}</p>
+                <p v-else-if="!isBanned">{{ t('app.play_text') }}</p>
                 <div v-if="release.url" class="mt-6 max-w-[36rem] border-t border-seam pt-4 text-ink-2">
                     <p>
                         {{ t('app.another_pc') }}

@@ -197,7 +197,27 @@ class KillIngestor
             rescue(fn () => $this->announcer->announce($user, $news));
         }
 
-        return $results;
+        return self::withAddresses($results);
+    }
+
+    /**
+     * The answers with the addresses of the kills. One that is on no page now gets none: its pilot is banned, and it
+     * is there again when the ban is over. Whoever reported it did nothing wrong, and it counts for them as reported.
+     *
+     * @param  list<array{key: string, status: string, kill: int|null, message: string|null}>  $results
+     * @return list<array{key: string, status: string, kill_url: string|null, message: string|null}>
+     */
+    private static function withAddresses(array $results): array
+    {
+        $ids = array_unique(array_filter(array_column($results, 'kill')));
+        $shown = $ids === [] ? [] : Kill::query()->onTheBoard()->whereKey($ids)->pluck('id')->all();
+
+        return array_map(fn (array $result): array => [
+            'key' => $result['key'],
+            'status' => $result['status'],
+            'kill_url' => in_array($result['kill'], $shown, true) ? route('kills.show', $result['kill']) : null,
+            'message' => $result['message'],
+        ], $results);
     }
 
     /**
@@ -484,7 +504,7 @@ class KillIngestor
      * counted" and never asks about again.
      *
      * @param  array<string, mixed>  $item
-     * @return array{key: string, status: string, kill_url: string|null, message: string|null}
+     * @return array{key: string, status: string, kill: int|null, message: string|null}
      */
     private function answer(array $item, string $status, Kill $kill): array
     {
@@ -495,14 +515,14 @@ class KillIngestor
 
     /**
      * @param  array<string, mixed>  $item
-     * @return array{key: string, status: string, kill_url: string|null, message: string|null}
+     * @return array{key: string, status: string, kill: int|null, message: string|null}
      */
     private function result(array $item, string $status, ?int $killId = null, ?string $message = null): array
     {
         return [
             'key' => $item['key'],
             'status' => $status,
-            'kill_url' => $killId === null ? null : route('kills.show', $killId),
+            'kill' => $killId,
             'message' => $message,
         ];
     }

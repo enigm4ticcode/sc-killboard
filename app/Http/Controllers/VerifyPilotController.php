@@ -103,8 +103,8 @@ class VerifyPilotController extends Controller
 
         // A pilot taken from another account loses the ships that account's app put their name on, and the owner
         // usually opens the pilot's page next. Told only now: a page read before everything is stored would be the
-        // old one again.
-        $board->refresh(pilots: [$player->id]);
+        // old one again. When the other account is banned, the pilot's kills are no longer hidden with it.
+        $bannedAccount === null ? $board->refresh(pilots: [$player->id]) : $board->refreshKillsOf([$player->id]);
         $log->record(AuditAction::PilotVerified, $user->id, ['pilot' => $player->id]);
 
         if ($bannedAccount !== null) {

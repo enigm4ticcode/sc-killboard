@@ -92,7 +92,7 @@
     "problem.not_connected": "Connect to your account",
     "problem.not_connected_text": "Your browser opens. Sign in with Discord there and confirm that this PC is yours.",
     "problem.banned": "Your account is banned",
-    "problem.banned_text": "Nothing you report counts while the ban lasts: no new kills, and no confirmations. Bans are for false reports and for misusing the website. Do you think this one is a mistake? The website says whom to write to.",
+    "problem.banned_text": "Nothing you report counts while the ban lasts: no new kills, and no confirmations. The kills of your pilots are hidden on the website meanwhile. Bans are for false reports and for misusing the website. Do you think this one is a mistake? The website says whom to write to.",
     "problem.pilot_banned": "This pilot is banned",
     "problem.pilot_banned_text": "Nothing counts that anybody reports as this pilot while the ban lasts: no new kills, and no confirmations. Bans are for false reports and for misusing the website. Do you think this one is a mistake? The website says whom to write to.",
     "problem.ban_until": "The ban ends on {time}.",

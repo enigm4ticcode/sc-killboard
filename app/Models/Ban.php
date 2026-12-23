@@ -13,18 +13,20 @@ use Illuminate\Database\Eloquent\Model;
  * on a server. They are written when the ban begins, and stay as they are whoever gets the pilot or the number later
  * and even when the account is deleted. "person" stands for whoever was banned (User::limitKey), so that a new account of
  * theirs is known too. "is_proven" is a pilot the account had shown to be its own on the RSI profile.
+ * "is_taken_over" is one that another account has shown to be its own since the ban began. It is kept here and not read
+ * from the pilot, because it stays true when that account is deleted or the pilot is taken off the board.
  *
  * Numbers and no foreign keys, so that a row outlives what it is about. It is deleted when no kill from the time of the
  * ban can be reported any more (App\Services\Kills\Bans).
  */
-#[Fillable(['user_id', 'person', 'player_id', 'is_proven', 'environment', 'game_id', 'began_at', 'ends_at'])]
+#[Fillable(['user_id', 'person', 'player_id', 'is_proven', 'is_taken_over', 'environment', 'game_id', 'began_at', 'ends_at'])]
 class Ban extends Model
 {
     public $timestamps = false;
 
     protected function casts(): array
     {
-        return ['is_proven' => 'boolean', 'began_at' => 'datetime', 'ends_at' => 'datetime'];
+        return ['is_proven' => 'boolean', 'is_taken_over' => 'boolean', 'began_at' => 'datetime', 'ends_at' => 'datetime'];
     }
 
     public function isCurrent(): bool

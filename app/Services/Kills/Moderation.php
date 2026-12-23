@@ -221,29 +221,33 @@ class Moderation
     }
 
     /**
-     * From now on nothing counts that this account reports, or anybody else as one of its pilots (Bans). Its kills stay
-     * and so does everything else: the person can sign in, and reads there and in the app when the ban is over.
+     * From now on nothing counts that this account reports, or anybody else as one of its pilots, and the kills of
+     * these pilots are hidden (Bans). They are back when the ban is over. The person can still sign in, and reads there
+     * and in the app when that is.
      *
      * Of somebody who is banned already, it changes how long.
      */
     public function ban(User $user, BanLength $length = BanLength::Forever): void
     {
         $this->bans->put($user, $length->until());
+        $this->board->refreshKillsOf($this->bans->pilotsHeld($user));
         $this->log->record(AuditAction::AccountBanned, $user->id, ['length' => $length->value]);
     }
 
     /**
-     * Takes a ban back, as if it had never been.
+     * Takes a ban back. The kills it had hidden are back at once.
      */
     public function unban(User $user): void
     {
+        $pilots = $this->bans->pilotsHeld($user);
         $this->bans->takeBack($user);
+        $this->board->refreshKillsOf($pilots);
         $this->log->record(AuditAction::AccountUnbanned, $user->id);
     }
 
     /**
      * Makes a pilot nobody's, with no game number, as if their app had never reported anything. Their kills stay. A
-     * ban of the account that had the pilot is no longer on the pilot.
+     * ban of the account that had the pilot is no longer on the pilot, and hides none of these kills any more.
      */
     public function release(Player $player): void
     {
@@ -255,7 +259,7 @@ class Moderation
             $player->update(['user_id' => null, 'verified_at' => null]);
         });
 
-        $this->board->refresh(pilots: [$player->id]);
+        $this->board->refreshKillsOf([$player->id]);
         $this->log->record(AuditAction::PilotReleased, $account, ['pilot' => $player->id]);
     }
 

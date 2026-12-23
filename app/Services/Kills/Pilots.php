@@ -3,6 +3,7 @@
 namespace App\Services\Kills;
 
 use App\Enums\ReporterRole;
+use App\Models\Ban;
 use App\Models\Kill;
 use App\Models\KillReport;
 use App\Models\Player;
@@ -85,6 +86,8 @@ class Pilots
         }
 
         $player->update(['user_id' => $user->id, 'verified_at' => now()]);
+        // From now on a ban of the account that had the pilot hides only what that account itself had reported.
+        Ban::query()->where('player_id', $player->id)->where('user_id', '!=', $user->id)->update(['is_taken_over' => true]);
 
         return $player;
     }

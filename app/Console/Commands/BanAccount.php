@@ -14,10 +14,10 @@ use Illuminate\Console\Command;
 use function Laravel\Prompts\confirm;
 
 /**
- * For somebody who makes kills up, when the kills are to stay. reports:remove --ban takes them back as well.
+ * For somebody who makes kills up, when the kills are to come back after the ban. reports:remove --ban deletes them for good.
  */
 #[Signature('accounts:ban {account : The number of the account, as reports:suspicious shows it} {--for=forever : How long: 1d, 3d, 7d, 14d, 30d, 90d, 180d, 365d or forever} {--force : Do not ask}')]
-#[Description('Stop an account and its pilots from reporting kills, for a time or for good, and keep its kills')]
+#[Description('Stop an account and its pilots from reporting kills, for a time or for good, and hide their kills meanwhile')]
 class BanAccount extends Command
 {
     public function handle(Moderation $moderation): int
@@ -40,7 +40,7 @@ class BanAccount extends Command
 
         $pilots = $user->players()->orderBy('name_key')->pluck('name')->implode(', ') ?: 'none';
         $question = ($user->isBanned() ? "Account {$user->id} is banned already. " : '')
-            ."Ban {$user->name} (account {$user->id}) ".AdminText::say("length.{$length->value}", locale: 'en')."? Pilots: {$pilots}. Its {$user->killReports()->count()} reports stay.";
+            ."Ban {$user->name} (account {$user->id}) ".AdminText::say("length.{$length->value}", locale: 'en')."? Pilots: {$pilots}. Their kills are hidden while the ban lasts.";
 
         if (! $this->option('force') && ! confirm($question, default: false)) {
             return self::FAILURE;
@@ -48,7 +48,7 @@ class BanAccount extends Command
 
         $moderation->ban($user, $length);
         $end = $user->banned_until === null ? 'for good' : 'until '.UtcTime::say($user->banned_until, 'en');
-        $this->components->info("Account {$user->id} is banned {$end}. Its kills are still on the board. accounts:unban {$user->id} takes the ban back.");
+        $this->components->info("Account {$user->id} is banned {$end}. The kills of its pilots are hidden while the ban lasts. accounts:unban {$user->id} takes the ban back.");
 
         return self::SUCCESS;
     }

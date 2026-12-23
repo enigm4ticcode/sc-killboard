@@ -25,6 +25,8 @@ return new class extends Migration
             $table->string('person', 64)->index();
             $table->unsignedBigInteger('player_id')->nullable()->index();
             $table->boolean('is_proven')->default(false);
+            // Somebody else has shown since that the pilot is theirs.
+            $table->boolean('is_taken_over')->default(false);
             $table->string('environment', 16)->nullable();
             $table->string('game_id', 24)->nullable()->index();
             $table->timestamp('began_at');

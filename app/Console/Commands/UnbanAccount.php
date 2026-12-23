@@ -33,7 +33,7 @@ class UnbanAccount extends Command
             return self::SUCCESS;
         }
 
-        $question = "Let account {$user->id}, banned on {$user->banned_at->toDateString()}, with {$user->killReports()->count()} reports, report again?";
+        $question = "Let account {$user->id}, banned on {$user->banned_at->toDateString()}, with {$user->killReports()->count()} reports, report again, and show the kills of its pilots again?";
 
         if (! $this->option('force') && ! confirm($question, default: false)) {
             return self::FAILURE;

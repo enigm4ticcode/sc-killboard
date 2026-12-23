@@ -142,8 +142,8 @@ class AccountController extends AdminController
                 .' '.self::said($moderation->removeReportsSoon($known, $request->user()->id)));
         }
 
-        // Until when stands right below, in the time zone of whoever reads it.
-        return back()->with('notice', AdminText::say('notice.banned', ['name' => $user->name]).' '.AdminText::say('notice.kills_stay'));
+        // Until when, and what the ban does, stands right below.
+        return back()->with('notice', AdminText::say('notice.banned', ['name' => $user->name]).' '.AdminText::say('notice.pages_follow'));
     }
 
     public function unban(string $account, Moderation $moderation): RedirectResponse
@@ -155,7 +155,7 @@ class AccountController extends AdminController
             $moderation->unban($user);
         }
 
-        return back()->with('notice', AdminText::say('notice.unbanned', ['name' => $user->name]));
+        return back()->with('notice', AdminText::say('notice.unbanned', ['name' => $user->name]).' '.AdminText::say('notice.pages_follow'));
     }
 
     /**

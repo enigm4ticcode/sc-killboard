@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Enums\KillStanding;
 use App\Enums\ReporterRole;
 use App\Models\Kill;
 use App\Models\KillReport;
@@ -22,10 +23,13 @@ class KillController extends AdminController
     public function show(Request $request, string $kill): Response
     {
         $found = Kill::query()->with([...Board::KILL_RELATIONS, 'reports.user'])->findOrFail(self::number($kill));
+        $hasPage = Kill::query()->onTheBoard()->whereKey($found->id)->exists();
 
         return $this->page('Kill', [
             'kill' => Present::kill($found),
             'why' => AccountController::why($found),
+            'hasPage' => $hasPage,
+            'isHidden' => ! $hasPage && $found->standing !== KillStanding::AtControls,
             'from' => self::accountBefore($request)?->key(),
             'reports' => $found->reports->sortBy('id')->values()->map(fn (KillReport $report): array => [
                 'id' => $report->id,

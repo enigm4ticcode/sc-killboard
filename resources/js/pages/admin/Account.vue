@@ -47,6 +47,7 @@ const length = computed(() => ({ name: 'length', text: t('admin.ban.length'), op
                             {{ account.ban.until ? t('admin.ban.until', { time: moment(account.ban.until), left: left(account.ban.until) }) : t('admin.ban.forever') }}
                         </p>
                         <p><RichText text="admin.ban.since"><template #time><TimeAgo :at="account.ban.since" /></template></RichText></p>
+                        <p v-if="pilots.length">{{ t('admin.ban.hides') }}</p>
                     </template>
                     <p v-if="account.role" class="text-lg font-semibold">{{ t(`admin.account.${account.role}`) }}</p>
                     <p v-if="account.number === null || account.isClosed">{{ t(account.isClosed ? 'admin.account.closed' : 'admin.account.deleted') }}</p>

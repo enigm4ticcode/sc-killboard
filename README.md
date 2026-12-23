@@ -209,7 +209,7 @@ The admin pages do the first four of these too; the last two are commands only.
 
 ```bash
 fly ssh console -C "artisan reports:suspicious --days=7"       # the accounts answerable for the most suspicious kills
-fly ssh console --pty -C "artisan accounts:ban 45 --for=7d"    # nothing counts for a week that account 45 or its pilots report; its kills stay
+fly ssh console --pty -C "artisan accounts:ban 45 --for=7d"    # for a week nothing counts that account 45 or its pilots report, and the pilots' kills are hidden
 fly ssh console --pty -C "artisan accounts:unban 45"           # takes that back
 fly ssh console --pty -C "artisan reports:remove 123 --ban"    # everything the account behind kill 123 reported, and bans it for good
 fly ssh console -C "artisan pilots:release Some_Pilot"         # a pilot the wrong account has
@@ -220,9 +220,9 @@ fly ssh console --pty -C "artisan pilots:remove Some_Pilot"    # somebody who wa
 
 `reports:suspicious` is a list of where to look, not a verdict: open the kills and the pilot's page before you ban anybody. What it shows is for the owner and the admins only.
 
-A ban is on the account and on its pilots. Nobody can report as such a pilot with another account. The person can still sign in, and reads on every page and in the app when the ban ends. When they delete the account, its number at Discord and its pilots stay until the ban is over, or they could just sign in again.
+A ban is on the account and on its pilots. Nobody can report as such a pilot with another account. The pilots' kills are hidden from the killboard until the ban ends, and then they are back. To remove false kills for good, use `reports:remove` or the account's page under `/admin`. The person can still sign in, and reads on every page and in the app when the ban ends. When they delete the account, its number at Discord and its pilots stay until the ban is over, or they could just sign in again.
 
-If a banned account had somebody else's pilot, that player verifies the pilot on the site and can go on. The log then says that the pilot or its game number comes from a banned account: look at both, because it can also be the banned person under a new name. If the app still tells the player that the pilot is banned, `pilots:release` gives it free.
+If a banned account had somebody else's pilot, that player verifies the pilot on the site and can go on. The log then says that the pilot or its game number comes from a banned account: look at both, because it can also be the banned person under a new name. If the app still tells the player that the pilot is banned, `pilots:release` gives it free. That also shows the kills again that the banned account had reported as this pilot: delete those on the account's page under `/admin`.
 
 `pilots:remove` takes a pilot's name off the board. What the site has posted in Discord channels stays there; whoever runs the channel can delete it.
 

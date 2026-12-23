@@ -52,9 +52,9 @@ class ListSuspiciousAccounts extends Command
             ], $most),
         );
         $this->components->info(
-            'Look at the kills first: /kills/ and the number under "Latest", and the page of the pilot. accounts:ban with the number '
-            .'of an account stops it and keeps its kills. reports:remove with the number under "Latest" takes back everything that '
-            .'account has reported.',
+            'Look at the kills first: /admin/kills/ and the number under "Latest". accounts:ban with the number of an account stops it '
+            .'and hides the kills of its pilots while the ban lasts. reports:remove with the number under "Latest" takes back for good '
+            .'everything that account has reported.',
         );
 
         return self::SUCCESS;

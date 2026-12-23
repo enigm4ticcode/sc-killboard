@@ -91,7 +91,7 @@
     "problem.not_connected": "Mit deinem Konto verbinden",
     "problem.not_connected_text": "Dein Browser öffnet sich. Melde dich dort mit Discord an und bestätige, dass dieser PC dir gehört.",
     "problem.banned": "Dein Konto ist gebannt",
-    "problem.banned_text": "Solange der Bann dauert, zählt nichts, was du meldest: keine neuen Abschüsse und keine Bestätigungen. Gebannt wird wegen falscher Meldungen und wegen Missbrauchs der Website. Du hältst diesen Bann für einen Fehler? Auf der Website steht, an wen du schreiben kannst.",
+    "problem.banned_text": "Solange der Bann dauert, zählt nichts, was du meldest: keine neuen Abschüsse und keine Bestätigungen. Die Abschüsse deiner Piloten sind so lange auf der Website ausgeblendet. Gebannt wird wegen falscher Meldungen und wegen Missbrauchs der Website. Du hältst diesen Bann für einen Fehler? Auf der Website steht, an wen du schreiben kannst.",
     "problem.pilot_banned": "Dieser Pilot ist gebannt",
     "problem.pilot_banned_text": "Solange der Bann dauert, zählt nichts, was irgendjemand mit diesem Piloten meldet: keine neuen Abschüsse und keine Bestätigungen. Gebannt wird wegen falscher Meldungen und wegen Missbrauchs der Website. Du hältst diesen Bann für einen Fehler? Auf der Website steht, an wen du schreiben kannst.",
     "problem.ban_until": "Der Bann endet am {time}.",

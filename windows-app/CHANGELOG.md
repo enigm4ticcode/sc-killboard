@@ -15,7 +15,8 @@ numbers keep to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - When your account or your pilot is banned from the board, the app says so, and until when. A
-  notification tells you once. Kills reported during a ban don't count.
+  notification tells you once. Kills reported during a ban don't count, and the website hides the
+  pilot's kills until the ban is over.
 
 ## [0.6.1] - 2026-12-22
 
