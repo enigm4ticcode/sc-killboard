@@ -42,15 +42,16 @@ func (t *Telemetry) Start(address string, service bool) (string, error) {
 		return "", err
 	}
 
-	t.server = grpc.NewServer()
+	server := grpc.NewServer()
+	t.server = server
 	if service {
-		t.server.RegisterService(&grpc.ServiceDesc{
+		server.RegisterService(&grpc.ServiceDesc{
 			ServiceName: "sc.game.telemetry.v1.GameTelemetryService",
 			HandlerType: (*any)(nil),
 			Streams:     []grpc.StreamDesc{{StreamName: "TelemetryStream", ServerStreams: true, Handler: t.stream}},
 		}, nil)
 	}
-	go func() { _ = t.server.Serve(listener) }()
+	go func() { _ = server.Serve(listener) }()
 
 	return listener.Addr().String(), nil
 }

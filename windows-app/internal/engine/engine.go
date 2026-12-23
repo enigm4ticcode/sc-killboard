@@ -23,6 +23,9 @@
 //
 //	Status() Status                      the current state, the same value OnStatus gets
 //	AgreeToTerms() error                 the person agrees to the terms of use. Before that nothing is read or sent
+//	AgreedInInstaller() error            the same, when they have done so in the installer. May come before Start
+//	WaitForAge(ctx) error                wait until Windows has said how old the person is, where the law wants the
+//	                                     app to ask. Before that nobody can agree (Status.Terms.Asking)
 //	StartLink(ctx) (Link, error)         ask the site for a code; open Link.ConnectURL in the browser right away.
 //	                                     The status becomes "linking", then "connected" by itself
 //	CancelLink()                         stop waiting for the approval
@@ -51,7 +54,8 @@
 //
 //	update_required     this version is too old for the site           button: Update, or else URL (Status.Update)
 //	terms               the person has not agreed to the terms of use  ask them, AgreeToTerms, or end the app. Shown
-//	                                                                   instead of everything else (Status.Terms)
+//	                                                                   instead of everything else (Status.Terms). A
+//	                                                                   child under 13 is not asked: only end the app
 //	link_expired        nobody approved the code in 15 minutes         button: StartLink
 //	reconnect           the site forgot this PC ("Connect this PC again")  button: StartLink
 //	not_connected       first start                                    button: StartLink
@@ -86,6 +90,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/age"
 	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/api"
 	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/game"
 	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/gamelog"
@@ -149,6 +154,9 @@ type Options struct {
 	// the person downloads updates from the website.
 	StartInstaller func(path string) (done <-chan error, err error)
 
+	// AgeGroup asks Windows for the age group of the person. Default: age.Ask, where the law requires the app to ask.
+	AgeGroup func(context.Context) (age.Group, error)
+
 	// For development without the game.
 	TelemetryAddress string
 	GameRunning      func() bool
@@ -172,10 +180,16 @@ type Engine struct {
 	look           chan struct{} // look for the game now
 	refreshSession chan struct{}
 	checkUpdate    chan struct{}
+	ageAsked       chan struct{} // closed once Windows has said what it says about the person's age
 
 	mu       sync.Mutex
 	settings settings.Settings
 	begun    bool // the person has agreed to the terms of use, and the work has started
+	age      age.Group
+
+	childsAccount string // Terms.Account
+
+	agreedEarly bool // somebody has agreed before Windows said how old the person is, such as in the installer
 
 	termsHeld bool // kills wait because the terms of use are not agreed to, here or as far as the site knows
 
@@ -234,6 +248,9 @@ func New(options Options) (*Engine, error) {
 	if options.GameRoots == nil {
 		options.GameRoots = game.Roots
 	}
+	if options.AgeGroup == nil && age.Required(time.Now(), age.Country()) {
+		options.AgeGroup = age.Ask
+	}
 	if options.Logger == nil {
 		options.Logger = slog.New(slog.DiscardHandler)
 	}
@@ -276,9 +293,13 @@ func New(options Options) (*Engine, error) {
 		look:           make(chan struct{}, 1),
 		refreshSession: make(chan struct{}, 1),
 		checkUpdate:    make(chan struct{}, 1),
+		ageAsked:       make(chan struct{}),
 		logState:       LogSearching,
 		telemetryState: telemetry.Off,
 		tracker:        &tracker.Tracker{},
+	}
+	if options.AgeGroup == nil {
+		close(e.ageAsked) // there is nothing to wait for
 	}
 	e.sender = queue.NewSender(waiting, e.send, e.answered)
 	e.sender.OnGivenUp = e.givenUp
@@ -302,12 +323,16 @@ func (e *Engine) Page(path string) string { return e.api.Page(path) }
 func (e *Engine) settingsPath() string { return filepath.Join(e.options.Folder, "settings.json") }
 
 // Start begins the work, or waits for AgreeToTerms with it: until the person has agreed to the terms of use, nothing is
-// read and nothing is sent. An engine runs once.
+// read and nothing is sent. Where the law requires it, it asks Windows for the person's age group before that. An engine
+// runs once.
 func (e *Engine) Start() {
 	e.mu.Lock()
 	e.ctx, e.cancel = context.WithCancel(context.Background())
 	e.mu.Unlock()
 	e.work.Go(func() { e.publish(e.ctx.Done()) })
+	if e.options.AgeGroup != nil {
+		e.work.Go(e.askAge)
+	}
 	e.begin()
 }
 

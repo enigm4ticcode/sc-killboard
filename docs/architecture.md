@@ -19,7 +19,7 @@ read nothing there.
 | --- | --- | --- |
 | Website | [`routes/web.php`](../routes/web.php), [`app/Http/Controllers/`](../app/Http/Controllers/), [`resources/js/`](../resources/js/) | The feed, pilots, organizations, ships, places, rankings, search, the account page, the page that connects an app and the feedback page. Laravel 13 with Vue 3 pages through Inertia 3. Pages are rendered on the server first, by a small Node process. Sign-in is with Discord. |
 | Admin pages | [`routes/web.php`](../routes/web.php), [`app/Http/Controllers/Admin/`](../app/Http/Controllers/Admin/), [`resources/js/pages/admin/`](../resources/js/pages/admin/) | Under `/admin`, for the people who run the site: accounts and kills, bans, feedback, the log and the site's own channels in Discord. For everybody else who is signed in they do not exist. |
-| The app's API | [`routes/app-api.php`](../routes/app-api.php), [`app/Http/Controllers/Api/`](../app/Http/Controllers/Api/) | Seven routes under `/api/app/v1`, private to the Windows app: connect a PC, fetch its token, ask for the newest app, read or end the session, say that the terms of use are agreed to, and send kills. There is no public API. |
+| The app's API | [`routes/app-api.php`](../routes/app-api.php), [`app/Http/Controllers/Api/`](../app/Http/Controllers/Api/) | Eight routes under `/api/app/v1`, private to the Windows app: connect a PC, fetch its token, ask for the newest app, read or end the session, say that the terms of use are agreed to, delete the account of a child, and send kills. There is no public API. |
 | Small public answers | [`routes/stateless.php`](../routes/stateless.php) | `/live` (which version of the board's first page is the newest), ship pictures, the sitemaps and the health checks. No session and no cookies. |
 | Windows app | [`windows-app/`](../windows-app/) | Written in Go. Reads the game's `Game.log`. Sends each finished kill to the site. The window is a small Vue page drawn by WebView2 (Wails 3). |
 | Background work | [`routes/console.php`](../routes/console.php), [`app/Jobs/`](../app/Jobs/), [`app/Console/Commands/`](../app/Console/Commands/) | A queue worker and a scheduler: ships, places, pilots' profiles and pictures, the newest app release, the game's server status, what goes to Discord, backups and clean-up. |
@@ -203,6 +203,16 @@ shared. Reading the board needs neither. The terms have a date (`terms_version` 
   installation, which is how the Microsoft Store and the app's own updates install it, the app asks when it
   opens. Before the answer it reads no log and asks the site nothing; "I don't agree" and closing the window
   end it ([`internal/engine/terms.go`](../windows-app/internal/engine/terms.go)).
+- **Children.** California's Digital Age Assurance Act (Civil Code 1798.500 to 1798.504) makes an app in an app store
+  ask Windows for the person's age group from January 1, 2027 on. Before anything else the app asks
+  ([`internal/age`](../windows-app/internal/age/age.go)), in the United States only: Windows does not tell the state,
+  and the law forbids to ask where it is not required. A child under 13 is told that the app is not for them. It reads
+  no log and sends no kills, and if the PC is connected it has the account deleted (`DELETE /api/app/v1/account`), as
+  the button on the account page does: the kills stay. The site does not write down why. For somebody from 13 to 17
+  the question says that a parent or guardian has to answer it, also when the box in the installer was ticked or they
+  agreed before; the app remembers only that a parent has. No text may suggest to change the age in Windows: the law
+  forbids that too. The first version that asks has to be out before January 1, 2027, and to be a forced one, because
+  older ones have to ask before July 1, 2027.
 - **Between the two.** The session names the terms that apply and whether the account has agreed. If it has
   not and the person has agreed in the app, the app says so (`POST /api/app/v1/terms`). Kills from an account
   that has not agreed get `403` with `terms_required`, and wait in the app.

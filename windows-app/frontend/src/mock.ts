@@ -46,7 +46,7 @@ const logOnly: State['telemetry'] = { state: 'off', switchedOn: false, canSwitch
 const telemetry: State['telemetry'] = { ...logOnly, switchedOn: true, logOnly: false, logOnlyForAll: false };
 
 const ready: State = {
-    terms: { agreed: true, changed: false },
+    terms: { agreed: true, asking: false, changed: false, age: '', account: '' },
     mood: 'waiting',
     version: '1.0.0',
     account: { state: 'connected', name: 'Orrin', killsUrl: 'https://killboard.invalid/kills', link: null },
@@ -84,8 +84,13 @@ const problem = (code: string, change: Partial<State> = {}): State => ({
 const note = (code: string, change: Partial<State> = {}): State => ({ ...ready, problem: { code, url: '', optional: true }, ...change });
 
 const states: Record<string, State> = {
-    terms: { ...first, terms: { agreed: false, changed: false }, problem: { code: 'terms', url: '', optional: false } },
-    'terms-changed': problem('terms', { terms: { agreed: false, changed: true } }),
+    terms: { ...first, terms: { agreed: false, asking: false, changed: false, age: '', account: '' }, problem: { code: 'terms', url: '', optional: false } },
+    'terms-changed': problem('terms', { terms: { agreed: false, asking: false, changed: true, age: '', account: '' } }),
+    'terms-asking': { ...first, terms: { agreed: false, asking: true, changed: false, age: '', account: '' }, problem: { code: 'terms', url: '', optional: false } },
+    'terms-minor': { ...first, terms: { agreed: false, asking: false, changed: false, age: 'minor', account: '' }, problem: { code: 'terms', url: '', optional: false } },
+    'terms-child': { ...first, terms: { agreed: false, asking: false, changed: false, age: 'child', account: '' }, problem: { code: 'terms', url: '', optional: false } },
+    'terms-child-deleting': problem('terms', { terms: { agreed: false, asking: false, changed: false, age: 'child', account: 'deleting' } }),
+    'terms-child-deleted': problem('terms', { terms: { agreed: false, asking: false, changed: false, age: 'child', account: 'deleted' } }),
     'setup-connect': first,
     'setup-code': { ...first, account: linking, problem: null },
     'setup-expired': { ...first, problem: { code: 'link_expired', url: '', optional: false } },
@@ -160,7 +165,7 @@ export const mock: Bridge = {
         }
         switch (method) {
             case 'AgreeToTerms':
-                change({ terms: { agreed: true, changed: false }, problem: current.setupDone ? null : first.problem });
+                change({ terms: { agreed: true, asking: false, changed: false, age: '', account: '' }, problem: current.setupDone ? null : first.problem });
                 break;
             case 'Connect':
                 change({ account: linking, problem: null });

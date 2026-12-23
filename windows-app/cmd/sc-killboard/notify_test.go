@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/enigm4ticcode/sc-killboard/windows-app/frontend"
+	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/age"
 	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/api"
 	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/engine"
 )
@@ -62,6 +63,17 @@ func TestAProblemThatKeepsKillsFromTheBoardIsSaidOnce(t *testing.T) {
 	changed.Terms.Changed = true
 	if got := said(changed); !slices.Equal(got, []string{"The terms of use have changed"}) {
 		t.Errorf("new terms: said %q", got)
+	}
+
+	child := status(engine.ProblemTerms)
+	child.Terms.Age = age.Child
+	for account, text := range map[string]string{
+		"": "consent.child_text", engine.AccountDeleting: "consent.child_deleting", engine.AccountDeleted: "consent.child_deleted",
+	} {
+		child.Terms.Account = account
+		if n, wanted := problemNotice(child); !wanted || n.title != "You must be at least 13 to use SC Killboard" || n.text != frontend.Text(text) {
+			t.Errorf("a child: said %+v, %v", n, wanted)
+		}
 	}
 
 	for code, title := range map[string]string{

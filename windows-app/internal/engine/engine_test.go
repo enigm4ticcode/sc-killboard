@@ -46,6 +46,7 @@ type board struct {
 
 	terms      map[string]any // the terms of use and whether the account has agreed; nil when the site says nothing
 	loseAnswer bool           // the site writes the agreement down, and its answer never arrives
+	deleted    bool           // the account the token belonged to
 	agreements []string       // which terms an app says somebody agreed to, and in which version of the app
 }
 
@@ -85,6 +86,17 @@ func newBoard(t *testing.T) *board {
 			"minimum_version": "0.1.0", "latest": map[string]any{"version": "1.10.0", "url": b.URL + "/app"}, "kills_url": b.URL + "/players/Sample_Vex",
 			"log_only": b.logOnly, "ban": b.ban, "terms": b.terms,
 		})
+	}))
+	routes.HandleFunc("DELETE /api/app/v1/account", b.private(func(w http.ResponseWriter, _ *http.Request) {
+		if b.refuse != nil && b.refuse(w) {
+			return
+		}
+		b.token, b.deleted = "", true
+		if b.loseAnswer {
+			reply(w, 502, nil)
+			return
+		}
+		w.WriteHeader(204)
 	}))
 	routes.HandleFunc("POST /api/app/v1/terms", b.private(func(w http.ResponseWriter, r *http.Request) {
 		var request map[string]string

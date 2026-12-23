@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AccountController;
 use App\Http\Controllers\Api\AgreementController;
 use App\Http\Controllers\Api\AppLinkController;
 use App\Http\Controllers\Api\KillReportController;
@@ -21,6 +22,7 @@ Route::post('/links/token', [AppLinkController::class, 'token'])->middleware('th
 Route::middleware(['auth:sanctum', 'ability:report-kills', VerifyAppSignature::class, 'throttle:app-api'])->group(function (): void {
     Route::get('/session', [SessionController::class, 'show'])->name('app-api.session.show');
     Route::delete('/session', [SessionController::class, 'destroy'])->name('app-api.session.destroy');
+    Route::delete('/account', [AccountController::class, 'destroy'])->name('app-api.account.destroy');
     Route::post('/terms', AgreementController::class)->name('app-api.terms.store');
     Route::post('/kills', KillReportController::class)->name('app-api.kills.store');
 });

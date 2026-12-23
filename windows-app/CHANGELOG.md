@@ -10,6 +10,16 @@ numbers keep to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- From January 1, 2027, the app asks Windows for your age group when it starts, if your region in
+  Windows is the United States: a law in California requires it. Windows answers with a group such
+  as 13 to 15, never with your age. The answer stays on your PC and is not saved. If Windows says
+  that you are under 13, the app reads no log and sends no kills, and has the account deleted that
+  your PC is connected to. If you are under 18, it asks for a parent or guardian to agree to the
+  terms of use, also if you agreed before, and remembers on your PC that they did. For everybody
+  else nothing changes.
+
 ## [0.7.0] - 2026-12-23
 
 ### Added

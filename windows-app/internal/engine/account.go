@@ -15,6 +15,9 @@ import (
 // StartLink asks the site for a code. The person approves it on the page at ConnectURL, and the engine connects
 // by itself. While a code is still good, calling it again returns the same one.
 func (e *Engine) StartLink(ctx context.Context) (Link, error) {
+	if err := e.WaitForAge(ctx); err != nil {
+		return Link{}, err
+	}
 	e.mu.Lock()
 	if !e.termsAgreed() {
 		defer e.mu.Unlock()

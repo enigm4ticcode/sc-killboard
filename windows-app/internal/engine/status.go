@@ -167,7 +167,7 @@ func (e *Engine) Status() Status {
 	defer e.mu.Unlock()
 
 	status := Status{
-		Terms:       Terms{Agreed: e.termsAgreed(), Changed: !e.termsAgreed() && e.settings.AgreedTerms != ""},
+		Terms:       e.terms(),
 		Account:     Account{State: Disconnected, KillsURL: e.session.KillsURL},
 		GameRunning: e.gameRunning,
 		GameLog: GameLog{
