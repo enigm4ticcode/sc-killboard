@@ -13,6 +13,7 @@ use App\Services\Discord\KillMessage;
 use App\Services\Discord\WebhookGone;
 use DateTimeInterface;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Queue\Queueable;
 
 /**
@@ -29,11 +30,15 @@ class PostKills implements ShouldQueue
 
     public int $timeout = 30;
 
+    /** Whose kills these are when somebody else chose the channel. A job from before there were guests has none. */
+    public ?int $guestId = null;
+
     /**
      * @param  list<int>  $killIds  as many as fit into one message (KillMessage::MOST)
      */
-    public function __construct(public readonly int $channelId, public readonly array $killIds)
+    public function __construct(public readonly int $channelId, public readonly array $killIds, ?int $guestId = null)
     {
+        $this->guestId = $guestId;
         $this->onQueue('discord');
     }
 
@@ -44,7 +49,10 @@ class PostKills implements ShouldQueue
 
     public function handle(DiscordApi $discord, Channels $channels): void
     {
-        $channel = DiscordChannel::query()->working()->find($this->channelId);
+        $channel = DiscordChannel::query()->working()
+            // A guest may have left since, or been sent away.
+            ->when($this->guestId !== null, fn (Builder $channels) => $channels->whereHas('guests', fn (Builder $guests) => $guests->where('user_id', $this->guestId)))
+            ->find($this->channelId);
         // Not those that were taken off the board since.
         $kills = Kill::query()->onTheBoard()->with(Board::KILL_RELATIONS)->whereKey($this->killIds)
             ->orderBy('destroyed_at')->orderBy('id')->get();

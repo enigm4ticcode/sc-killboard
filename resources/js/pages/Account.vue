@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { nextTick, ref } from 'vue';
+import DiscordChannels from '@/components/DiscordChannels.vue';
 import PageHead from '@/components/PageHead.vue';
 import LongName from '@/components/LongName.vue';
 import TimeAgo from '@/components/TimeAgo.vue';
 import { forgetDraft } from '@/composables/useDraft';
 import { useText } from '@/composables/useText';
-import type { ConnectedApp, DiscordChannel, Score } from '@/types/models';
+import type { ConnectedApp, DiscordChannel, JoinedChannel, Score } from '@/types/models';
 
 defineProps<{
     pilots: { name: string; url: string; verified: boolean; kills: Score }[];
     apps: ConnectedApp[];
-    discord: { isSetUp: boolean; channels: DiscordChannel[]; most: number };
+    discord: { isSetUp: boolean; channels: DiscordChannel[]; joined: JoinedChannel[]; most: number };
 }>();
 const page = usePage();
 const { t, n } = useText();
@@ -107,42 +108,7 @@ function deleteAccount(): void {
                 <Link href="/app" class="btn">{{ t('home.get_app') }}</Link>
             </template>
         </section>
-        <section v-if="(discord.isSetUp && !page.props.auth?.ban) || discord.channels.length" class="panel">
-            <h2 class="mb-2">{{ t('discord.title') }}</h2>
-            <p class="mb-4 text-ink-2">{{ t('discord.text') }}</p>
-            <ul v-if="discord.channels.length" class="mb-5 border-y border-seam">
-                <li v-for="(channel, index) in discord.channels" :key="channel.id" class="border-t border-seam py-3 first:border-t-0">
-                    <div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-                        <span>
-                            <strong class="block text-lg">{{ t('discord.channel', { number: index + 1 }) }}</strong>
-                            <span class="text-ink-2">{{ t('discord.added') }} <TimeAgo :at="channel.addedAt" /></span>
-                        </span>
-                        <span v-if="confirming !== `channel-${channel.id}`" class="flex flex-wrap items-center gap-x-5 gap-y-2">
-                            <a v-if="channel.url" :href="channel.url" target="_blank" rel="noopener" class="link">{{ t('discord.open') }}</a>
-                            <button v-if="channel.works" type="button" class="btn-quiet" :data-place="`channel-${channel.id}`" @click="ask(`channel-${channel.id}`)">
-                                {{ t('discord.stop') }}
-                            </button>
-                            <!-- Nothing is lost with one that has stopped working, so there is nothing to ask. -->
-                            <button v-else type="button" class="btn-quiet" :disabled="busy" @click="takeBack(`/account/discord/${channel.id}`)">{{ t('discord.remove') }}</button>
-                        </span>
-                        <span v-else class="flex flex-wrap items-center gap-3">
-                            <span tabindex="-1" class="outline-none" :data-place="`channel-${channel.id}`">{{ t('discord.stop_sure') }}</span>
-                            <button type="button" class="btn-quiet text-loss" :disabled="busy" @click="takeBack(`/account/discord/${channel.id}`)">{{ t('discord.stop_yes') }}</button>
-                            <button type="button" class="link" @click="ask(null)">{{ t('discord.keep') }}</button>
-                        </span>
-                    </div>
-                    <p v-if="!channel.works" class="mt-2 font-semibold text-loss">{{ t('discord.gone') }}</p>
-                </li>
-            </ul>
-            <p v-if="!apps.length && !discord.channels.length">{{ t('discord.needs_app') }}</p>
-            <template v-else-if="discord.isSetUp && discord.channels.length < discord.most && !page.props.auth?.ban">
-                <!-- Away to Discord, so no visit of Inertia. -->
-                <a href="/account/discord/choose" :class="discord.channels.length ? 'btn-quiet' : 'btn'">{{
-                    t(discord.channels.length ? 'discord.another' : 'discord.choose')
-                }}</a>
-                <p class="mt-3 text-[0.9375rem] text-ink-2">{{ t('discord.hint') }}</p>
-            </template>
-        </section>
+        <DiscordChannels v-if="(discord.isSetUp && !page.props.auth?.ban) || discord.channels.length || discord.joined.length" v-bind="discord" :has-app="apps.length > 0" />
         <section class="panel">
             <Link v-if="page.props.auth?.isAdmin" href="/admin" class="link mb-6 block w-fit font-semibold">{{ t('nav.admin') }}</Link>
             <Link href="/sign-out" method="post" as="button" class="btn-quiet" @success="leaveNothing">{{ t('account.sign_out') }}</Link>

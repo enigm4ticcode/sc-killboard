@@ -152,13 +152,27 @@ export interface ConnectedApp {
 }
 
 /** A channel in Discord that gets this person's new kills. */
-export interface DiscordChannel {
+interface PostingPlace {
     id: number;
+    /** What the player who chose it calls it, if they gave it a name. Discord does not say what it is called there. */
+    name: string | null;
     /** Null when Discord did not say where it is. */
     url: string | null;
-    addedAt: string;
     /** False once Discord no longer lets the site post there. */
     works: boolean;
+}
+
+/** A channel in Discord that this player chose for their kills. */
+export interface DiscordChannel extends PostingPlace {
+    addedAt: string;
+    /** The whole address others can join it with, once there is one. */
+    invitation: string | null;
+    guests: { id: number; name: string }[];
+}
+
+/** A channel that somebody else chose, and invited this player to. */
+export interface JoinedChannel extends PostingPlace {
+    owner: string;
 }
 
 export type ServerStatus = 'operational' | 'degraded' | 'maintenance' | 'outage' | 'unknown';

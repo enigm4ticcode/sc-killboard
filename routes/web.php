@@ -4,6 +4,7 @@ use App\Enums\ChannelPurpose;
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\Admin;
 use App\Http\Controllers\AppPageController;
+use App\Http\Controllers\ChannelInvitationController;
 use App\Http\Controllers\ConnectAppController;
 use App\Http\Controllers\DiscordChannelController;
 use App\Http\Controllers\DiscordSignInController;
@@ -33,6 +34,7 @@ Route::middleware('throttle:pages')->group(function (): void {
     Route::get('/ships/{ship}', ShipController::class)->name('ships.show');
     Route::get('/systems/{system}', PlaceController::class)->name('systems.show');
     Route::get('/systems/{system}/{place}', PlaceController::class)->name('places.show');
+    Route::get('/join/{code}', [ChannelInvitationController::class, 'show'])->name('join');
 });
 
 Route::get('/leaderboards', LeaderboardController::class)->name('leaderboards');
@@ -48,6 +50,7 @@ Route::middleware('throttle:sign-in')->group(function (): void {
     Route::get('/sign-in/discord', [DiscordSignInController::class, 'redirect'])->name('sign-in.discord');
     Route::get('/sign-in/discord/callback', [DiscordSignInController::class, 'callback'])->name('sign-in.callback');
     Route::get('/feedback/sign-in', [FeedbackController::class, 'signIn'])->name('feedback.sign-in');
+    Route::get('/join/{code}/sign-in', [ChannelInvitationController::class, 'signIn'])->name('join.sign-in');
 });
 
 Route::middleware('auth')->group(function (): void {
@@ -59,7 +62,15 @@ Route::middleware('auth')->group(function (): void {
 
     Route::middleware('throttle:channels')->group(function (): void {
         Route::get('/account/discord/choose', [DiscordChannelController::class, 'choose'])->middleware('not-banned')->name('account.discord.choose');
-        Route::delete('/account/discord/{channel}', [DiscordChannelController::class, 'destroy'])->whereNumber('channel')->name('account.discord.destroy');
+        Route::post('/join/{code}', [ChannelInvitationController::class, 'store'])->middleware('not-banned')->name('join.store');
+
+        Route::prefix('/account/discord/{channel}')->whereNumber(['channel', 'guest'])->group(function (): void {
+            Route::patch('/', [DiscordChannelController::class, 'rename'])->name('account.discord.rename');
+            Route::delete('/', [DiscordChannelController::class, 'destroy'])->name('account.discord.destroy');
+            Route::post('/invitation', [DiscordChannelController::class, 'invite'])->middleware('not-banned')->name('account.discord.invite');
+            Route::delete('/guests/{guest}', [DiscordChannelController::class, 'dismiss'])->name('account.discord.dismiss');
+            Route::delete('/visit', [DiscordChannelController::class, 'leave'])->name('account.discord.leave');
+        });
     });
 
     Route::post('/feedback', [FeedbackController::class, 'store'])->middleware(['throttle:feedback', 'not-banned'])->name('feedback.store');

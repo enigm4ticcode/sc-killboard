@@ -79,6 +79,13 @@ export function useTime() {
         return new Intl.DateTimeFormat(page.props.locale, { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(iso));
     }
 
+    /** "December 17, 2956 at 13:42 UTC": the day with the time, by the same clock and for the same texts. */
+    function serverTime(iso: string): string {
+        return new Intl.DateTimeFormat(page.props.locale, {
+            year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC', timeZoneName: 'short',
+        }).format(new Date(iso));
+    }
+
     /** "December 17, 2956 at 13:42 PST", for something that is still to come: nobody waits for a second. */
     function moment(iso: string): string {
         return new Intl.DateTimeFormat(page.props.locale, {
@@ -128,5 +135,12 @@ export function useTime() {
         return new Intl.DateTimeFormat(page.props.locale, { weekday: 'long', month: 'long', day: 'numeric', year, timeZone: zone.value }).format(new Date(iso));
     }
 
-    return { ago, agoShort, clockTime, day, dayKey, dayName, exact, left, moment };
+    /** "December 17", for beside "Today" and "Yesterday". Nothing for an older day, which has the date in its name. */
+    function dayDate(iso: string): string {
+        const isNamed = [0, 1].some((days) => dayKey(now.value - days * 86_400_000) === dayKey(iso));
+
+        return isNamed ? new Intl.DateTimeFormat(page.props.locale, { month: 'long', day: 'numeric', timeZone: zone.value }).format(new Date(iso)) : '';
+    }
+
+    return { ago, agoShort, clockTime, day, dayDate, dayKey, dayName, exact, left, moment, serverTime };
 }

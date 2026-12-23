@@ -940,6 +940,39 @@
     .kill-org {
         color: var(--ink-2);
     }
+    /*
+     * An organization and its link to RSI stay together when the line breaks. Its name keeps to one line, also when it
+     * has several words: some are as long as a sentence, and what is cut off is one tap away.
+     */
+    span.kill-org {
+        display: flex;
+        align-items: baseline;
+        column-gap: 0.375rem;
+        min-width: 0;
+        max-width: 100%;
+    }
+    span.kill-org > a:first-child {
+        min-width: 0;
+    }
+    .kill-org .display {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    .rsi {
+        flex: none;
+        color: var(--ink-2);
+        font-size: 0.75rem;
+        font-weight: 400;
+        text-decoration: underline;
+        text-decoration-color: var(--seam-2);
+        text-underline-offset: 0.2em;
+    }
+    .rsi:hover {
+        color: var(--ink);
+        text-decoration-color: currentColor;
+    }
     .kill-org:hover {
         color: var(--ink);
     }
@@ -975,19 +1008,15 @@
         vertical-align: -0.03em;
     }
     /*
-     * In the tight lines only what is needed to tell the kill; the rest is one tap away. On a page where the whole
-     * row is green the killer's ship is needed too: on a ship's page it is the reason why the row is there.
+     * In the tight lines everything but the killer's ship, which is one tap away. On a page where the whole row is
+     * green it is needed too: on a ship's page it is the reason why the row is there.
      */
     @container (max-width: 43.99rem) {
-        .kill-victim .kill-org,
-        .kill-killer .kill-more {
+        .kill-killer .kill-ship {
             display: none;
         }
-        .is-kill .kill-killer .kill-more {
-            display: contents;
-        }
-        .is-kill .kill-killer .kill-org {
-            display: none;
+        .is-kill .kill-killer .kill-ship {
+            display: inline;
         }
         /*
          * Beside the picture the lines are 24 pixels apart. A ship that does not fit beside its pilot goes below,

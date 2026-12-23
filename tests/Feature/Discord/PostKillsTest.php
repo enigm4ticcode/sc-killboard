@@ -227,7 +227,7 @@ it('splits many kills into messages, the oldest first', function (): void {
     array_map(expectDiscordTakes(...), messagesTo($channel));
 });
 
-it('links to the kill, both pilots and their organizations, both ships, the place and the system', function (string $place): void {
+it('is a card with links to the kill, both ships, the place, and both pilots and organizations here and at RSI', function (string $place): void {
     fakeDiscord();
     $kill = Kill::factory()->create([
         'killer_id' => Player::factory()->for(Organization::factory()->create(['spectrum_id' => 'TESTORG', 'name' => 'Test & Company']))->create(['name' => 'Sample_Vex'])->id,
@@ -242,14 +242,23 @@ it('links to the kill, both pilots and their organizations, both ships, the plac
 
     [$message] = messagesTo();
     [$embed] = $message['embeds'];
-    $links = linksIn(implode("\n", array_column($embed['fields'], 'value')));
+    $texts = textsIn($message);
+    $links = linksIn(implode("\n", $texts));
+    unset($links['RSI']);
 
-    expect(array_keys($links))->toBe(['Sample_Vex', 'Ares Star Fighter *Ion*', 'Test & Company', '_Test-Maru_', 'The (Others)', 'Mantis', $place, 'Stanton'])
+    expect($texts['0 Killer'])->toBe(implode("\n", [
+        '**[Sample\_Vex](http://localhost/players/Sample_Vex)** ([RSI](https://robertsspaceindustries.com/en/citizens/Sample_Vex))',
+        '[Ares Star Fighter \*Ion\*](http://localhost/ships/CRUS_Starfighter_Ion)',
+        '[Test & Company](http://localhost/organizations/TESTORG) ([RSI](https://robertsspaceindustries.com/en/orgs/TESTORG))',
+    ]))->and($texts['0 Victim'])->toBe(implode("\n", [
+        '**[\_Test-Maru\_](http://localhost/players/_Test-Maru_)** ([RSI](https://robertsspaceindustries.com/en/citizens/_Test-Maru_))',
+        '[Mantis](http://localhost/ships/RSI_Mantis)',
+        '[The \(Others\)](http://localhost/organizations/OTHERS) ([RSI](https://robertsspaceindustries.com/en/orgs/OTHERS))',
+    ]))->and(array_column($embed['fields'], 'inline'))->toBe([true, true])
+        ->and(array_keys(linksIn($texts['0 description'])))->toBe([$place, 'Stanton'])
+        ->and($texts['0 description'])->toEndWith("\n<t:{$kill->destroyed_at->getTimestamp()}:f>")
         ->and($embed['url'])->toBe("http://localhost/kills/{$kill->id}")
         ->and(asShown($embed['title']))->toBe('Sample_Vex destroyed _Test-Maru_’s Mantis')
-        ->and($embed['timestamp'])->toBe($kill->destroyed_at->toIso8601ZuluString('millisecond'))
-        ->and($links['Sample_Vex'])->toBe('http://localhost/players/Sample_Vex')
-        ->and($links['Test & Company'])->toBe('http://localhost/organizations/TESTORG')
         ->and($embed['thumbnail']['url'])->toBe(route('ship-images.show', str_repeat('a', 32).'-large.webp'))
         ->and(public_path((string) parse_url($message['avatar_url'], PHP_URL_PATH)))->toBeFile();
 
@@ -267,7 +276,8 @@ it('says what is not known instead of leaving it out', function (array $kill, st
     [$message] = messagesTo();
     expectDiscordTakes($message);
     expect($message['embeds'][0]['title'])->toEndWith("destroyed an unknown pilot’s {$kill->ship->name}")
-        ->and(textsIn($message))->toMatchArray(['0 Victim' => 'Unknown pilot', '0 Where' => $where]);
+        ->and(textsIn($message)['0 Victim'])->toStartWith("**Unknown pilot**\n[")->not->toContain('RSI')
+        ->and(textsIn($message)['0 description'])->toBe("{$where}\n<t:{$kill->destroyed_at->getTimestamp()}:f>");
 })->with([
     'nothing of the place' => [['system' => null, 'place' => null], 'Place unknown'],
     'only the system' => [['place' => null], 'Somewhere in [Stanton](http://localhost/systems/Stanton)'],
@@ -295,8 +305,8 @@ it('writes in the language of the channel, whatever the app speaks', function ()
     appSaw($vex, SHOOTER, ['1']);
 
     $namesIn = fn (DiscordChannel $channel): array => array_column(messagesTo($channel)[0]['embeds'][0]['fields'], 'name');
-    expect($namesIn($german))->toBe(['Täter', 'Opfer', 'Schiff', 'Ort'])
-        ->and($namesIn($russian))->toBe(['Убийца', 'Жертва', 'Корабль', 'Место'])
+    expect($namesIn($german))->toBe(['Täter', 'Opfer'])
+        ->and($namesIn($russian))->toBe(['Убийца', 'Жертва'])
         ->and(messagesTo($german)[0]['embeds'][0]['title'])->toEndWith('von Unbekannt zerstört');
 });
 
@@ -316,12 +326,13 @@ it('makes names harmless that hold markup, addresses or mentions', function (): 
     $texts = textsIn($message);
 
     expect($message['allowed_mentions'])->toBe(['parse' => []])
-        ->and(array_map(markupIn(...), $texts))->each->toBe('')
-        ->and(array_keys(linksIn($texts['0 Killer'])))->toBe(['__Vex__', mb_substr(MISCHIEVOUS_NAME, 0, 55)])
-        ->and(asShown($texts['0 Where']))->toBe('Near [Daymar](https://evil.example)');
+        // What is left is the card's own: a pilot in bold on each side, and the time.
+        ->and(array_map(markupIn(...), $texts))->toBe(['0 title' => '', '0 description' => '<>', '0 Killer' => '****', '0 Victim' => '****'])
+        ->and(array_keys(linksIn($texts['0 Killer'])))->toBe(['__Vex__', 'RSI', mb_substr(MISCHIEVOUS_NAME, 0, 55)])
+        ->and(asShown($texts['0 description']))->toStartWith("Near [Daymar](https://evil.example)\n");
 
     foreach (linksIn(implode("\n", $texts)) as $address) {
-        expect($address)->toStartWith('http://localhost/');
+        expect($address)->toMatch('~^(http://localhost/|https://robertsspaceindustries\.com/en/(citizens|orgs)/)~');
     }
 });
 

@@ -31,6 +31,14 @@ class DiscordChannelFactory extends Factory
     }
 
     /**
+     * With a name and an invitation for others.
+     */
+    public function shared(string $name = 'Sample Wing'): static
+    {
+        return $this->state(fn (): array => ['name' => $name, 'invitation' => Str::random(24)]);
+    }
+
+    /**
      * One of the site's own channels.
      */
     public function ofSite(ChannelPurpose $purpose): static

@@ -164,6 +164,8 @@ return [
     'did.channel.removed_kills' => '已移除发布击杀的 Discord 频道',
     'did.channel.removed_feedback' => '已移除发布反馈的 Discord 频道',
     'did.channel.removed_log' => '已移除发布日志的 Discord 频道',
+    'did.channel.joined' => '已加入账号 {number} 的 Discord 频道',
+    'did.channel.left' => '已离开账号 {number} 的 Discord 频道',
 
     'notice.banned' => '{name} 已被封禁。',
     'notice.pages_follow' => '网站上的页面会在几分钟内更新。',

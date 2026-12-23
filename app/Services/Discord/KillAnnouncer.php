@@ -9,7 +9,8 @@ use App\Models\Player;
 use App\Models\User;
 
 /**
- * Sends a player's new kills to the channels in Discord they have chosen on their account page.
+ * Sends a player's new kills to the channels in Discord they have chosen on their account page, and to those they were
+ * invited to.
  */
 class KillAnnouncer
 {
@@ -34,10 +35,13 @@ class KillAnnouncer
             return;
         }
 
-        $user->discordChannels()->working()->get()->each(function (DiscordChannel $channel) use ($killIds): void {
-            foreach (array_chunk($killIds, KillMessage::MOST) as $some) {
-                PostKills::dispatch($channel->id, $some);
-            }
-        });
+        DiscordChannel::query()->forKillsOf($user)->working()->oldest('id')->get()
+            // Two players can have chosen the same channel and both have invited this one: once is enough there.
+            ->unique(fn (DiscordChannel $channel): string => $channel->channel_id ?? "without {$channel->id}")
+            ->each(function (DiscordChannel $channel) use ($user, $killIds): void {
+                foreach (array_chunk($killIds, KillMessage::MOST) as $some) {
+                    PostKills::dispatch($channel->id, $some, $channel->user_id === $user->id ? null : $user->id);
+                }
+            });
     }
 }

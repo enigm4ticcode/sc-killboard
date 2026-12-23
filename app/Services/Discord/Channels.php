@@ -16,8 +16,11 @@ use Illuminate\Support\Facades\DB;
  */
 class Channels
 {
-    /** How many channels a player can have their kills posted in. */
-    public const int MOST = 5;
+    /**
+     * How many channels a player can have their kills posted in, their own and those of others together. A pilot can be
+     * in ten organizations at RSI.
+     */
+    public const int MOST = 10;
 
     public function __construct(private readonly AuditLog $log) {}
 
@@ -64,7 +67,31 @@ class Channels
     }
 
     /**
-     * Stops posting in a channel. What was posted there stays.
+     * Puts a channel in order that had stopped working and was chosen again. Its name and whoever was invited stay.
+     *
+     * @param  array<string, mixed>  $facts  the new webhook as Discord describes it
+     */
+    public function mend(DiscordChannel $channel, Webhook $webhook, array $facts): void
+    {
+        DB::transaction(function () use ($channel, $webhook, $facts): void {
+            if ($channel->is_ours) {
+                DeleteWebhook::dispatch($channel->webhook_id, $channel->token)->afterCommit();
+            }
+
+            $channel->update([
+                'webhook_id' => $webhook->id,
+                'token' => $webhook->token,
+                'is_ours' => true,
+                'guild_id' => self::number($facts['guild_id'] ?? null),
+                'locale' => app()->getLocale(),
+                'failure' => null,
+            ]);
+            $this->log->record(AuditAction::ChannelAdded, $channel->user_id, ['purpose' => $channel->purpose->value]);
+        });
+    }
+
+    /**
+     * Stops posting in a channel, for everybody whose kills went there. What was posted there stays.
      */
     public function remove(DiscordChannel $channel): void
     {
@@ -79,6 +106,7 @@ class Channels
      */
     public function removeAllOf(User $user): void
     {
+        $user->channelVisits()->delete();
         $user->discordChannels()->get()->each(fn (DiscordChannel $channel) => $this->forget($channel, true));
     }
 

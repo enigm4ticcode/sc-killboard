@@ -76,7 +76,8 @@ one is a security problem: [SECURITY.md](../SECURITY.md#what-counts) says how to
 9. **Pages run only the site's own scripts.** The Content Security Policy lets a page load
    scripts, styles, fonts and data only from the site itself, and pictures only from the site,
    its own picture bucket, Discord's picture server and the page itself (`data:`). No other
-   site can show a page of SC Killboard in a frame. Your browser never asks RSI for anything.
+   site can show a page of SC Killboard in a frame. Your browser asks RSI for
+   nothing until you follow a link there.
 10. **Signing in shares little, and reading shares nothing.** Sign-in asks Discord for your
     public profile only: no email address, no servers. The site keeps your Discord account
     number, name and picture, and neither a password nor access to your Discord account. Reading
@@ -89,11 +90,14 @@ one is a security problem: [SECURITY.md](../SECURITY.md#what-counts) says how to
     number, so that false ones can still be removed together. While you are banned, your Discord
     account number and your pilots stay until the ban is over, or a new sign-in would end it.
 12. **Your kills go to Discord only where you chose.** The site posts them only in a channel that
-    you chose yourself, signed in, on a page of Discord's own. Discord tells the site the numbers
+    you chose yourself, signed in, on a page of Discord's own, or in one of another player who
+    invited you, after you agreed on the site. Discord tells the site the numbers
     of that server and channel and gives it a webhook, an address with which it can post in that
     one channel and read nothing there. The site keeps the secret half of it encrypted and shows it
-    to nobody. Only kills that your own app reported are posted, so nobody else can fill your
-    channel. When you stop it, the site forgets the webhook and has Discord delete it.
+    to nobody, the players you invite included. Only kills that your own app reported are posted,
+    and those of players you invited, so nobody else can fill your channel. You see who they are
+    and can remove each of them; they see your name at Discord, and you see theirs. When you stop
+    it, the site forgets the webhook and has Discord delete it.
 
 ## What you cannot expect
 
@@ -138,7 +142,7 @@ and the app follow, how they check what comes in, how they are hardened, how cre
 kept and replaced, and how they counter the common mistakes in code of this kind. It ends with
 the claims, the arguments and the evidence side by side. It was written from the code of `main`
 on 19 December 2026. Feedback, channels in Discord, the admin pages and bans with an end were added
-on 22 December 2026.
+on 22 December 2026, and invitations to a channel on 23 December 2026.
 
 ### What is protected
 
@@ -165,7 +169,7 @@ on 22 December 2026.
 | A banned person wants to go on. | Signs in with a second account, reports as the same pilot or under the pilot's new name, has a friend's kill confirmed, verifies the pilot for another account, deletes the account and signs in again, or lets the app send everything after the ban. | The ban is on the account and on its pilots, by name and by the game number their own app has sent, and is looked up with every report before anything is stored. When only one of the two is the same, the report is refused until the pilot is verified, and the log tells the admins about it. A pilot the banned account had verified cannot be verified for anybody else. The number at Discord and the pilots outlive the account until the ban is over. What happened during a ban does not count later either. |
 | Somebody wants another player banned. | Reports made-up kills under that player's name or with their game number, and is banned with the pilot. | The player shows on their RSI profile that the pilot is theirs, and goes on. Until then the pilot's kills are hidden with the ban; afterwards only those that the banned account itself had reported as this pilot. The pilot's page says "Banned" meanwhile, that an account that reported as the pilot is the reason, and how the owner gets the pilot back. A ban never takes a pilot along that somebody else has verified. When both the name and the number were taken, an admin gives the pilot back (`pilots:release`); the site and the app say whom to write to. |
 | Somebody wants the powers of an admin. | Tries the addresses of the admin pages, finds a browser that is still signed in, or takes over an admin's account. A sub-admin wants to do more. | Every request to an admin page checks the role, and answers "not found" without it. It needs a sign-in with Discord in the same session, at most 12 hours old. That stops a copied session cookie in time and a browser that is signed out at Discord. It does not stop somebody at a browser where the admin is still signed in at Discord, which answers without asking: admins lock their computers and use two-factor sign-in there. A full admin is made only with a command on the machine, so a stolen account makes no other. A sub-admin looks up, bans and unbans, and can do nothing that cannot be undone. The pages ban no admin. What an admin does, and each sign-in of one, is in the log, which no page can change. |
-| Somebody misuses what the site posts in Discord. | Has another person's kills sent to their own channel, hides a link in a pilot's name or in feedback, pings a whole server, or finds the address of a webhook. | The choice of a channel belongs to the session and the account that asked, and counts once. Names and texts are written so that Discord shows them as they are, and no message pings anybody. The secret half of a webhook is encrypted in the database and in the queue, and no page and no error message has it. |
+| Somebody misuses what the site posts in Discord. | Has another person's kills sent to their own channel, fills somebody's channel through an invitation that was passed on, hides a link in a pilot's name or in feedback, pings a whole server, or finds the address of a webhook. | The choice of a channel belongs to the session and the account that asked, and counts once. An invitation is a random address nobody can guess, and whoever follows it is asked before anything is posted. The player who sent it sees who has joined, and removing somebody also ends the link they came with. Names and texts are written so that Discord shows them as they are, and no message pings anybody. The secret half of a webhook is encrypted in the database and in the queue, and no page and no error message has it. |
 | A player wants to take or rewrite another pilot's kills. | Reports under another pilot's name. Claims another pilot's game number. Says that another pilot's kill was blown up from its own controls. | A pilot belongs to the first account that reports as it, and an account may have five pilots that are not verified. Another account is refused and sent to verification, which needs a code in the RSI profile's bio, which only the profile's owner can write. The same goes for a game number that a pilot of another account has. The own app of a killer or victim is believed over others only when that pilot was known before the kill. "At the controls" is believed only from the pilot the other reports credit. |
 | Somebody has a token that is not theirs. | Copied from a backup, a screenshot or a request. | The token works only with the PC's signature. The site keeps only a hash. The account page lists every connected PC, with when it was last used, and disconnects it. |
 | Somebody approves a code that is not theirs. | Tries codes on the connect page, or gets a person to approve theirs. | A code lasts 15 minutes, has three letters out of 20 and four digits out of 8, and needs a signed-in person. The connect page allows 20 requests a minute per account. The page shows the code and the PC's name, and says to close it when the code differs from the app's. The app shows which account it is connected to. |
@@ -261,10 +265,12 @@ script that got through.
 ### Input validation
 
 Every input from outside is checked against what is allowed, an allowlist, and refused when it
-does not fit. Three inputs are cleaned instead of refused: the PC's name, from which invisible
+does not fit. Four inputs are cleaned instead of refused: the PC's name, from which invisible
 characters are removed; texts from the telemetry, from which control characters are removed before
-they are cut to 96 characters; and the page named with feedback, which is left out when it is no page
-of this site.
+they are cut to 96 characters; the page named with feedback, which is left out when it is no page
+of this site; and the name a player gives a channel in Discord, which becomes one line without
+characters that turn the direction of a text around, 40 characters at most
+([`ChannelNameRequest`](../app/Http/Requests/ChannelNameRequest.php)).
 
 | Input | Checked in | What is allowed |
 | --- | --- | --- |
@@ -341,7 +347,7 @@ A visitor is counted by network address, IPv6 addresses by their `/64`.
 | `app-api` | account | 120 | Session and kills, with any number of PCs |
 | `connect` | account | 20 | The connect page |
 | `verify` | account | 6 | Verifying a pilot |
-| `channels` | account | 20 | Choosing a channel in Discord for kills, and stopping it |
+| `channels` | account | 20 | Choosing a channel in Discord for kills, naming it, inviting others to it, joining one, and stopping it |
 | `feedback` | account | 6 | Sending feedback |
 | `admin` | account | 120 | The admin pages |
 
@@ -349,7 +355,7 @@ Other limits, from [`config/killboard.php`](../config/killboard.php) and the cod
 report; 100 RSI profile look-ups a day because of one account's reports; 50 look-ups a day of
 ships nobody has heard of, for all reports together; 10 requests a minute to RSI from all
 machines together, and as many again only for people who verify a pilot; 20 times feedback a day and
-five channels in Discord for each account. While Discord is away or asks the site to slow down, the
+ten channels in Discord for each account, those it was invited to included, and 500 invited players for each channel. While Discord is away or asks the site to slow down, the
 site asks it nothing.
 
 The machine:
@@ -496,7 +502,7 @@ one promise: the claim, the argument why it holds, and the evidence in the code 
 | 9. Pages run only the site's own scripts. | One middleware for every request sets the policy; pages escape text; pictures come from the site's own copies. | [`SecurityHeaders`](../app/Http/Middleware/SecurityHeaders.php), [`bootstrap/app.php`](../bootstrap/app.php). Tests: [`OwnPicturesTest`](../tests/Feature/Pictures/OwnPicturesTest.php) "lets browsers load pictures from its own bucket and from Discord, and no longer from RSI", [`TooManyRequestsTest`](../tests/Feature/Hosting/TooManyRequestsTest.php). [`scripts/smoke.sh`](../scripts/smoke.sh) checks the headers of the built image in CI and of the live site after every deploy. |
 | 10. Signing in shares little; reading shares nothing. | Socialite is asked for the scope `identify` only, and the account stores three fields from it. A session starts only when there is something to remember. | [`DiscordSignInController`](../app/Http/Controllers/DiscordSignInController.php), [`User`](../app/Models/User.php), [`StartSessionWhenNeeded`](../app/Http/Middleware/StartSessionWhenNeeded.php). Tests: [`DiscordSignInTest`](../tests/Feature/Account/DiscordSignInTest.php) "asks Discord for the public profile and nothing else", [`SessionWhenNeededTest`](../tests/Feature/Hosting/SessionWhenNeededTest.php) "sets no cookie for a visitor who is not signed in"; `smoke.sh`. |
 | 11. You can undo what you started. | Disconnecting deletes the token; deleting the account deletes tokens, links, sessions, feedback and channels in one transaction and keeps only a random number on the reports; during a ban it keeps what the ban needs, and a daily job deletes that when the ban is over. | [`AccountController`](../app/Http/Controllers/AccountController.php), [`AccountRemoval`](../app/Services/AccountRemoval.php), [`SessionController`](../app/Http/Controllers/Api/SessionController.php), `Disconnect` in [`internal/engine/account.go`](../windows-app/internal/engine/account.go). Tests: [`AccountTest`](../tests/Feature/Account/AccountTest.php) "disconnects an app", "does not disconnect an app of somebody else", "deletes the account but not the history"; [`BanTest`](../tests/Feature/BanTest.php) "outlives the account when its owner deletes it, with nothing about the person but what it needs"; [`SessionTest`](../tests/Feature/Api/SessionTest.php) "disconnects only the app that asks". |
-| 12. Kills go to Discord only where their player chose. | A channel is added only by the answer to a choice that this session and this account asked for; only a kill that the player's own app has just reported as theirs is posted; the secret half of the webhook is encrypted, hidden from every page and left out of every error. | [`ChannelPicker`](../app/Services/Discord/ChannelPicker.php), [`ChosenChannel`](../app/Services/Discord/ChosenChannel.php), [`KillAnnouncer`](../app/Services/Discord/KillAnnouncer.php), `isTheirNewKill` in [`KillIngestor`](../app/Services/Kills/KillIngestor.php), [`DiscordChannel`](../app/Models/DiscordChannel.php), [`DiscordApi`](../app/Services/Discord/DiscordApi.php). Tests: [`PostKillsTest`](../tests/Feature/Discord/PostKillsTest.php) "posts a new kill in every channel its pilot has chosen, and in nobody else's", "posts only what the killer's own app says". |
+| 12. Kills go to Discord only where their player chose. | A channel is added only by the answer to a choice that this session and this account asked for, or when the signed-in player agrees to an invitation; whether a guest is still one is looked up again before each message; only a kill that the player's own app has just reported as theirs is posted; the secret half of the webhook is encrypted, hidden from every page and left out of every error. | [`ChannelPicker`](../app/Services/Discord/ChannelPicker.php), [`ChosenChannel`](../app/Services/Discord/ChosenChannel.php), [`Invitations`](../app/Services/Discord/Invitations.php), [`KillAnnouncer`](../app/Services/Discord/KillAnnouncer.php), `isTheirNewKill` in [`KillIngestor`](../app/Services/Kills/KillIngestor.php), [`DiscordChannel`](../app/Models/DiscordChannel.php), [`DiscordApi`](../app/Services/Discord/DiscordApi.php). Tests: [`PostKillsTest`](../tests/Feature/Discord/PostKillsTest.php) "posts a new kill in every channel its pilot has chosen, and in nobody else's", "posts only what the killer's own app says"; [`InvitationTest`](../tests/Feature/Discord/InvitationTest.php) "lets nobody join who has no use for it or no room, and says why", "no longer posts the kills of a guest who left while the message waited", "sends a guest away for good: the link they came with ends too". |
 
 How the evidence stays current:
 

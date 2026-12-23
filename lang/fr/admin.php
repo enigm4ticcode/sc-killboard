@@ -172,6 +172,8 @@ return [
     'did.channel.removed_kills' => 'Salon Discord pour les kills retiré',
     'did.channel.removed_feedback' => 'Salon Discord pour les retours retiré',
     'did.channel.removed_log' => 'Salon Discord pour le journal retiré',
+    'did.channel.joined' => 'A rejoint le salon Discord du compte {number}',
+    'did.channel.left' => 'N’est plus dans le salon Discord du compte {number}',
 
     'notice.banned' => 'Le compte de {name} est banni.',
     'notice.pages_follow' => 'Les pages du killboard se mettent à jour en quelques minutes.',

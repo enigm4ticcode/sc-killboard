@@ -164,6 +164,8 @@ return [
     'did.channel.removed_kills' => '已移除發布擊殺的 Discord 頻道',
     'did.channel.removed_feedback' => '已移除發布意見回饋的 Discord 頻道',
     'did.channel.removed_log' => '已移除發布日誌的 Discord 頻道',
+    'did.channel.joined' => '已加入帳號 {number} 的 Discord 頻道',
+    'did.channel.left' => '已離開帳號 {number} 的 Discord 頻道',
 
     'notice.banned' => '{name} 已被停權。',
     'notice.pages_follow' => '網站上的頁面會在幾分鐘內更新。',

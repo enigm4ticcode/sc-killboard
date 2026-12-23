@@ -7,11 +7,22 @@ import { computed } from 'vue';
  * it then names no address as its own and asks to be left out of search results. A page that is told from others by
  * its query, such as the second leaderboard, says its address itself in `path`.
  */
-const props = defineProps<{ title?: string; description?: string; image?: string | null; noindex?: boolean; path?: string }>();
+const props = defineProps<{
+    title?: string;
+    description?: string;
+    image?: string | null;
+    noindex?: boolean;
+    path?: string;
+    /** For a page about one kill, pilot or organization: a link to it, pasted in a chat, becomes a small card with the picture at its side. */
+    card?: boolean;
+    /** What such a card says, when it is not the description. */
+    cardText?: string;
+}>();
 const page = usePage();
 // Without the query and without a slash at the end: "/kills/" shows the page of "/kills" and names that address.
 const url = computed(() => page.props.appUrl + (props.path ?? page.url.split('?')[0].replace(/(.)\/+$/, '$1')));
-const picture = computed(() => page.props.appUrl + (props.image ?? '/share.png'));
+// Pilots' and organizations' pictures have a whole address already: they are kept elsewhere.
+const picture = computed(() => new URL(props.image ?? (props.card ? '/icon-512.png' : '/share.png'), page.props.appUrl).href);
 </script>
 
 <template>
@@ -22,9 +33,9 @@ const picture = computed(() => page.props.appUrl + (props.image ?? '/share.png')
         <meta head-key="og:type" property="og:type" content="website" />
         <meta head-key="og:site_name" property="og:site_name" content="SC Killboard" />
         <meta head-key="og:title" property="og:title" :content="title ?? 'SC Killboard'" />
-        <meta v-if="description" head-key="og:description" property="og:description" :content="description" />
+        <meta v-if="cardText ?? description" head-key="og:description" property="og:description" :content="cardText ?? description" />
         <meta v-if="!noindex" head-key="og:url" property="og:url" :content="url" />
         <meta head-key="og:image" property="og:image" :content="picture" />
-        <meta head-key="twitter:card" name="twitter:card" content="summary_large_image" />
+        <meta head-key="twitter:card" name="twitter:card" :content="card ? 'summary' : 'summary_large_image'" />
     </Head>
 </template>

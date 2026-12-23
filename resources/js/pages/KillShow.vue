@@ -10,6 +10,7 @@ import LongName from '@/components/LongName.vue';
 import PageHead from '@/components/PageHead.vue';
 import Portrait from '@/components/Portrait.vue';
 import RichText from '@/components/RichText.vue';
+import RsiLink from '@/components/RsiLink.vue';
 import ShipPicture from '@/components/ShipPicture.vue';
 import { useCopy } from '@/composables/useCopy';
 import { fitWidth, twoLines } from '@/composables/useFit';
@@ -20,7 +21,7 @@ import type { Kill, Pilot, Ship } from '@/types/models';
 const props = defineProps<{ kill: Kill; alsoToday: Kill[] }>();
 const page = usePage();
 const { t, n } = useText();
-const { exact, ago, day } = useTime();
+const { exact, ago, day, serverTime } = useTime();
 
 const names = computed(() => ({
     killer: props.kill.killer?.name ?? t('pilot.unknown'),
@@ -30,12 +31,25 @@ const names = computed(() => ({
 const title = computed(() => t(props.kill.victim ? 'kill.title' : 'kill.sentence_unknown', names.value));
 // For search engines and link previews: who, whose ship, where and on which day. The sentence is told in full here;
 // the title is a short form of it in some languages, with the victim in brackets.
-const description = computed(() => {
+const description = computed(() =>
+    t('head.kill.description', { sentence: t(props.kill.victim ? 'kill.sentence' : 'kill.sentence_unknown', names.value), where: whereAndWhen(day(props.kill.destroyedAt)) }),
+);
+function whereAndWhen(date: string): string {
     const { place, system } = props.kill;
     const known = place && system && place !== system ? 'near_in' : place ? 'near' : system ? 'in' : 'unknown';
-    const where = t(`head.kill.where.${known}`, { place: place ?? '', system: system ?? '', date: day(props.kill.destroyedAt) });
 
-    return t('head.kill.description', { sentence: t(props.kill.victim ? 'kill.sentence' : 'kill.sentence_unknown', names.value), where });
+    return t(`head.kill.where.${known}`, { place: place ?? '', system: system ?? '', date });
+}
+// The card a link to this page becomes in a chat: its title says who destroyed what, and this the rest.
+const cardText = computed(() => {
+    const who = (pilot: Pilot | null, ship: Ship | null) =>
+        [pilot?.name ?? t('pilot.unknown'), pilot?.organization?.name, ship?.name].filter(Boolean).join(' | ');
+
+    return [
+        t('head.kill.killer', { who: who(props.kill.killer, props.kill.killerShip) }),
+        t('head.kill.victim', { who: who(props.kill.victim, props.kill.ship) }),
+        whereAndWhen(serverTime(props.kill.destroyedAt)),
+    ].join('\n');
 });
 const KNOWN = ['Combat', 'SelfDestruct', 'Collision', 'Ejection'];
 const how = computed(() => (KNOWN.includes(props.kill.reason) ? t(`reason.${props.kill.reason}`) : null));
@@ -72,7 +86,7 @@ const { state: copyState, copy } = useCopy();
 </script>
 
 <template>
-    <PageHead :title="title" :description="description" :image="kill.ship.image?.large" />
+    <PageHead :title="title" :description="description" :image="kill.ship.image?.large" card :card-text="cardText" />
     <article>
         <KillScene :ship="kill.ship">
             <h1 class="sentence @container text-[clamp(1.625rem,2.9vw,2.25rem)] leading-[1.2] font-medium [--cap:1.3em] md:py-12 [&_.display]:leading-none [&_.display]:font-bold">
@@ -108,7 +122,11 @@ const { state: copyState, copy } = useCopy();
                                     ></RichText
                                 >
                             </p>
-                            <Link v-if="pilot?.organization" :href="pilot.organization.url" class="link wrap-anywhere">{{ pilot.organization.name }}</Link>
+                            <p v-if="pilot?.organization" class="flex items-baseline gap-x-2">
+                                <Link :href="pilot.organization.url" class="link wrap-anywhere">{{ pilot.organization.name }}</Link>
+                                <RsiLink :organization="pilot.organization" short />
+                            </p>
+                            <RsiLink v-if="pilot" :pilot="pilot.name" class="mt-1 inline-block" />
                             <p v-if="!pilot" class="mt-1 max-w-[34rem]">{{ t('kill.unknown_victim_note') }}</p>
                         </div>
                         <ShipPicture v-if="ship" :ship="ship" class="cut hidden h-20 w-36 shrink-0 lg:block" />
