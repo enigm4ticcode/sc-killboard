@@ -4,12 +4,13 @@ import { computed } from 'vue';
 import AdminHead from '@/components/AdminHead.vue';
 import AdminKills from '@/components/AdminKills.vue';
 import AdminLog from '@/components/AdminLog.vue';
+import AdminProtection from '@/components/AdminProtection.vue';
 import ConfirmButton from '@/components/ConfirmButton.vue';
 import RichText from '@/components/RichText.vue';
 import TimeAgo from '@/components/TimeAgo.vue';
 import { useText } from '@/composables/useText';
 import { useTime } from '@/composables/useTime';
-import type { AdminAccount, AdminPilot, Agreement, JudgedKill, LogLine } from '@/types/admin';
+import type { AdminAccount, AdminPilot, AdminProtection as Protection, Agreement, JudgedKill, LogLine } from '@/types/admin';
 import type { ConnectedApp } from '@/types/models';
 
 const props = defineProps<{
@@ -17,6 +18,11 @@ const props = defineProps<{
     account: AdminAccount;
     /** How long a ban can last. */
     lengths: string[];
+    protection: Protection | null;
+    /** How much later the kills of a protected player can appear, and how long that can last. */
+    delays: string[];
+    protectionLengths: string[];
+    withoutNumber: string[];
     pilots: AdminPilot[];
     apps: ConnectedApp[];
     /** When they agreed to which terms of use, newest first. */
@@ -101,7 +107,7 @@ const length = computed(() => ({ name: 'length', text: t('admin.ban.length'), op
                         :yes="t('admin.ban.change_yes')"
                         :address="`${address}/ban`"
                         method="post"
-                        :choice="length"
+                        :choices="[length]"
                     />
                 </template>
                 <ConfirmButton
@@ -111,7 +117,7 @@ const length = computed(() => ({ name: 'length', text: t('admin.ban.length'), op
                     :yes="t('admin.ban.yes')"
                     :address="`${address}/ban`"
                     method="post"
-                    :choice="length"
+                    :choices="[length]"
                     :option="isFull && reports ? { name: 'remove', text: `${t('admin.ban.also_remove', { count: number(reports) })} ${gone}` } : null"
                 />
             </div>
@@ -144,6 +150,16 @@ const length = computed(() => ({ name: 'length', text: t('admin.ban.length'), op
                 :address="`${address}/reports`"
             />
         </section>
+        <AdminProtection
+            v-if="isFull && account.number !== null && !account.isClosed"
+            :name="name"
+            :address="`${address}/protection`"
+            :protection="protection"
+            :delays="delays"
+            :lengths="protectionLengths"
+            :has-pilots="pilots.length > 0"
+            :without-number="withoutNumber"
+        />
         <section v-if="isFull && account.number !== null && account.role !== 'full' && !account.ban" class="panel">
             <h2 class="mb-2">{{ t('admin.sub.title') }}</h2>
             <p class="mb-4 text-ink-2">{{ t('admin.sub.text') }}</p>

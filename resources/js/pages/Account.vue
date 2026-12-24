@@ -8,15 +8,19 @@ import LongName from '@/components/LongName.vue';
 import TimeAgo from '@/components/TimeAgo.vue';
 import { forgetDraft } from '@/composables/useDraft';
 import { useText } from '@/composables/useText';
+import { useTime } from '@/composables/useTime';
 import type { ConnectedApp, DiscordChannel, EndedChannel, JoinedChannel, Score } from '@/types/models';
 
 defineProps<{
+    /** That their kills and losses appear later, and until when that lasts: "{time}" in the text. */
+    protection: { text: string; until: string } | null;
     pilots: { name: string; url: string; verified: boolean; kills: Score }[];
     apps: ConnectedApp[];
     discord: { isSetUp: boolean; channels: DiscordChannel[]; joined: JoinedChannel[]; ended: EndedChannel[]; most: number };
 }>();
 const page = usePage();
 const { t, n } = useText();
+const { moment } = useTime();
 const panels = ref<HTMLElement | null>(null);
 const confirming = ref<string | null>(null);
 /** While one of the red buttons is at work, a second press does nothing. */
@@ -79,6 +83,7 @@ function deleteAccount(): void {
                 </li>
             </ul>
             <p v-else class="text-ink-2">{{ t('account.no_pilots') }}</p>
+            <p v-if="protection" class="mt-4 border-t border-seam pt-4" data-allow-mismatch>{{ protection.text.replace('{time}', moment(protection.until)) }}</p>
             <ConfirmedNote v-if="pilots.length" class="mt-4 border-t border-seam pt-4" />
         </section>
         <section class="panel">

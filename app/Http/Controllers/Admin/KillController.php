@@ -8,6 +8,7 @@ use App\Models\Kill;
 use App\Models\KillReport;
 use App\Services\Board;
 use App\Services\Kills\Moderation;
+use App\Services\Kills\Protections;
 use App\Services\Kills\ReportingAccount;
 use App\Support\AdminText;
 use App\Support\Present;
@@ -20,16 +21,19 @@ use Inertia\Response;
  */
 class KillController extends AdminController
 {
-    public function show(Request $request, string $kill): Response
+    public function show(Request $request, string $kill, Protections $protections): Response
     {
         $found = Kill::query()->with([...Board::KILL_RELATIONS, 'reports.user'])->findOrFail(self::number($kill));
+        $isOffTheBoard = $found->standing === KillStanding::AtControls;
+        $heldUntil = $isOffTheBoard ? null : $protections->heldUntil($found);
         $hasPage = Kill::query()->onTheBoard()->whereKey($found->id)->exists();
 
         return $this->page('Kill', [
             'kill' => Present::kill($found),
             'why' => AccountController::why($found),
             'hasPage' => $hasPage,
-            'isHidden' => ! $hasPage && $found->standing !== KillStanding::AtControls,
+            'isHidden' => ! $hasPage && ! $isOffTheBoard && $heldUntil === null,
+            'heldUntil' => $heldUntil?->toJSON(),
             'from' => self::accountBefore($request)?->key(),
             'reports' => $found->reports->sortBy('id')->values()->map(fn (KillReport $report): array => [
                 'id' => $report->id,

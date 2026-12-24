@@ -533,6 +533,7 @@ return [
     'how.counts' => 'Was als Abschuss zählt',
     'how.counts_1' => 'Ein Abschuss wird aufgezeichnet, wenn das Spiel dir das Schiff eines anderen Spielers gutschreibt. Das gilt auch, wenn an Bord jemand die Selbstzerstörung auslöst, um dir zu entkommen. Computergesteuerte Schiffe und Arena Commander werden nicht aufgezeichnet. Ein Schiff, das sein Pilot ohne Beschuss selbst sprengt oder zu Bruch fliegt, auch nicht.',
     'how.counts_2' => 'Aufgezeichnet werden nur Schiffsabschüsse. Wer einen Kampf zu Fuß gewonnen hat, verrät Star Citizen niemandem mehr.',
+    'how.counts_3' => 'Es kann eine Weile dauern, bis ein Abschuss hier erscheint.',
 
     'legal.title' => 'Rechtliches und Datenschutz',
     'legal.updated' => 'Zuletzt aktualisiert: 24. Dezember 2026',

@@ -677,6 +677,18 @@ class Board
     }
 
     /**
+     * Shows to the next visitor that these kills have left the board or are back, because they are held or no longer are.
+     *
+     * @param  iterable<Kill>  $kills
+     */
+    public function refreshHeld(iterable $kills): void
+    {
+        $this->refresh($kills, killsAreGone: true);
+        // A place can be on the board with these kills only.
+        $this->sitemap->refresh();
+    }
+
+    /**
      * The first page of the feed, and what tells it from the page it was before. The number of reports is left out of
      * that, because the page does not show it: every bystander's report would have all open boards ask again.
      *

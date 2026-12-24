@@ -5,10 +5,12 @@ import AdminKills from '@/components/AdminKills.vue';
 import ConfirmButton from '@/components/ConfirmButton.vue';
 import TimeAgo from '@/components/TimeAgo.vue';
 import { useText } from '@/composables/useText';
+import { useTime } from '@/composables/useTime';
 import type { KillSource } from '@/types/admin';
 import type { Kill } from '@/types/models';
 
 const { t } = useText();
+const { moment } = useTime();
 defineProps<{
     isFull: boolean;
     kill: Kill;
@@ -17,6 +19,8 @@ defineProps<{
     hasPage: boolean;
     /** It has none because its pilot is banned. */
     isHidden: boolean;
+    /** It has none yet, because a protected player is part of it. */
+    heldUntil: string | null;
     /** The account whose page led here, to go back to when the kill is gone. */
     from: string | null;
     reports: KillSource[];
@@ -30,6 +34,7 @@ defineProps<{
             <AdminKills :kills="[{ kill, why }]" />
             <p v-if="hasPage" class="mt-2"><Link :href="kill.url" class="link">{{ t('admin.kill.see') }}</Link></p>
             <p v-else-if="isHidden" class="mt-2">{{ t('admin.kill.hidden') }}</p>
+            <p v-else-if="heldUntil" class="mt-2" data-allow-mismatch>{{ t('admin.kill.held', { time: moment(heldUntil) }) }}</p>
             <ConfirmButton
                 v-if="isFull"
                 class="mt-5"

@@ -534,6 +534,7 @@ return [
     'how.counts' => 'What counts as a kill',
     'how.counts_1' => 'A kill is recorded when the game credits you with another player’s ship, even if they self-destruct to get away. Computer-controlled ships and Arena Commander aren’t recorded. Neither is a ship its own pilot crashes or blows up when nobody shot it.',
     'how.counts_2' => 'Only ship kills are recorded. Star Citizen no longer tells anyone who won a fight on foot.',
+    'how.counts_3' => 'It can take a while until a kill appears here.',
 
     'legal.title' => 'Legal and privacy',
     'legal.updated' => 'Last updated: December 24, 2026',

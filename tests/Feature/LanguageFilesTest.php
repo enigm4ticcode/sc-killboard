@@ -3,6 +3,7 @@
 use App\Enums\AdminRole;
 use App\Enums\BanLength;
 use App\Enums\FeedbackKind;
+use App\Enums\HoldDelay;
 use App\Services\Terms;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\File;
@@ -173,12 +174,13 @@ it('has every text the admin pages ask for', function () {
     // Keys whose end the page puts together, and every end they can have.
     $ends = [
         'account.' => array_column(AdminRole::cases(), 'value'),
+        'delay.' => array_column(HoldDelay::cases(), 'value'),
         'feedback.' => array_column(FeedbackKind::cases(), 'value'),
         'length.' => array_column(BanLength::cases(), 'value'),
         'role.' => array_column(AdminRole::cases(), 'value'),
-        'users.' => ['all', 'suspicious', 'banned', 'admins'],
+        'users.' => ['all', 'suspicious', 'banned', 'protected', 'admins'],
         'users.missing_' => ['feedback', 'log', 'both'],
-        'users.none_' => ['all', 'suspicious', 'banned', 'admins'],
+        'users.none_' => ['all', 'suspicious', 'banned', 'protected', 'admins'],
     ];
     preg_match_all('/([\'"`])admin\.([\w.]+)\1/', $code, $whole);
     preg_match_all('/`admin\.([\w.]+)\$\{/', $code, $begun);

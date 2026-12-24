@@ -30,6 +30,7 @@ class AccountRemoval
             $user->tokens()->delete();
             $this->channels->removeAllOf($user);
             $user->feedback()->delete();
+            $user->protection()->delete();
             Terms::closeAccount($user);
             AppLink::query()->whereBelongsTo($user)->delete();
             DB::table(config('session.table'))->where('user_id', $user->id)->delete();

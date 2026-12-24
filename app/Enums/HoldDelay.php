@@ -6,7 +6,7 @@ use Carbon\CarbonImmutable;
 
 /**
  * How much later the kills of a protected player appear, as an admin chooses it. The words for it are in
- * lang/<locale>/site.php under "delay.".
+ * lang/<locale>/admin.php under "delay.".
  */
 enum HoldDelay: string
 {

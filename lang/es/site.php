@@ -538,6 +538,7 @@ return [
     'how.counts' => 'Qué cuenta como derribo',
     'how.counts_1' => 'Un derribo se registra cuando el juego te atribuye la destrucción de la nave de otra persona, aunque esa persona active la autodestrucción para escapar. Las naves controladas por la IA y Arena Commander no se registran. Tampoco se registra una nave que su propio piloto estrella o autodestruye sin que nadie le haya disparado.',
     'how.counts_2' => 'Solo se registran derribos de naves. Star Citizen ya no informa a nadie de quién gana un combate a pie.',
+    'how.counts_3' => 'Un derribo puede tardar un tiempo en aparecer aquí.',
 
     'legal.title' => 'Aviso legal y privacidad',
     'legal.updated' => 'Última actualización: 24 de diciembre de 2026',
