@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -311,6 +312,14 @@ func (e *Engine) answered(sent []api.Report, results []api.Result, err error) {
 	)
 	pilot := sent[0].Pilot.Name
 	tooOld := false
+	e.sendingFailed = err != nil
+	for _, report := range sent {
+		if err != nil {
+			e.unsent[report.Kill.Key] = true
+		} else {
+			delete(e.unsent, report.Kill.Key)
+		}
+	}
 	switch {
 	case errors.Is(err, errStillForced): // nothing was sent
 	case err == nil:
@@ -319,7 +328,16 @@ func (e *Engine) answered(sent []api.Report, results []api.Result, err error) {
 			e.nameTaken = nil
 		}
 		for _, result := range results {
-			if kill, fresh := e.settleKill(result); fresh && e.settings.Notifications {
+			about := slices.IndexFunc(sent, func(report api.Report) bool { return report.Kill.Key == result.Key })
+			if about < 0 {
+				continue
+			}
+			if !result.Final() {
+				e.held[result.Key] = true
+				continue
+			}
+			delete(e.held, result.Key)
+			if kill, fresh := e.listKill(sent[about], result); fresh && e.settings.Notifications {
 				news = append(news, kill)
 			}
 		}
@@ -350,30 +368,15 @@ func (e *Engine) answered(sent []api.Report, results []api.Result, err error) {
 	}
 }
 
-// settleKill writes the site's answer on the list. fresh is true for news about the pilot. e.mu is held.
-func (e *Engine) settleKill(result api.Result) (kill Kill, fresh bool) {
-	for i := range e.kills {
-		if e.kills[i].Key != result.Key {
-			continue
-		}
-		e.kills[i].Status, e.kills[i].URL, e.kills[i].Message = result.Status, result.KillURL, result.Message
-		kill = e.kills[i]
-		accepted := kill.Status == api.StatusRecorded || kill.Status == api.StatusConfirmed
-		about := kill.Role == api.RoleKiller || kill.Role == api.RoleVictim
-
-		return kill, accepted && about && time.Since(kill.At) < newsAge
-	}
-
-	return Kill{}, false
-}
-
 // givenUp says on the list that kills are too old for the site.
-func (e *Engine) givenUp(keys []string) {
-	e.log.Warn("kills were too old to be sent any more", "count", len(keys))
+func (e *Engine) givenUp(old []api.Report) {
+	e.log.Warn("kills were too old to be sent any more", "count", len(old))
 
 	e.mu.Lock()
-	for _, key := range keys {
-		e.settleKill(api.Result{Key: key, Status: api.StatusIgnored, Message: e.options.TooOld()})
+	for _, report := range old {
+		delete(e.held, report.Kill.Key)
+		delete(e.unsent, report.Kill.Key)
+		e.listKill(report, api.Result{Status: api.StatusIgnored, Message: e.options.TooOld()})
 	}
 	e.mu.Unlock()
 	e.change()

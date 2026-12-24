@@ -161,6 +161,7 @@
 
     "kills.title": "Últimos derribos",
     "kills.empty": "Tu próximo derribo aparecerá aquí.",
+    "kills.waiting": "Pendientes de envío: {count}",
     "kills.website": "Mis derribos en el sitio web",
     "kill.killer": "Derribo",
     "kill.killer_text": "Derribada por ti",
@@ -168,7 +169,6 @@
     "kill.victim_text": "Derribada por {killer}",
     "kill.witness": "Visto",
     "kill.witness_text": "Derribada por {killer}",
-    "kill.waiting": "Pendiente de envío",
     "kill.ignored": "No cuenta",
     "kill.ignored_why": "No cuenta. {message}",
     "kill.too_old": "Ocurrió hace demasiado tiempo.",

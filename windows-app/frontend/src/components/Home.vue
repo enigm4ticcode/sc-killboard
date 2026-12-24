@@ -58,8 +58,9 @@ const note = computed(() => {
 
     <section class="block">
         <h2>{{ t('kills.title') }}</h2>
+        <p v-if="state.waiting" class="second" role="status">{{ t('kills.waiting', { count: String(state.waiting) }) }}</p>
         <ul v-if="state.kills.length" class="kills"><KillRow v-for="kill in state.kills" :key="kill.key" :kill="kill" /></ul>
-        <p v-else class="second">{{ t('kills.empty') }}</p>
+        <p v-else-if="!state.waiting" class="second">{{ t('kills.empty') }}</p>
         <button v-if="state.account.killsUrl" type="button" class="quiet wide" @click="run('OpenPage', 'kills')">{{ t('kills.website') }}</button>
     </section>
 </template>

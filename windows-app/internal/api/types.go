@@ -102,6 +102,10 @@ const (
 	StatusIgnored   = "ignored"
 )
 
+// StatusHeld is no final answer: the site has the kill, and shows it to everybody later. The app shows nothing of it
+// until then, and says nothing about it. It asks again like for a kill the site has said nothing about.
+const StatusHeld = "held"
+
 // Result is the site's answer about one kill.
 type Result struct {
 	Key     string `json:"key"`

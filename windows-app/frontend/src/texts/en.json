@@ -162,6 +162,7 @@
 
     "kills.title": "Last kills",
     "kills.empty": "Your next kill appears here.",
+    "kills.waiting": "Waiting to be sent: {count}",
     "kills.website": "My kills on the website",
     "kill.killer": "Kill",
     "kill.killer_text": "Destroyed by you",
@@ -169,7 +170,6 @@
     "kill.victim_text": "Destroyed by {killer}",
     "kill.witness": "Seen",
     "kill.witness_text": "Destroyed by {killer}",
-    "kill.waiting": "Waiting to be sent",
     "kill.ignored": "Not counted",
     "kill.ignored_why": "Not counted. {message}",
     "kill.too_old": "This happened too long ago.",

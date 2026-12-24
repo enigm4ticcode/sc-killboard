@@ -161,6 +161,7 @@
 
     "kills.title": "Derniers kills",
     "kills.empty": "Ton prochain kill apparaîtra ici.",
+    "kills.waiting": "En attente d’envoi : {count}",
     "kills.website": "Mes kills sur le site",
     "kill.killer": "Kill",
     "kill.killer_text": "Détruit par toi",
@@ -168,7 +169,6 @@
     "kill.victim_text": "Détruit par {killer}",
     "kill.witness": "Vu",
     "kill.witness_text": "Détruit par {killer}",
-    "kill.waiting": "En attente d’envoi",
     "kill.ignored": "Non compté",
     "kill.ignored_why": "Non compté. {message}",
     "kill.too_old": "C’était il y a trop longtemps.",

@@ -38,6 +38,7 @@ type board struct {
 	approved bool
 	expired  bool
 	logOnly  bool                             // the site has switched telemetry off for everybody
+	held     bool                             // the site has the kills it is sent, and shows them later
 	ban      map[string]any                   // the ban on the account; nil when there is none
 	refuse   func(w http.ResponseWriter) bool // answers /kills instead of the board when it returns true
 	newest   map[string]any                   // the answer about the versions; nil answers 503
@@ -133,6 +134,10 @@ func newBoard(t *testing.T) *board {
 				status = api.StatusDuplicate
 			}
 			b.kills[kill.Key] = kill
+			if b.held {
+				results = append(results, map[string]any{"key": kill.Key, "status": api.StatusHeld, "kill_url": nil, "message": nil})
+				continue
+			}
 			if kill.AtControls {
 				// As the site answers for what it keeps off the board.
 				results = append(results, map[string]any{"key": kill.Key, "status": api.StatusIgnored, "kill_url": nil, "message": "The pilot credited with this ship had just been at its controls, so it is not on the board."})
@@ -270,17 +275,9 @@ func (p *pc) untilProblem(t *testing.T, code string) Status {
 	})
 }
 
-// allSent tells whether the site has answered for every kill found. A kill is listed a moment before it is queued,
-// so an empty queue alone can come too early.
-func allSent(s Status) bool {
-	for _, kill := range s.Kills {
-		if kill.Status == KillWaiting {
-			return false
-		}
-	}
-
-	return s.Waiting == 0
-}
+// allSent tells whether nothing is known to wait. A kill is listed with the site's answer, so whoever wants to be sure
+// that a kill was sent looks for it on the list as well.
+func allSent(s Status) bool { return s.Waiting == 0 }
 
 func install(t *testing.T, p *pc, channel string) string {
 	t.Helper()
@@ -406,11 +403,13 @@ func TestKillsWaitForTheConnectionAndSurviveARestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.start(t, b, nil)
-	if status := p.Status(); status.Waiting != 1 || len(status.Kills) != 1 || status.Kills[0].Status != KillWaiting {
-		t.Fatalf("after the restart: %+v", status)
+	if status := p.until(t, "one waiting kill after the restart", func(s Status) bool { return s.Waiting == 1 }); len(status.Kills) != 0 {
+		t.Fatalf("listed before the site has it: %+v", status.Kills)
 	}
 	p.connect(t, b)
-	p.until(t, "sent", func(s Status) bool { return s.Waiting == 0 && s.Kills[0].Status == api.StatusRecorded })
+	p.until(t, "sent", func(s Status) bool {
+		return s.Waiting == 0 && len(s.Kills) == 1 && s.Kills[0].Status == api.StatusRecorded
+	})
 	p.Stop()
 
 	// The connection is remembered, and nothing is sent twice.
@@ -436,8 +435,8 @@ func TestAShipBlownUpFromItsOwnControlsIsSentAndShownNowhere(t *testing.T) {
 	// Both wait for the connection, and only the kill is a kill.
 	onlyTheKill := func(s Status) bool { return len(s.Kills) == 1 && s.Kills[0].ShipClass == "RSI_Mantis" }
 	status := p.until(t, "the kill", func(s Status) bool { return s.Waiting > 0 && s.Problem != nil && s.Problem.Code == ProblemNotConnected })
-	if status.Waiting != 1 || !onlyTheKill(status) {
-		t.Fatalf("%d waiting, listed %+v", status.Waiting, status.Kills)
+	if status.Waiting != 1 {
+		t.Fatalf("%d waiting", status.Waiting)
 	}
 	p.Stop()
 
@@ -446,15 +445,11 @@ func TestAShipBlownUpFromItsOwnControlsIsSentAndShownNowhere(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.start(t, b, nil)
-	if status := p.Status(); status.Waiting != 1 || !onlyTheKill(status) {
-		t.Fatalf("after the restart: %d waiting, listed %+v", status.Waiting, status.Kills)
-	}
+	p.until(t, "one waits after the restart", func(s Status) bool { return s.Waiting == 1 })
 
 	p.connect(t, b)
-	status = p.until(t, "both sent", func(s Status) bool {
-		return len(b.recorded()) == 2 && s.Waiting == 0 && s.Kills[0].Status != KillWaiting
-	})
-	if !onlyTheKill(status) || status.Kills[0].Status != api.StatusRecorded {
+	status = p.until(t, "both sent", func(s Status) bool { return len(p.queue.Waiting()) == 0 && onlyTheKill(s) })
+	if status.Kills[0].Status != api.StatusRecorded || len(b.recorded()) != 2 {
 		t.Fatalf("listed %+v", status.Kills)
 	}
 	for _, sent := range b.recorded() {
@@ -487,8 +482,8 @@ func TestAKillLeftWaitingByAnOlderAppIsSentAsThePilotsOwnDoing(t *testing.T) {
 	// What an app that knew nothing of the controls made of this log: a kill, which could not be sent.
 	write(t, log, evening(fakegame.Version4, "sc-alpha-4.10.0")+blownUp)
 	signal(p.look)
-	if status := p.until(t, "the kill", func(s Status) bool { return s.Waiting > 0 }); len(status.Kills) != 1 || p.queue.Waiting()[0].Kill.AtControls {
-		t.Fatalf("listed %+v, waiting %+v", status.Kills, p.queue.Waiting())
+	if p.until(t, "the kill", func(s Status) bool { return s.Waiting > 0 }); p.queue.Waiting()[0].Kill.AtControls {
+		t.Fatalf("waiting %+v", p.queue.Waiting())
 	}
 	p.Stop()
 
@@ -499,10 +494,10 @@ func TestAKillLeftWaitingByAnOlderAppIsSentAsThePilotsOwnDoing(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.start(t, b, nil)
-	p.until(t, "no kill any more", func(s Status) bool { return s.Waiting == 0 && len(s.Kills) == 0 })
-	if left := p.queue.Waiting(); len(left) != 1 || !left[0].Kill.AtControls {
-		t.Fatalf("waiting to be sent: %+v", left)
-	}
+	p.until(t, "no kill any more", func(s Status) bool {
+		left := p.queue.Waiting()
+		return s.Waiting == 0 && len(left) == 1 && left[0].Kill.AtControls
+	})
 
 	p.connect(t, b)
 	status := p.until(t, "sent", func(Status) bool { return len(b.recorded()) == 1 && len(p.queue.Waiting()) == 0 })
@@ -1410,6 +1405,121 @@ func TestTheSitesChoiceAboutTelemetryOutlivesARestart(t *testing.T) {
 	}
 }
 
+func TestAKillIsListedWithTheAnswerOfTheSite(t *testing.T) {
+	b := newBoard(t)
+	p := startPC(t, b, nil)
+	p.connect(t, b)
+	log := install(t, p, "LIVE")
+	b.set(func() { b.refuse = func(w http.ResponseWriter) bool { reply(w, 503, nil); return true } })
+	write(t, log, evening(fakegame.Version4, "sc-alpha-4.10.0")+fakegame.Line(time.Now(), fakegame.Destroyed(victim("01"), fakegame.Maru.ID, "Combat", fakegame.Vex)))
+	signal(p.look)
+
+	if status := p.untilProblem(t, ProblemOffline); status.Waiting != 1 || len(status.Kills) != 0 {
+		t.Fatalf("%d waiting, listed %+v", status.Waiting, status.Kills)
+	}
+
+	b.set(func() { b.refuse = nil })
+	p.Retry()
+	status := p.until(t, "listed", func(s Status) bool { return len(s.Kills) == 1 })
+	if status.Waiting != 0 || status.Kills[0].Status != api.StatusRecorded || status.Kills[0].URL == "" {
+		t.Fatalf("%d waiting, listed %+v", status.Waiting, status.Kills)
+	}
+}
+
+func TestAHeldKillIsNowhereUntilTheSiteShowsIt(t *testing.T) {
+	for role, explosion := range map[string]string{
+		"killer": fakegame.Destroyed(victim("01"), fakegame.Maru.ID, "Combat", fakegame.Vex),
+		"victim": fakegame.Destroyed(victim("01"), fakegame.Vex.ID, "Combat", fakegame.Maru),
+	} {
+		t.Run(role, func(t *testing.T) {
+			b := newBoard(t)
+			b.set(func() { b.held, b.logOnly = true, true })
+			p := startPC(t, b, nil)
+			p.connect(t, b)
+			log := install(t, p, "LIVE")
+			write(t, log, evening(fakegame.Version4, "sc-alpha-4.10.0")+fakegame.Line(time.Now(), explosion))
+			signal(p.look)
+			asked := func(times int) func(Status) bool {
+				return func(Status) bool { return b.count("POST /api/app/v1/kills") >= times }
+			}
+			nothing := func(when string) {
+				t.Helper()
+				time.Sleep(5 * pollEvery)
+				if status := p.Status(); len(status.Kills) != 0 || status.Waiting != 0 || status.Problem != nil {
+					t.Fatalf("%s: %d waiting, listed %+v, problem %+v", when, status.Waiting, status.Kills, status.Problem)
+				}
+			}
+			p.until(t, "the site has it", asked(1))
+			nothing("held")
+			p.Retry()
+			p.until(t, "asked again", asked(2))
+			nothing("still held")
+
+			// It stays that way after a restart, and is no kill that waits while the site is away.
+			p.Stop()
+			p.start(t, b, nil)
+			p.until(t, "asked after the restart", asked(3))
+			nothing("after the restart")
+			b.set(func() { b.refuse = func(w http.ResponseWriter) bool { reply(w, 503, nil); return true } })
+			p.Retry()
+			p.until(t, "asked in vain", asked(4))
+			nothing("while the site is away")
+
+			b.set(func() { b.refuse, b.held = nil, false })
+			p.Retry()
+			status := p.until(t, "listed", func(s Status) bool { return len(s.Kills) == 1 })
+			if got := status.Kills[0]; got.Status != api.StatusDuplicate || got.URL != b.URL+"/kills/1" || string(got.Role) != role {
+				t.Fatalf("listed %+v", got)
+			}
+			if left := p.queue.Waiting(); len(left) != 0 {
+				t.Fatalf("still waiting: %+v", left)
+			}
+			p.mu.Lock()
+			defer p.mu.Unlock()
+			if len(p.news) != 0 {
+				t.Fatalf("notifications: %+v", p.news)
+			}
+		})
+	}
+}
+
+func TestAnAnswerDoesNotListWhatTurnedOutToBeThePilotsOwnDoing(t *testing.T) {
+	b := newBoard(t)
+	p := startPC(t, b, nil)
+	report := api.Report{Pilot: api.Pilot{Name: "Sample_Vex", GameID: fakegame.Vex.ID}, Kill: api.Kill{Key: "a", DestroyedAt: time.Now().Format(time.RFC3339), Killer: api.Pilot{Name: "Sample_Vex", GameID: fakegame.Vex.ID}}}
+	ownDoing := report
+	ownDoing.Kill.AtControls = true
+
+	// The report is on its way as a kill when the log says more about the ship.
+	p.Engine.mu.Lock()
+	p.noteControls([]api.Report{ownDoing})
+	p.Engine.mu.Unlock()
+	p.answered([]api.Report{report}, []api.Result{{Key: "a", Status: api.StatusRecorded}}, nil)
+
+	if status := p.Status(); len(status.Kills) != 0 {
+		t.Fatalf("listed %+v", status.Kills)
+	}
+}
+
+func TestAKillTheSiteRefusesWaitsWhileOthersAreSent(t *testing.T) {
+	p := startPC(t, newBoard(t), nil)
+	report := func(key string) api.Report {
+		return api.Report{Kill: api.Kill{Key: key, DestroyedAt: time.Now().Format(time.RFC3339)}}
+	}
+	if err := p.queue.Add(report("refused")); err != nil {
+		t.Fatal(err)
+	}
+	if got := p.Status().Waiting; got != 0 {
+		t.Fatalf("%d wait before the first try", got)
+	}
+	p.answered([]api.Report{report("refused")}, nil, &api.RefusedError{})
+	p.answered([]api.Report{report("taken")}, []api.Result{{Key: "taken", Status: api.StatusRecorded}}, nil)
+
+	if status := p.Status(); status.Waiting != 1 || len(status.Kills) != 1 || status.Kills[0].Key != "taken" {
+		t.Fatalf("%d waiting, listed %+v", status.Waiting, status.Kills)
+	}
+}
+
 func TestKillsTooOldForTheSiteDoNotWait(t *testing.T) {
 	b := newBoard(t)
 	p := startPC(t, b, nil)
@@ -1419,7 +1529,7 @@ func TestKillsTooOldForTheSiteDoNotWait(t *testing.T) {
 		fakegame.Line(long, fakegame.Destroyed(victim("1"), fakegame.Maru.ID, "Combat", fakegame.Vex)))
 	signal(p.look)
 
-	status := p.until(t, "the old kill", func(s Status) bool { return len(s.Kills) == 1 && s.Kills[0].Status != KillWaiting })
+	status := p.until(t, "the old kill", func(s Status) bool { return len(s.Kills) == 1 })
 	if status.Kills[0].Status != api.StatusIgnored || status.Kills[0].Message == "" || status.Waiting != 0 {
 		t.Fatalf("got %+v, %d waiting", status.Kills[0], status.Waiting)
 	}

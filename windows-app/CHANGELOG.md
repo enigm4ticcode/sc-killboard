@@ -10,6 +10,13 @@ numbers keep to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- A kill appears in the list, and as a notification, when the website shows it. That is nearly always within seconds, and
+  can take a while.
+- Kills that could not be sent yet, for example while the website cannot be reached, are counted in one line above the
+  list. Before, each of them had its own line.
+
 ## [0.8.1] - 2026-12-24
 
 ### Fixed

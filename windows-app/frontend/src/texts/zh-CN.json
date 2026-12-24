@@ -161,6 +161,7 @@
 
     "kills.title": "最近的击杀",
     "kills.empty": "你的下一次击杀会显示在这里。",
+    "kills.waiting": "等待发送：{count}",
     "kills.website": "在网站上查看我的击杀",
     "kill.killer": "击杀",
     "kill.killer_text": "被你击毁",
@@ -168,7 +169,6 @@
     "kill.victim_text": "被 {killer} 击毁",
     "kill.witness": "目击",
     "kill.witness_text": "被 {killer} 击毁",
-    "kill.waiting": "等待发送",
     "kill.ignored": "不计入",
     "kill.ignored_why": "不计入。{message}",
     "kill.too_old": "发生的时间太久远了。",

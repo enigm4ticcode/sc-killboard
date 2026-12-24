@@ -355,7 +355,11 @@ func TestGoodKillsAreSentSoonAfterTheSiteWasDown(t *testing.T) {
 func TestKillsTooOldForTheSiteAreGivenUp(t *testing.T) {
 	deliver(t, []func([]api.Report) ([]api.Result, error){failing(api.ErrUnauthorized)}, func(s *Sender, requests func() []string) {
 		var givenUp []string
-		s.OnGivenUp = func(keys []string) { givenUp = append(givenUp, keys...) }
+		s.OnGivenUp = func(old []api.Report) {
+			for _, report := range old {
+				givenUp = append(givenUp, report.Kill.Key)
+			}
+		}
 		old, recent := kill("a", 1), kill("a", 2)
 		old.Kill.DestroyedAt = time.Now().UTC().Format(time.RFC3339)
 		recent.Kill.DestroyedAt = time.Now().UTC().Add(5 * 24 * time.Hour).Format(time.RFC3339)

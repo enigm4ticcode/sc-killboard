@@ -223,7 +223,11 @@ type Engine struct {
 	telemetryAsked   time.Time // since when the telemetry is asked for and has not answered; zero while it is not
 	telemetryQuiet   bool      // telemetry that is not switched on did not answer: it is left alone until the game ends
 
-	kills          []Kill
+	kills          []Kill                   // those the site has answered about
+	held           map[string]bool          // keys of those the site has and shows later: nothing here tells of them
+	atControls     map[string]bool          // keys of ships that the pilot blew up from their own controls, which are no kills
+	unsent         map[string]bool          // keys of those that were sent in vain
+	sendingFailed  bool                     // the last try to send kills was in vain, so new ones wait as well
 	updateRequired *api.UpdateRequiredError // the site refused this version
 	nameTaken      *api.NameTakenError
 	nameTakenPilot string
@@ -295,6 +299,9 @@ func New(options Options) (*Engine, error) {
 		api:            client,
 		store:          secret.New(options.Folder, client.Host()),
 		queue:          waiting,
+		held:           map[string]bool{},
+		unsent:         map[string]bool{},
+		atControls:     map[string]bool{},
 		changed:        make(chan struct{}, 1),
 		look:           make(chan struct{}, 1),
 		refreshSession: make(chan struct{}, 1),
@@ -315,9 +322,6 @@ func New(options Options) (*Engine, error) {
 	}
 	if e.token, err = e.store.Load(); err != nil {
 		e.log.Error("the saved connection cannot be read", "error", err)
-	}
-	for _, report := range waiting.Waiting() {
-		e.listKill(report)
 	}
 
 	return e, nil
@@ -613,9 +617,7 @@ func (e *Engine) readLog(tailer *gamelog.Tailer, failures int) int {
 		}
 	}
 	reports := e.tracker.Flush()
-	for _, report := range reports {
-		e.listKill(report)
-	}
+	e.noteControls(reports)
 	waits := tailer.Waits()
 	news = news || len(reports) > 0 || e.logState != before || e.logWaits != waits
 	e.logWaits = waits
@@ -753,30 +755,45 @@ func (e *Engine) startTelemetry() context.CancelFunc {
 	}
 }
 
-// listKill puts a kill on the list of last kills, newest first. A ship the pilot blew up from its own controls is
-// sent like a kill, so that the site can keep it off the board, but it is none: it is never listed, and so the
-// site's answer about it changes nothing and announces nothing. One that is listed is taken off: it waited on disk as
-// a kill since an older version of the app found it. e.mu is held, or e is not shared yet.
-func (e *Engine) listKill(report api.Report) {
-	sameKill := func(k Kill) bool { return k.Key == report.Kill.Key }
-	if report.Kill.AtControls {
-		e.kills = slices.DeleteFunc(e.kills, sameKill)
-		return
+// noteControls remembers the ships the pilot blew up from their own controls. Such a ship is sent like a kill, so that
+// the site can keep it off the board, but it is none: it is never listed, and so the site's answer about it announces
+// nothing. One that is listed is taken off: the site was told of it before the log said more. e.mu is held.
+func (e *Engine) noteControls(reports []api.Report) {
+	for _, report := range reports {
+		if report.Kill.AtControls {
+			e.atControls[report.Kill.Key] = true
+			e.kills = slices.DeleteFunc(e.kills, func(k Kill) bool { return k.Key == report.Kill.Key })
+		}
 	}
-	if slices.ContainsFunc(e.kills, sameKill) {
-		return
+}
+
+// listKill puts a kill on the list of last kills, newest first, with the site's answer about it. Without an answer
+// nothing is listed: the site alone knows whether everybody may see the kill now. fresh is true for news about the
+// pilot. e.mu is held.
+func (e *Engine) listKill(report api.Report, answer api.Result) (kill Kill, fresh bool) {
+	if report.Kill.AtControls || e.atControls[report.Kill.Key] {
+		return Kill{}, false
 	}
 
 	at, _ := time.Parse(time.RFC3339, report.Kill.DestroyedAt)
-	e.kills = append(e.kills, Kill{
+	kill = Kill{
 		Key:         report.Kill.Key,
 		At:          at,
 		Role:        report.Role(),
 		ShipClass:   report.Kill.VehicleClass,
 		Killer:      report.Kill.Killer.Name,
 		Environment: report.Environment,
-		Status:      KillWaiting,
-	})
+		Status:      answer.Status,
+		URL:         answer.KillURL,
+		Message:     answer.Message,
+	}
+	e.kills = slices.DeleteFunc(e.kills, func(k Kill) bool { return k.Key == kill.Key })
+	e.kills = append(e.kills, kill)
 	slices.SortStableFunc(e.kills, func(a, b Kill) int { return b.At.Compare(a.At) })
 	e.kills = e.kills[:min(len(e.kills), maxKills)]
+
+	accepted := kill.Status == api.StatusRecorded || kill.Status == api.StatusConfirmed
+	about := kill.Role == api.RoleKiller || kill.Role == api.RoleVictim
+
+	return kill, accepted && about && time.Since(kill.At) < newsAge
 }

@@ -161,6 +161,7 @@
 
     "kills.title": "Последние фраги",
     "kills.empty": "Здесь появится ваш следующий фраг.",
+    "kills.waiting": "Ждут отправки: {count}",
     "kills.website": "Мои фраги на сайте",
     "kill.killer": "Фраг",
     "kill.killer_text": "Уничтожен вами",
@@ -168,7 +169,6 @@
     "kill.victim_text": "Уничтожен пилотом {killer}",
     "kill.witness": "На ваших глазах",
     "kill.witness_text": "Уничтожен пилотом {killer}",
-    "kill.waiting": "Ждёт отправки",
     "kill.ignored": "Не засчитан",
     "kill.ignored_why": "Не засчитан. {message}",
     "kill.too_old": "Это было слишком давно.",
