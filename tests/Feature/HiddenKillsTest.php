@@ -16,14 +16,13 @@ use App\Services\Board;
 use App\Services\Kills\Moderation;
 use App\Services\Kills\Pilots;
 use App\Services\Kills\SuspiciousAccounts;
-use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
-use Illuminate\View\View;
 use Inertia\Testing\AssertableInertia as Page;
 
 require_once __DIR__.'/Discord/discord.php';
+require_once __DIR__.'/pages.php';
 
 /*
 | The kills of a banned pilot are nowhere on the board while the ban lasts. Vex is the one who is banned, Maru a pilot
@@ -56,35 +55,8 @@ beforeEach(function (): void {
         Kill::factory()->unconfirmed()->create($at($nyx, $maru, 7)),
         Kill::factory()->unconfirmed()->create($at($maru, $nyx, 8, ['killer_id' => null])),
     ];
-    $this->pages = [
-        '/', '/kills', '/kills?system=Pyro', '/kills?system=Stanton', "/kills/{$this->shown[0]->id}", '/leaderboards', '/leaderboards?kills=confirmed',
-        '/players/Sample_Vex', '/players/Sample_Vex?show=kills', '/players/Sample_Vex?show=losses', '/players/Test-Maru', '/players/Test-Maru?show=losses', '/players/Nyx',
-        route('organizations.show', $ofVex, absolute: false), route('organizations.show', [$ofMaru, 'show' => 'losses'], absolute: false), "/ships/{$mantis->class_name}", "/ships/{$arrow->class_name}?show=kills",
-        '/systems/Stanton', '/systems/Stanton/Daymar', '/systems/Pyro', '/systems/Pyro/Ruin Station', '/search?q=Pyro', '/search?q=Vex', '/search/suggestions?q=Ruin', '/live',
-        '/sitemap.xml', '/sitemap-places-1.xml',
-    ];
+    $this->pages = pagesWithKills($this->shown[0], $ofVex, $ofMaru, $mantis, $arrow);
 });
-
-/**
- * What everybody sees on all of these pages, by address: the answer, and what it was made of. The label on the page of
- * a banned pilot is left out, because without a ban nothing is like it.
- *
- * @return array<string, array{int, mixed}>
- */
-function everyPage(bool $isBuiltAnew = true): array
-{
-    if ($isBuiltAnew) {
-        Cache::flush();
-        Cache::store(config('killboard.cache_store'))->flush();
-    }
-
-    return collect(test()->pages)->mapWithKeys(function (string $address): array {
-        $answer = test()->get($address);
-        $page = $answer->original instanceof View ? json_decode(json_encode($answer->original->getData()['page']['props']), true) : $answer->getContent();
-
-        return [$address => [$answer->status(), $answer->status() === 200 ? (is_array($page) ? Arr::except($page, 'ban') : $page) : null]];
-    })->all();
-}
 
 function reportedByVex(Kill $kill, ReporterRole $role = ReporterRole::Killer, ?Player $as = null): void
 {

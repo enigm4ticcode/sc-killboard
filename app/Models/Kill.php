@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\HoldDelay;
 use App\Enums\KillStanding;
 use App\Enums\ReporterRole;
 use Database\Factories\KillFactory;
@@ -18,9 +19,9 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
  * Ships the game credits to their own owner are not recorded (KillIngestor).
  *
  * "standing" says whether both sides sent the kill, and with that which leaderboard it is on. Every kill is listed and
- * is in the totals, with two exceptions: one that the credited pilot caused from the ship's own controls
- * (KillStanding::AtControls), and the kills of a pilot who is banned, for as long as the ban lasts. Whatever shows or
- * counts kills asks for those onTheBoard().
+ * is in the totals, with three exceptions: one that the credited pilot caused from the ship's own controls
+ * (KillStanding::AtControls), the kills of a pilot who is banned, for as long as the ban lasts, and the newest kills
+ * with a protected player, for as long as they are held(). Whatever shows or counts kills asks for those onTheBoard().
  *
  * A kill that is one too many (App\Services\Kills\Standings) is suspicious: it is on neither leaderboard, and pages
  * say so. Of a confirmed kill the standing itself says that. "suspicion" says it of an unconfirmed one, in the same
@@ -78,8 +79,8 @@ class Kill extends Model
     }
 
     /**
-     * Without the kills of pilots who are banned now. Nothing is written in a kill for that: the bans are looked up
-     * with every question, so the kills are back the moment a ban ends, however it ends.
+     * Without the kills of pilots who are banned now, and without those that are held. Nothing is written in a kill for that: the bans are looked up
+     * with every question, so the kills are back the moment a ban ends, however it ends. The same goes for protections.
      *
      * When another account has shown since that the pilot is its own, the pilot's kills are no longer those of the
      * banned person, except the ones the banned account itself has reported as this pilot.
@@ -88,13 +89,57 @@ class Kill extends Model
      */
     public function scopeNotHidden(Builder $query): void
     {
-        $query->whereNotExists(fn (QueryBuilder $bans) => $bans->from('bans')
+        $query->notHeld()->whereNotExists(fn (QueryBuilder $bans) => $bans->from('bans')
             ->whereColumn('bans.player_id', 'kills.killer_id')
             ->where(fn (QueryBuilder $bans) => $bans->whereNull('bans.ends_at')->orWhere('bans.ends_at', '>', now()))
             ->where(fn (QueryBuilder $bans) => $bans->where('bans.is_taken_over', false)
                 ->orWhereExists(fn (QueryBuilder $reports) => $reports->from('kill_reports')
                     ->whereColumn('kill_reports.kill_id', 'kills.id')->whereColumn('kill_reports.user_id', 'bans.user_id')
                     ->whereColumn('kill_reports.killer_id', 'kills.killer_id')->where('kill_reports.role', ReporterRole::Killer->value))));
+    }
+
+    /**
+     * The kills that appear later, because the killer or the victim is a pilot of an account that is protected now
+     * (App\Models\Protection) and the kill is younger than the delay chosen for it.
+     *
+     * @param  Builder<Kill>  $query
+     */
+    public function scopeHeld(Builder $query): void
+    {
+        $query->where('kills.destroyed_at', '>', $this->heldSince(HoldDelay::longest()))->whereExists($this->protections(...));
+    }
+
+    /**
+     * All others. The time comes first: nearly every kill is older than any delay, and nothing is looked up for those.
+     *
+     * @param  Builder<Kill>  $query
+     */
+    public function scopeNotHeld(Builder $query): void
+    {
+        $query->where(fn (Builder $query) => $query
+            ->where('kills.destroyed_at', '<=', $this->heldSince(HoldDelay::longest()))->orWhereNotExists($this->protections(...)));
+    }
+
+    private function protections(QueryBuilder $protections): void
+    {
+        $protections->from('protections')->join('players', 'players.user_id', '=', 'protections.user_id')
+            ->where(fn (QueryBuilder $pilots) => $pilots
+                ->whereColumn('players.id', 'kills.killer_id')->orWhereColumn('players.id', 'kills.victim_id'))
+            ->where('protections.ends_at', '>', now())
+            ->where(function (QueryBuilder $delays): void {
+                foreach (HoldDelay::cases() as $delay) {
+                    $delays->orWhere(fn (QueryBuilder $held) => $held
+                        ->where('protections.delay', $delay->value)->where('kills.destroyed_at', '>', $this->heldSince($delay)));
+                }
+            });
+    }
+
+    /**
+     * As the database has it. Passing the time itself would drop its milliseconds.
+     */
+    private function heldSince(HoldDelay $delay): string
+    {
+        return (string) $this->fromDateTime($delay->since());
     }
 
     /**

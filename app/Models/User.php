@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Laravel\Sanctum\HasApiTokens;
 
@@ -84,6 +85,16 @@ class User extends Authenticatable
     public function players(): HasMany
     {
         return $this->hasMany(Player::class);
+    }
+
+    /**
+     * How long their kills and losses are held back, when an admin has protected them. It can be over.
+     *
+     * @return HasOne<Protection, $this>
+     */
+    public function protection(): HasOne
+    {
+        return $this->hasOne(Protection::class);
     }
 
     /**
