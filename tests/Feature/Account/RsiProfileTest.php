@@ -55,6 +55,8 @@ it('takes pictures only from RSI itself', function (string $source, ?string $exp
     expect(app(CitizenPage::class)->find('Sample_Vex')->avatar)->toBe($expected);
 })->with([
     'media host' => ['https://media.robertsspaceindustries.com/abc/face.png', 'https://media.robertsspaceindustries.com/abc/face.png'],
+    // Where RSI keeps newer uploads since December 2026.
+    'newer host' => ['https://theverse.robertsspaceindustries.com/abc123/heap_infobox.jfif', 'https://theverse.robertsspaceindustries.com/abc123/heap_infobox.jfif'],
     'without scheme' => ['//media.robertsspaceindustries.com/abc/face.png', 'https://media.robertsspaceindustries.com/abc/face.png'],
     'none' => ['', null],
     'default figure' => ['/rsi/static/images/account/avatar_default_big.jpg', null],

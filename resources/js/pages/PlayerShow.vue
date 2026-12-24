@@ -7,6 +7,7 @@ import Portrait from '@/components/Portrait.vue';
 import RankList from '@/components/RankList.vue';
 import RsiLink from '@/components/RsiLink.vue';
 import ScoreLine from '@/components/ScoreLine.vue';
+import { faceOf } from '@/composables/useFace';
 import { placeRanks, shipRanks } from '@/composables/useRanks';
 import { useText } from '@/composables/useText';
 import type { Kill, KillPage, Pilot, RankedPlace, ShipCount, Side, Tally } from '@/types/models';
@@ -62,7 +63,7 @@ const sideOf = (kill: Kill) => (kill.killer?.name === props.pilot.name ? 'kill' 
         :side-of="sideOf"
         :empty="empty"
     >
-        <template #portrait><Portrait :name="pilot.name" :image="pilot.avatar" class="size-20 text-4xl md:size-28 md:text-6xl [--cut:1rem]" /></template>
+        <template #portrait><Portrait :name="pilot.name" :image="faceOf(pilot)" class="size-20 text-4xl md:size-28 md:text-6xl [--cut:1rem]" /></template>
         <template #facts>
             <span v-if="ban" class="kill-tag is-banned">{{ t('pilot.banned') }}</span>
             <span v-if="pilot.organization" class="flex items-baseline gap-x-2">

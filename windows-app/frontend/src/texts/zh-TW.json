@@ -3,10 +3,12 @@
     "app.back": "返回",
 
     "tray.recording": "SC Killboard 正在記錄你的擊殺",
+    "tray.starting": "SC Killboard：Star Citizen 正在啟動",
     "tray.waiting": "SC Killboard 正在等待 Star Citizen",
     "tray.attention": "SC Killboard 需要你處理。按一下查看原因",
     "tray.update_required": "SC Killboard 需要更新。按一下即可安裝",
     "menu.recording": "正在記錄你的擊殺",
+    "menu.starting": "Star Citizen 正在啟動",
     "menu.waiting": "正在等待 Star Citizen",
     "menu.attention": "需要你處理",
     "menu.update_required": "需要更新",
@@ -101,6 +103,8 @@
 
     "mood.recording": "正在記錄你的擊殺",
     "mood.recording_text": "Star Citizen 正在執行。擊殺會自動出現在網站上。",
+    "mood.starting": "Star Citizen 正在啟動",
+    "mood.starting_text": "稍後會自動開始記錄。",
     "mood.waiting": "正在等待 Star Citizen",
     "mood.waiting_text": "你開始玩遊戲時，會自動開始記錄。",
     "mood.linking": "請在瀏覽器中確認",

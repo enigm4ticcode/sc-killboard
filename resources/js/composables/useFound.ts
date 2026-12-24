@@ -1,3 +1,4 @@
+import { faceOf } from '@/composables/useFace';
 import type { Organization, Pilot, RankedPlace, Ship } from '@/types/models';
 
 /** What the lookup found, each kind by itself (App\Services\Lookup). */
@@ -23,7 +24,7 @@ export type FoundKind = keyof Results;
 /** The kinds that have something, in the order the site always shows them. `t` is the one of useText(). */
 export function foundGroups(results: Results, t: (key: string) => string): [FoundKind, Found[]][] {
     const groups: [FoundKind, Found[]][] = [
-        ['pilots', results.pilots.map((pilot) => ({ key: pilot.name, name: pilot.name, href: pilot.url, note: pilot.organization?.name ?? null, portrait: pilot.avatar }))],
+        ['pilots', results.pilots.map((pilot) => ({ key: pilot.name, name: pilot.name, href: pilot.url, note: pilot.organization?.name ?? null, portrait: faceOf(pilot) }))],
         ['organizations', results.organizations.map((found) => ({ key: found.sid, name: found.name, href: found.url, note: found.sid, portrait: found.icon }))],
         ['ships', results.ships.map((ship) => ({ key: String(ship.id), name: ship.name, href: ship.url, note: ship.manufacturer, ship }))],
         [

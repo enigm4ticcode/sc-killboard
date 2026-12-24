@@ -67,7 +67,7 @@ func TestSendKillsSendsExactlyTheContract(t *testing.T) {
 
 	want := `{"app_version":"1.2.3","environment":"LIVE","game_version":"4.10.201.48085","pilot":{"name":"Sample_Vex","game_id":"100000000001"},"kills":[` +
 		`{"key":"` + strings.Repeat("a", 64) + `","destroyed_at":"2026-01-02T03:04:05.678Z","vehicle_id":"900000000103","vehicle_class":"RSI_Mantis","owner_id":"100000000002","killer":{"name":"Sample_Vex","game_id":"100000000001"},"reason":"SelfDestruct","pilot_ship_class":null,"place":null},` +
-		`{"key":"` + strings.Repeat("a", 64) + `","destroyed_at":"2026-01-02T03:04:05.678Z","vehicle_id":"900000000103","vehicle_class":"RSI_Mantis","owner_id":"100000000002","killer":{"name":"Sample_Vex","game_id":"100000000001"},"reason":"SelfDestruct","pilot_ship_class":"AEGS_Gladius","place":{"source":"telemetry","body":"nyx1","station":null,"station_name":null,"at_station":false,"hierarchy":[{"id":"x","name":"Nyx"}],"jurisdiction":null}},` +
+		`{"key":"` + strings.Repeat("a", 64) + `","destroyed_at":"2026-01-02T03:04:05.678Z","vehicle_id":"900000000103","vehicle_class":"RSI_Mantis","owner_id":"100000000002","killer":{"name":"Sample_Vex","game_id":"100000000001"},"reason":"SelfDestruct","pilot_ship_class":"AEGS_Gladius","place":{"source":"telemetry","system":null,"body":"nyx1","station":null,"station_name":null,"at_station":false,"hierarchy":[{"id":"x","name":"Nyx"}],"jurisdiction":null}},` +
 		`{"key":"` + strings.Repeat("a", 64) + `","destroyed_at":"2026-01-02T03:04:05.678Z","vehicle_id":"900000000103","vehicle_class":"RSI_Mantis","owner_id":"100000000002","killer":{"name":"Sample_Vex","game_id":"100000000001"},"reason":"SelfDestruct","pilot_ship_class":null,"place":null,"at_controls":true}]}`
 	var clock struct {
 		SentAt time.Time `json:"sent_at"`

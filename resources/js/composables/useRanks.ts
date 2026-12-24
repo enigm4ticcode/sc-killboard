@@ -1,3 +1,4 @@
+import { faceOf } from '@/composables/useFace';
 import type { Organization, OrganizationLosses, RankedOrganization, RankedPilot, RankedPlace, Ship, ShipCount } from '@/types/models';
 
 /** One line of a short ranking. `ship` and `portrait` decide which kind of picture it gets, if any. */
@@ -21,7 +22,7 @@ export const pilotRanks = (rows: RankedPilot[]): Rank[] =>
         name: pilot.name,
         href: pilot.url,
         note: under(pilot.organization),
-        portrait: pilot.avatar,
+        portrait: faceOf(pilot),
         count: kills,
         confirmed,
     }));

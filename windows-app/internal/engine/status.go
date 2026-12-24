@@ -15,6 +15,7 @@ type Status struct {
 	Account          Account   `json:"account"`
 	Pilot            *Pilot    `json:"pilot"` // null until the log says who is playing
 	GameRunning      bool      `json:"gameRunning"`
+	GameStarting     bool      `json:"gameStarting"` // it runs, and nobody is logged in yet
 	GameLog          GameLog   `json:"gameLog"`
 	Telemetry        Telemetry `json:"telemetry"`
 	Waiting          int       `json:"waiting"` // kills the site does not have yet
@@ -167,9 +168,10 @@ func (e *Engine) Status() Status {
 	defer e.mu.Unlock()
 
 	status := Status{
-		Terms:       e.terms(),
-		Account:     Account{State: Disconnected, KillsURL: e.session.KillsURL},
-		GameRunning: e.gameRunning,
+		Terms:        e.terms(),
+		Account:      Account{State: Disconnected, KillsURL: e.session.KillsURL},
+		GameRunning:  e.gameRunning,
+		GameStarting: e.gameStarting(),
 		GameLog: GameLog{
 			State:     e.logState,
 			Path:      e.logPath,

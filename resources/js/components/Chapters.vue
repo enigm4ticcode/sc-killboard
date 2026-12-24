@@ -4,11 +4,11 @@ import RichText from '@/components/RichText.vue';
 import { useText } from '@/composables/useText';
 
 /**
- * A page of rules to read, such as "Legal and privacy": its name, when it changed, the three things most people come to
+ * A page to read, such as "Legal and privacy": its name, a line `under` it (when it changed), the three things most people come to
  * find out, each with the chapter that says it in full, and the chapters with their numbered paragraphs. The slot is for
  * what is new since the last time.
  */
-defineProps<{ texts: string; promises: string[]; chapters: [string, number][] }>();
+withDefaults(defineProps<{ texts: string; under?: string; promises: string[]; chapters: [string, number][] }>(), { under: 'updated' });
 const page = usePage();
 const { t } = useText();
 </script>
@@ -16,7 +16,7 @@ const { t } = useText();
 <template>
     <div class="shade pt-10 pb-7 md:pt-14">
         <h1>{{ t(`${texts}.title`) }}</h1>
-        <p class="mt-3">{{ t(`${texts}.updated`) }}</p>
+        <p class="mt-3">{{ t(`${texts}.${under}`) }}</p>
         <slot />
     </div>
     <ul class="promises">

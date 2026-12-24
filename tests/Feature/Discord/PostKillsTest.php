@@ -280,7 +280,7 @@ it('says what is not known instead of leaving it out', function (array $kill, st
         ->and(textsIn($message)['0 description'])->toBe("{$where}\n<t:{$kill->destroyed_at->getTimestamp()}:f>");
 })->with([
     'nothing of the place' => [['system' => null, 'place' => null], 'Place unknown'],
-    'only the system' => [['place' => null], 'Somewhere in [Stanton](http://localhost/systems/Stanton)'],
+    'only the system' => [['place' => null], '[Stanton](http://localhost/systems/Stanton) System'],
     'only the place' => [['system' => null, 'place' => 'Deep_Space'], 'Near Deep\_Space'],
 ]);
 

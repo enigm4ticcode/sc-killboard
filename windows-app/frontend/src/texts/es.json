@@ -3,10 +3,12 @@
     "app.back": "Volver",
 
     "tray.recording": "SC Killboard está registrando tus derribos",
+    "tray.starting": "SC Killboard: Star Citizen se está iniciando",
     "tray.waiting": "SC Killboard está esperando a Star Citizen",
     "tray.attention": "SC Killboard te necesita. Haz clic para ver por qué",
     "tray.update_required": "SC Killboard necesita una actualización. Haz clic para instalarla",
     "menu.recording": "Registrando tus derribos",
+    "menu.starting": "Star Citizen se está iniciando",
     "menu.waiting": "Esperando a Star Citizen",
     "menu.attention": "Necesita tu atención",
     "menu.update_required": "Actualización necesaria",
@@ -101,6 +103,8 @@
 
     "mood.recording": "Registrando tus derribos",
     "mood.recording_text": "Star Citizen está abierto. Los derribos aparecen solos en el sitio web.",
+    "mood.starting": "Star Citizen se está iniciando",
+    "mood.starting_text": "El registro empieza solo en un momento.",
     "mood.waiting": "Esperando a Star Citizen",
     "mood.waiting_text": "El registro empieza solo cuando juegas.",
     "mood.linking": "Confirma en tu navegador",

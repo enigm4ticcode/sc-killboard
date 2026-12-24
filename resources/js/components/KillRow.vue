@@ -32,9 +32,11 @@ const { agoShort, clockTime, exact } = useTime();
         <td role="cell" class="kill-where">
             <Link v-if="kill.place && kill.placeUrl" :href="kill.placeUrl" class="kill-place"><LongName :name="kill.place" /></Link>
             <span v-else-if="kill.place" class="kill-place"><LongName :name="kill.place" whole /></span>
+            <Link v-else-if="kill.system && kill.systemUrl" :href="kill.systemUrl" class="kill-place"><LongName :name="t('place.in', { system: kill.system })" /></Link>
+            <span v-else-if="kill.system" class="kill-place"><LongName :name="t('place.in', { system: kill.system })" whole /></span>
             <span v-else class="kill-place text-ink-2">{{ t('place.unknown') }}</span>
             <span class="kill-more">
-                <Link v-if="kill.system && kill.systemUrl && kill.system !== kill.place" :href="kill.systemUrl" class="kill-org"><LongName :name="kill.system" /></Link>
+                <Link v-if="kill.place && kill.system && kill.systemUrl && kill.system !== kill.place" :href="kill.systemUrl" class="kill-org"><LongName :name="kill.system" /></Link>
                 <KillTag :kill="kill" />
             </span>
         </td>

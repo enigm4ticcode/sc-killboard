@@ -82,6 +82,7 @@ class KillReportRequest extends FormRequest
 
             'kills.*.place' => ['nullable', 'array'],
             'kills.*.place.source' => ['required_with:kills.*.place', 'string', 'in:log,telemetry'],
+            'kills.*.place.system' => ['nullable', 'string', 'max:96', self::PLAIN_TEXT],
             'kills.*.place.body' => ['nullable', 'string', 'max:96', self::PLAIN_TEXT],
             'kills.*.place.station' => ['nullable', 'string', 'max:96', self::PLAIN_TEXT],
             'kills.*.place.station_name' => ['nullable', 'string', 'max:80', self::PLAIN_TEXT],

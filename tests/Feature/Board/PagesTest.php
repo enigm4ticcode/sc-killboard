@@ -16,6 +16,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\RateLimiter;
 use Inertia\Testing\AssertableInertia;
 
@@ -481,6 +482,19 @@ it('shows a ship its credited pilot blew up from its own controls nowhere', func
 
     // The app of the pilot reported it, and there is no page to send them to.
     $this->actingAs($user)->get('/app')->assertInertia(fn (AssertableInertia $page) => $page->where('progress.firstKillUrl', null)->etc());
+});
+
+it('explains how kills count, with every text the page asks for', function () {
+    $this->get('/how-kills-count')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->component('HowKillsCount', false));
+
+    preg_match_all("/\['(\w+)', (\d+)\]/", File::get(resource_path('js/pages/HowKillsCount.vue')), $chapters, PREG_SET_ORDER);
+    $shown = collect($chapters)->flatMap(fn (array $chapter): array => [
+        "how.{$chapter[1]}",
+        ...array_map(fn (int $number): string => "how.{$chapter[1]}_{$number}", range(1, (int) $chapter[2])),
+    ]);
+
+    expect([...$shown, 'how.title', 'how.intro', 'how.promise_1', 'how.promise_2', 'how.promise_3'])
+        ->toEqualCanonicalizing(array_values(array_filter(array_keys(require lang_path('en/site.php')), fn (string $key): bool => str_starts_with($key, 'how.'))));
 });
 
 it('shows the legal page', function () {

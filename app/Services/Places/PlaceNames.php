@@ -231,7 +231,8 @@ class PlaceNames
     /**
      * The log says which planet or moon the ship was near and which station was visited last. The station
      * counts when the ship was there, or when nothing else is known. After a quantum jump to somewhere else the app
-     * sends no station until the log names the next one, so such a report often has no place at all.
+     * sends no station until the log names the next one, so such a report often names the star system alone. An app
+     * before 0.8.1 sends no system.
      *
      * @param  array<string, mixed>  $place
      * @return array{system: string|null, place: string|null, place_code: string|null, place_source: string}|null
@@ -244,21 +245,35 @@ class PlaceNames
         $body = $bodyCode === null ? null : $this->forCode($bodyCode);
         $station = $stationCode === null ? null : $this->forCode($stationCode);
 
+        if ($body === null && $station === null) {
+            return $this->systemAlone($place['system'] ?? null);
+        }
+
         $stationFirst = ($place['at_station'] ?? false) === true || ($body['place'] ?? null) === null;
         [$chosen, $code, $other] = $stationFirst && $station !== null
             ? [$station, $stationCode, $body]
             : [$body, $bodyCode, $station];
 
-        if ($chosen === null) {
-            return null;
-        }
-
         return [
-            'system' => $chosen['system'] ?? $other['system'] ?? null,
+            'system' => $chosen['system'] ?? $other['system'] ?? $this->systemOf(PlaceText::code($place['system'] ?? null)),
             'place' => $chosen['place'],
             'place_code' => $code,
             'place_source' => 'log',
         ];
+    }
+
+    /**
+     * Far from everything only the star system is known. The code is the system's own, so that the name of a new one
+     * can still be corrected later.
+     *
+     * @return array{system: string, place: null, place_code: string, place_source: string}|null
+     */
+    private function systemAlone(mixed $name): ?array
+    {
+        $code = PlaceText::code($name);
+        $system = $this->systemOf($code) ?? PlaceText::system($name);
+
+        return $code === null || $system === null ? null : ['system' => $system, 'place' => null, 'place_code' => $code, 'place_source' => 'log'];
     }
 
     /**

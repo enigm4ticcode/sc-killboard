@@ -3,10 +3,12 @@
     "app.back": "Retour",
 
     "tray.recording": "SC Killboard enregistre tes kills",
+    "tray.starting": "SC Killboard : Star Citizen démarre",
     "tray.waiting": "SC Killboard attend Star Citizen",
     "tray.attention": "SC Killboard a besoin de toi. Clique pour voir pourquoi",
     "tray.update_required": "SC Killboard a besoin d’une mise à jour. Clique pour l’installer",
     "menu.recording": "Enregistre tes kills",
+    "menu.starting": "Star Citizen démarre",
     "menu.waiting": "Attend Star Citizen",
     "menu.attention": "A besoin de ton attention",
     "menu.update_required": "Mise à jour nécessaire",
@@ -101,6 +103,8 @@
 
     "mood.recording": "Tes kills sont enregistrés",
     "mood.recording_text": "Star Citizen est lancé. Les kills apparaissent tout seuls sur le site.",
+    "mood.starting": "Star Citizen démarre",
+    "mood.starting_text": "L’enregistrement commence tout seul dans un instant.",
     "mood.waiting": "En attente de Star Citizen",
     "mood.waiting_text": "L’enregistrement commence tout seul quand tu joues.",
     "mood.linking": "Confirme dans ton navigateur",

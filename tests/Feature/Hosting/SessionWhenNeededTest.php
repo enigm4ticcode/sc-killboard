@@ -124,7 +124,7 @@ beforeEach(function (): void {
 
 it('sets no cookie for a visitor who is not signed in', function (string $page): void {
     expect(browserSends('GET', $page)->assertOk()->headers->getCookies())->toBe([]);
-})->with(['/', '/kills', '/leaderboards', '/app', '/legal', '/terms', '/sign-in']);
+})->with(['/', '/kills', '/leaderboards', '/app', '/how-kills-count', '/legal', '/terms', '/sign-in']);
 
 it('keeps somebody signed in when their session has run out', function (): void {
     $cookies = signedInBrowser();

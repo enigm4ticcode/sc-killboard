@@ -3,10 +3,12 @@
     "app.back": "뒤로",
 
     "tray.recording": "SC Killboard가 격추를 기록하고 있어요",
+    "tray.starting": "SC Killboard: Star Citizen이 시작되고 있어요",
     "tray.waiting": "SC Killboard가 Star Citizen을 기다리고 있어요",
     "tray.attention": "SC Killboard에 확인할 일이 있어요. 클릭해서 확인하세요",
     "tray.update_required": "SC Killboard를 업데이트해야 해요. 클릭해서 설치하세요",
     "menu.recording": "격추 기록 중",
+    "menu.starting": "Star Citizen이 시작되고 있어요",
     "menu.waiting": "Star Citizen 기다리는 중",
     "menu.attention": "확인할 일이 있어요",
     "menu.update_required": "업데이트 필요",
@@ -101,6 +103,8 @@
 
     "mood.recording": "격추를 기록하고 있어요",
     "mood.recording_text": "Star Citizen이 실행 중이에요. 격추가 웹사이트에 자동으로 올라와요.",
+    "mood.starting": "Star Citizen이 시작되고 있어요",
+    "mood.starting_text": "잠시 후 자동으로 기록이 시작돼요.",
     "mood.waiting": "Star Citizen을 기다리고 있어요",
     "mood.waiting_text": "플레이하면 자동으로 기록이 시작돼요.",
     "mood.linking": "브라우저에서 확인해 주세요",

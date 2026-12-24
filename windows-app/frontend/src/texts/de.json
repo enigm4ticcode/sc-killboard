@@ -3,10 +3,12 @@
     "app.back": "Zurück",
 
     "tray.recording": "SC Killboard zeichnet deine Abschüsse auf",
+    "tray.starting": "SC Killboard: Star Citizen startet",
     "tray.waiting": "SC Killboard wartet auf Star Citizen",
     "tray.attention": "SC Killboard braucht dich. Klick hier, um zu sehen, warum",
     "tray.update_required": "SC Killboard braucht ein Update. Klick hier, um es zu installieren",
     "menu.recording": "Zeichnet deine Abschüsse auf",
+    "menu.starting": "Star Citizen startet",
     "menu.waiting": "Wartet auf Star Citizen",
     "menu.attention": "Braucht deine Aufmerksamkeit",
     "menu.update_required": "Update nötig",
@@ -101,6 +103,8 @@
 
     "mood.recording": "Deine Abschüsse werden aufgezeichnet",
     "mood.recording_text": "Star Citizen läuft. Abschüsse erscheinen von selbst auf der Website.",
+    "mood.starting": "Star Citizen startet",
+    "mood.starting_text": "Die Aufzeichnung beginnt gleich von selbst.",
     "mood.waiting": "Warten auf Star Citizen",
     "mood.waiting_text": "Die Aufzeichnung beginnt von selbst, wenn du spielst.",
     "mood.linking": "Bestätige es in deinem Browser",

@@ -3,10 +3,12 @@
     "app.back": "Назад",
 
     "tray.recording": "SC Killboard записує ваші фраги",
+    "tray.starting": "SC Killboard: Star Citizen запускається",
     "tray.waiting": "SC Killboard чекає на Star Citizen",
     "tray.attention": "SC Killboard потребує вашої уваги. Натисніть, щоб дізнатися чому",
     "tray.update_required": "SC Killboard потрібно оновити. Натисніть, щоб установити оновлення",
     "menu.recording": "Записує ваші фраги",
+    "menu.starting": "Star Citizen запускається",
     "menu.waiting": "Чекає на Star Citizen",
     "menu.attention": "Потребує вашої уваги",
     "menu.update_required": "Потрібне оновлення",
@@ -101,6 +103,8 @@
 
     "mood.recording": "Ваші фраги записуються",
     "mood.recording_text": "Star Citizen запущено. Фраги самі з’являються на сайті.",
+    "mood.starting": "Star Citizen запускається",
+    "mood.starting_text": "Запис невдовзі почнеться сам.",
     "mood.waiting": "Очікування Star Citizen",
     "mood.waiting_text": "Запис почнеться сам, коли ви почнете грати.",
     "mood.linking": "Підтвердьте в браузері",

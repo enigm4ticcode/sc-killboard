@@ -104,7 +104,7 @@ func TestAProblemThatKeepsKillsFromTheBoardIsSaidOnce(t *testing.T) {
 }
 
 func TestEveryMoodHasIconsAndTexts(t *testing.T) {
-	for _, m := range []mood{recording, waiting, attention} {
+	for _, m := range []mood{recording, starting, waiting, attention} {
 		light, dark := trayIcons(m) // panics without the file
 		if len(light) == 0 || len(dark) == 0 {
 			t.Errorf("%s has no icon", m)

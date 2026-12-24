@@ -49,8 +49,10 @@ type (
 	// Station is the code of the place whose inventory is in reach, e.g. "RR_HUR_LEO".
 	Station struct{ Code string }
 
-	// Landing is the landing place the player belongs to now. ID "0" means that they left it.
-	Landing struct{ ID string }
+	// Landing is the landing place the player belongs to now. ID "0" means that they left it. Location is the part
+	// of the universe they are in, which changes on without a landing place too. Both are numbers that mean the same
+	// place in every session.
+	Landing struct{ ID, Location string }
 
 	// Body is the code of the planet, moon or zone around the player. Vehicle is set when the line is about
 	// people thrown out of that destroyed vehicle.
@@ -74,6 +76,19 @@ type (
 	// QuantumArrival is a ship that reached its destination.
 	QuantumArrival struct{ Ship Vehicle }
 
+	// QuantumBroken is a ship that dropped out of a jump before it reached its destination.
+	QuantumBroken struct{ ShipID string }
+
+	// Flying is the ship the player's map belongs to: the one they sit in.
+	Flying struct{ Ship Vehicle }
+
+	// System is the star system the player is in, e.g. "Pyro".
+	System struct{ Name string }
+
+	// PlanetLoaded is a planet or moon the game loads: every one there is while the universe loads, and afterwards the
+	// one the player gets close to.
+	PlanetLoaded struct{ Code string }
+
 	// SeatLeft is the player leaving the pilot seat of a ship, also because it blew up.
 	SeatLeft struct{ Ship Vehicle }
 )
@@ -92,13 +107,18 @@ var (
 	gameRules   = regexp.MustCompile(` gamerules="([A-Za-z0-9_]+)"`)
 	destroyed   = regexp.MustCompile(`^Vehicle '[^']*' \[(\d{1,24})\](?: in zone '([^']*)')? class '([A-Za-z0-9_-]{1,96})' \(owner player \[(\d{1,24})\], driver \[\d+\]\) destroyed: reason \[(\w{1,32})\] level \[\d\] -> \[(\d)\] flags \[\d+\] killer '([^']*)' \[(\d{1,24})\]`)
 	station     = regexp.MustCompile(` requested inventory for Location\[([A-Za-z0-9_-]{1,96})\]`)
-	landing     = regexp.MustCompile(` is changing location\. Landing \[\d+\] -> \[(\d+)\]`)
+	landing     = regexp.MustCompile(` is changing location\. Landing \[\d+\] -> \[(\d{1,24})\](?:\. Location \[\d+\] -> \[(\d{1,24})\])?`)
 	grid        = regexp.MustCompile(` in grid of ([A-Za-z0-9_]{1,96})$`)
+	door        = regexp.MustCompile(`(?i), helper is being made in zone \[.*/(OOC_[a-z0-9_]{1,90}|(?:stanton|pyro|nyx)\d{1,3}[a-z]?)\.socpak\)\]`)
 	thrownOut   = regexp.MustCompile(` ejected from zone '([A-Za-z0-9_-]+)_(\d+)' .*to zone '([A-Za-z0-9_]{1,96})'`)
 	routeStart  = regexp.MustCompile(`\|Projected Start Location is (.{1,80}?) for route to destination `)
 	entered     = regexp.MustCompile(`^Added notification "Entered (.{1,90}?) Jurisdiction: "`)
 	navigation  = regexp.MustCompile(`\| ([A-Za-z0-9_-]{1,96})_(\d+)\[\d+\]\|`)
 	target      = regexp.MustCompile(`\|Player has selected point (\S{1,96}) as their destination`)
+	inFlight    = regexp.MustCompile(`(?i)\bstate: Flight_In_Progress .* Vehicle: (\d{1,24})\b`)
+	loaded      = regexp.MustCompile(`^Loading screen for ([A-Za-z0-9]{1,32}) : SC_Frontend closed`)
+	planet      = regexp.MustCompile(`^Planet '([A-Za-z0-9_]{1,96})' `)
+	changed     = regexp.MustCompile(` changing system from [A-Za-z0-9]{1,32} to ([A-Za-z0-9]{1,32})\b`)
 	seatLeft    = regexp.MustCompile(`::ClearDriver: Local client node \[\d+\] releasing control token for '([A-Za-z0-9_-]{1,96})_(\d+)'`)
 
 	// The codes the game uses for planets, moons and the open space around them. Ships, hangars and city
@@ -194,6 +214,11 @@ func parseUntagged(text []byte) any {
 		if m := modeRecord.FindSubmatch(text); m != nil {
 			return Mode{Rules: string(m[1]), Loading: true}
 		}
+	case bytes.HasPrefix(text, []byte("Loading screen for ")):
+		// Arena Commander has another word after the colon, and the menu's name has a character no system has.
+		if m := loaded.FindSubmatch(text); m != nil {
+			return systemNamed(string(m[1]))
+		}
 	case bytes.HasPrefix(text, []byte("SURROGATE ")):
 		if m := grid.FindSubmatch(text); m != nil && body.Match(m[1]) {
 			return Body{Code: string(m[1])}
@@ -228,7 +253,12 @@ func parseTagged(tag, message []byte) any {
 		}
 	case "Update Inventory Location":
 		if m := landing.FindSubmatch(message); m != nil {
-			return Landing{string(m[1])}
+			return Landing{ID: string(m[1]), Location: string(m[2])}
+		}
+	case "ProximitySensorMakingLocalHelper":
+		// A door with a sensor in a building near the player. Its last file is that of the planet it stands on.
+		if m := door.FindSubmatch(message); m != nil {
+			return Body{Code: string(m[1])}
 		}
 	case "[ActorState] Dead":
 		if m := thrownOut.FindSubmatch(message); m != nil && body.Match(m[3]) {
@@ -250,6 +280,22 @@ func parseTagged(tag, message []byte) any {
 	case "Quantum Drive Arrived - Arrived at Final Destination":
 		if m := navigation.FindSubmatch(message); m != nil {
 			return QuantumArrival{Vehicle{string(m[1]), string(m[2])}}
+		}
+	case "QT Replica Abort In Flight", "QT Abort Reason Spool Changed", "QT Abort Reason Engage Toggle":
+		if m := inFlight.FindSubmatch(message); m != nil {
+			return QuantumBroken{string(m[1])}
+		}
+	case "Failed to get starmap route data!":
+		if m := navigation.FindSubmatch(message); m != nil {
+			return Flying{Vehicle{string(m[1]), string(m[2])}}
+		}
+	case "Changing Solar System":
+		if m := changed.FindSubmatch(message); m != nil {
+			return systemNamed(string(m[1]))
+		}
+	case "Planet CPU Maps Loaded":
+		if m := planet.FindSubmatch(message); m != nil && body.Match(m[1]) {
+			return PlanetLoaded{string(m[1])}
 		}
 	case "Vehicle Control Flow":
 		if m := seatLeft.FindSubmatch(message); m != nil {
@@ -279,6 +325,16 @@ func parseDestroyed(message []byte) any {
 	}
 
 	return event
+}
+
+// systemNamed gives a star system the name players know. The game still loads Stanton as "pu", the persistent
+// universe, from the time when there was no other system.
+func systemNamed(name string) System {
+	if name == "pu" {
+		name = "Stanton"
+	}
+
+	return System{name}
 }
 
 // IsBody tells whether a destination or zone code names a planet, a moon or the space around them.

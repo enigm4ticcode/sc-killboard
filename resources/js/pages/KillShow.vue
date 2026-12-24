@@ -13,6 +13,7 @@ import RichText from '@/components/RichText.vue';
 import RsiLink from '@/components/RsiLink.vue';
 import ShipPicture from '@/components/ShipPicture.vue';
 import { useCopy } from '@/composables/useCopy';
+import { faceOf } from '@/composables/useFace';
 import { fitWidth, twoLines } from '@/composables/useFit';
 import { useText } from '@/composables/useText';
 import { useTime } from '@/composables/useTime';
@@ -51,7 +52,8 @@ const cardText = computed(() => {
         whereAndWhen(serverTime(props.kill.destroyedAt)),
     ].join('\n');
 });
-const KNOWN = ['Combat', 'SelfDestruct', 'Collision', 'Ejection'];
+/** Not "SelfDestruct": Star Citizen 5.0 writes that for ships that were shot down as well. */
+const KNOWN = ['Combat', 'Collision', 'Ejection'];
 const how = computed(() => (KNOWN.includes(props.kill.reason) ? t(`reason.${props.kill.reason}`) : null));
 
 interface Party {
@@ -103,12 +105,13 @@ const { state: copyState, copy } = useCopy();
                         ><template #contact>{{ page.props.links.contact }}</template></RichText
                     >
                 </p>
+                <p class="mt-2"><Link href="/how-kills-count" class="link">{{ t('nav.how') }}</Link></p>
             </div>
             <div class="grid md:grid-cols-2">
                 <section v-for="{ label, pilot, ship, side } in sides" :key="label" class="pad py-5" :class="`side-${side}`">
                     <h2 class="text-base font-medium">{{ t(label) }}</h2>
                     <div class="mt-2.5 flex items-start gap-4">
-                        <Portrait :name="pilot?.name ?? '?'" :image="pilot?.avatar ?? null" class="size-20 shrink-0 text-4xl" />
+                        <Portrait :name="pilot?.name ?? '?'" :image="faceOf(pilot)" class="size-20 shrink-0 text-4xl" />
                         <div class="@container min-w-0 flex-1">
                             <!-- The size is the name's own (--cap), not the link's: lines of smaller type would stand too far apart. -->
                             <Link v-if="pilot" :href="pilot.url" class="block leading-tight [--cap:1.5rem] [--floor:1.2rem] hover:underline" :class="side === 'kill' ? 'text-kill' : 'text-loss'"

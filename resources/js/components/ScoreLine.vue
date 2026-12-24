@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ConfirmedNote from '@/components/ConfirmedNote.vue';
 import { useText } from '@/composables/useText';
 import type { Tally } from '@/types/models';
 
@@ -7,7 +8,7 @@ import type { Tally } from '@/types/models';
  * `kills` and `losses` are the totals in words, which a ship says differently from a pilot.
  */
 defineProps<{ tally: Tally; kills: string; losses: string }>();
-const { t, n } = useText();
+const { n } = useText();
 </script>
 
 <template>
@@ -26,6 +27,6 @@ const { t, n } = useText();
             <i v-if="tally.kills.total" class="bg-kill" :style="{ flexGrow: tally.kills.total }" />
             <i v-if="tally.losses.total" class="bg-loss" :style="{ flexGrow: tally.losses.total }" />
         </div>
-        <p class="mt-2.5 text-ink-2">{{ t('confirmed.note') }}</p>
+        <ConfirmedNote class="mt-2.5" />
     </div>
 </template>

@@ -31,6 +31,7 @@ class Sitemap
         ['leaderboards', []],
         ['leaderboards', ['kills' => 'confirmed']],
         ['app', []],
+        ['how', []],
         ['legal', []],
         ['terms', []],
     ];

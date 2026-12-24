@@ -158,7 +158,7 @@ PICTURES_ACCESS_KEY_ID=<access key id>
 PICTURES_SECRET_ACCESS_KEY=<secret access key>
 ```
 
-Without these three the site runs, asks nobody for a picture and shows the first letter of a name. `PICTURES_ENDPOINT` is the address of the account and nothing else: with `https://` before it and without the bucket's name after it. Written another way, no picture is copied, and the log and `artisan pictures:catch-up` say so. The bucket needs no lifecycle rule and must have no bucket lock: the site deletes a copy itself when nobody on the board shows it any more.
+Without these three the site runs, asks nobody for a picture and shows every pilot with RSI's default picture and every organization with the first letter of its name. `PICTURES_ENDPOINT` is the address of the account and nothing else: with `https://` before it and without the bucket's name after it. Written another way, no picture is copied, and the log and `artisan pictures:catch-up` say so. The bucket needs no lifecycle rule and must have no bucket lock: the site deletes a copy itself when nobody on the board shows it any more.
 
 ### Installers for the Microsoft Store
 
@@ -226,6 +226,6 @@ If a banned account had somebody else's pilot, that player verifies the pilot on
 
 ## License
 
-MIT, in [LICENSE](LICENSE). It covers this project's own code and texts. Star Citizen's names, logos and pictures, and the "Made by the Community" logo in `public/images/made-by-the-community.webp`, belong to the Cloud Imperium group of companies. The site uses them as CIG's fankit agreement allows, and the MIT License does not cover them.
+MIT, in [LICENSE](LICENSE). It covers this project's own code and texts. Star Citizen's names, logos and pictures, the "Made by the Community" logo in `public/images/made-by-the-community.webp`, and RSI's picture for pilots without one in `public/images/pilot-without-picture.webp`, belong to the Cloud Imperium group of companies. The site uses them as CIG's fankit agreement allows, and the MIT License does not cover them.
 
 This is an unofficial Star Citizen fan project, not affiliated with the Cloud Imperium group of companies.

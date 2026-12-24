@@ -5,6 +5,7 @@ import LongName from '@/components/LongName.vue';
 import PilotName from '@/components/PilotName.vue';
 import Portrait from '@/components/Portrait.vue';
 import RsiLink from '@/components/RsiLink.vue';
+import { faceOf } from '@/composables/useFace';
 import { fitWidth } from '@/composables/useFit';
 import type { Pilot, Ship } from '@/types/models';
 
@@ -13,7 +14,7 @@ import type { Pilot, Ship } from '@/types/models';
  * and organization each have a second link beside them, to their page at RSI.
  * In the wide table the picture stands in the line of the name and is as high as that line, so no row is higher
  * for it. In the narrow one the styles put it after the label ("Victim", "Killer"). Its box is there from the
- * start, with the pilot's first letter while there is no picture, so nothing moves when one arrives. The width of
+ * start, with the picture RSI shows for pilots who have none, so nothing moves when one arrives. The width of
  * the name goes along as --name: a table narrower than most phones gives a name too wide to stand beside label and
  * picture a line of its own.
  */
@@ -25,7 +26,7 @@ const nameWidth = computed(() => (props.pilot ? fitWidth(props.pilot.name) + RSI
 
 <template>
     <div class="kill-party" :style="{ '--name': nameWidth }">
-        <span class="kill-name"><Portrait :name="pilot?.name ?? '?'" :image="pilot?.avatar ?? null" class="kill-face" /><PilotName :pilot="pilot" :side="side" /><RsiLink v-if="pilot" :pilot="pilot.name" short /></span>
+        <span class="kill-name"><Portrait :name="pilot?.name ?? '?'" :image="faceOf(pilot)" class="kill-face" /><PilotName :pilot="pilot" :side="side" /><RsiLink v-if="pilot" :pilot="pilot.name" short /></span>
         <span class="kill-more">
             <Link v-if="ship" :href="ship.url" class="kill-ship"><LongName :name="ship.name" /></Link>
             <span v-if="pilot?.organization" class="kill-org"

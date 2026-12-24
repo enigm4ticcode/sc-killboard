@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { nextTick, ref } from 'vue';
+import ConfirmedNote from '@/components/ConfirmedNote.vue';
 import DiscordChannels from '@/components/DiscordChannels.vue';
 import PageHead from '@/components/PageHead.vue';
 import LongName from '@/components/LongName.vue';
@@ -78,7 +79,7 @@ function deleteAccount(): void {
                 </li>
             </ul>
             <p v-else class="text-ink-2">{{ t('account.no_pilots') }}</p>
-            <p v-if="pilots.length" class="mt-4 border-t border-seam pt-4 text-ink-2">{{ t('confirmed.note') }}</p>
+            <ConfirmedNote v-if="pilots.length" class="mt-4 border-t border-seam pt-4" />
         </section>
         <section class="panel">
             <h2 class="mb-4">{{ t('account.apps') }}</h2>

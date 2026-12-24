@@ -157,6 +157,23 @@ it('falls back to the log when the telemetry names nothing', function () {
         ->toBe(['system' => 'Pyro', 'place' => 'Bloom', 'place_code' => 'pyro3', 'place_source' => 'log']);
 });
 
+it('names the star system when nothing else is known', function (string $sent, string $system) {
+    $nowhere = ['body' => null, 'station' => null, 'station_name' => null, 'at_station' => false, 'jurisdiction' => 'Ungoverned'];
+
+    expect(app(PlaceNames::class)->resolve(['source' => 'log', 'system' => $sent, ...$nowhere]))
+        ->toBe(['system' => $system, 'place' => null, 'place_code' => $sent, 'place_source' => 'log']);
+})->with([
+    ['Pyro', 'Pyro'],
+    ['stanton', 'Stanton'],
+    'a system nobody knows yet' => ['Castra', 'Castra'],
+]);
+
+it('believes the code of a station more than the star system the app remembered', function () {
+    expect(systemAndPlace(['system' => 'Pyro', 'station' => 'RR_HUR_LEO', 'at_station' => true]))->toBe(['Stanton', 'Everus Harbor'])
+        ->and(systemAndPlace(['system' => 'Pyro', 'body' => 'nyx1']))->toBe(['Nyx', 'Nyx I'])
+        ->and(systemAndPlace(['system' => 'Pyro', 'station' => 'TransitPoint_Example_Alpha', 'at_station' => true]))->toBe(['Pyro', 'Transit Point Example Alpha']);
+});
+
 it('says nothing when nothing is known', function (?array $place) {
     expect(app(PlaceNames::class)->resolve($place))
         ->toBe(['system' => null, 'place' => null, 'place_code' => null, 'place_source' => null]);
@@ -166,5 +183,6 @@ it('says nothing when nothing is known', function (?array $place) {
     'only empty fields' => [['source' => 'log', 'body' => null, 'station' => null, 'station_name' => null, 'at_station' => false]],
     'only a jurisdiction' => [['source' => 'log', 'body' => null, 'station' => null, 'station_name' => null, 'at_station' => false, 'hierarchy' => [], 'jurisdiction' => 'UEE']],
     'wrong types' => [['source' => 'telemetry', 'hierarchy' => 'Stanton', 'body' => ['x'], 'station' => 12]],
-    'signs only' => [['source' => 'log', 'body' => '///']],
+    'signs only' => [['source' => 'log', 'body' => '///', 'system' => '...']],
+    'a system of the wrong type' => [['source' => 'log', 'system' => ['Pyro']]],
 ]);

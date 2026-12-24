@@ -7,6 +7,7 @@ import PageHead from '@/components/PageHead.vue';
 import Portrait from '@/components/Portrait.vue';
 import RankList from '@/components/RankList.vue';
 import ShipPicture from '@/components/ShipPicture.vue';
+import { faceOf } from '@/composables/useFace';
 import { organizationLossRanks, organizationRanks, placeRanks, shipRanks } from '@/composables/useRanks';
 import { useText } from '@/composables/useText';
 import type { Board, Kill, OrganizationLosses, Period, RankedOrganization, RankedPilot, RankedPlace, ShipCount } from '@/types/models';
@@ -54,7 +55,7 @@ function address(board: Board, period: Period): string {
         </nav>
     </div>
     <div class="mb-6 flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
-        <p class="shade max-w-[44rem]">{{ t(`leaderboards.${board}_note`) }}</p>
+        <p class="shade max-w-[44rem]">{{ t(`leaderboards.${board}_note`) }} <Link href="/how-kills-count" class="link">{{ t('nav.how') }}</Link></p>
         <nav class="tabs" :aria-label="t('leaderboards.period')">
             <Link
                 v-for="choice in periods"
@@ -79,7 +80,7 @@ function address(board: Board, period: Period): string {
                         class="grid grid-cols-[1.5rem_3rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 border-t border-seam py-3 first:border-t-0 last:pb-0 @[44rem]/ranks:grid-cols-[2rem_3.5rem_minmax(0,1fr)_auto_4.75rem]"
                     >
                         <span class="display text-xl text-ink-2">{{ index + 1 }}</span>
-                        <Portrait :name="row.pilot.name" :image="row.pilot.avatar" class="size-12 text-2xl @[44rem]/ranks:size-14" />
+                        <Portrait :name="row.pilot.name" :image="faceOf(row.pilot)" class="size-12 text-2xl @[44rem]/ranks:size-14" />
                         <!-- A long name gets smaller type before it is cut: in the full size a narrow phone kept ten letters of it. -->
                         <span class="@container min-w-0 leading-tight">
                             <Link :href="row.pilot.url" class="tap-up block text-lg leading-tight [--floor:0.8em] hover:underline @[44rem]/ranks:text-xl"><LongName :name="row.pilot.name" fit /></Link>

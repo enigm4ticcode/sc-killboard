@@ -47,6 +47,10 @@ const (
 	removedByGame = "GameRules"
 	salvageWreck  = "_Unmanned_Salvage"
 
+	// How many stations are remembered by their numbers, and as many areas on planets. The game has about a hundred
+	// stations.
+	mostStations = 1000
+
 	menu           = "SC_Frontend"
 	destroyedLevel = 2
 	maxPlaceLevels = 8
@@ -65,6 +69,9 @@ type Tracker struct {
 	ship        ship
 	released    [mostReleased]ship // the ships whose controls the pilot let go of lately, in no order
 	quantum     gamelog.QuantumTarget
+	loaded      bool              // the universe is loaded: the loading screen has closed
+	stations    map[string]string // the code of each station by the number of its landing place
+	bodies      map[string]string // the code of the planet or moon, likewise
 	waiting     []*kill
 
 	// From the telemetry. These stay when a new log starts.
@@ -76,8 +83,10 @@ type Tracker struct {
 
 // place is where the log says that the pilot is.
 type place struct {
+	system                                   string // stays when a ship travels on, until something names another one
 	body, station, stationName, jurisdiction string
 	stationLanding, landing                  string
+	around                                   string // the number of the space the pilot got to when they left a landing place
 	atStation                                bool
 
 	// The destination that was chosen when a landing last put the pilot at a station. Empty once they left or chose
@@ -125,12 +134,15 @@ func (t *Tracker) Reset() {
 
 // NextLog starts over with the next log of the same game. The game starts one for each session, in the menu, in
 // Arena Commander and in the universe, and another when it is started again. Who is playing, the channel and the
-// version stay until the new log names others: the game writes them once when it starts, not for every session.
+// version stay until the new log names others: the game writes them once when it starts, not for every session. The
+// numbers of the stations and of the areas on planets stay too.
 // The mode does not stay: a kill in Arena Commander must never pass for one in the universe.
 func (t *Tracker) NextLog() {
 	pilot, environment, fileVersion, branch := t.pilot, t.environment, t.fileVersion, t.branch
+	stations, bodies := t.stations, t.bodies
 	t.Reset()
 	t.pilot, t.environment, t.fileVersion, t.branch = pilot, environment, fileVersion, branch
+	t.stations, t.bodies = stations, bodies
 }
 
 // Pilot is who is playing, as far as it is known.
@@ -213,16 +225,30 @@ func (t *Tracker) Log(entry gamelog.Entry) {
 		// universe meanwhile is not believed.
 		ended := event.Loading || event.Rules == menu || isArena(event.Rules)
 		if event.Rules != t.mode && (ended || !isArena(t.mode)) {
-			t.mode, t.place, t.ship = event.Rules, place{}, ship{}
+			// The next session can go on in the same log, with another ship and maybe in another star system.
+			t.mode, t.place, t.ship, t.quantum, t.loaded = event.Rules, place{}, ship{}, gamelog.QuantumTarget{}, false
+		}
+	case gamelog.System:
+		t.loaded = true
+		t.enterSystem(event.Name)
+	case gamelog.PlanetLoaded:
+		// 5.0 writes nothing else on the way through a jump point. The planet says no more than the system: in the open
+		// space it is one that is far away.
+		if t.loaded {
+			t.enterSystem(systemOf(event.Code))
 		}
 	case gamelog.Station:
 		t.arriveAtStation(event.Code)
 	case gamelog.Landing:
-		t.land(event.ID)
+		t.land(event)
 	case gamelog.RouteStart:
 		t.nameStation(event.Name)
 	case gamelog.Body:
+		t.enterSystem(systemOf(event.Code))
 		t.place.body = event.Code
+		if t.place.atStation && isBody(event.Code) {
+			remember(&t.bodies, t.place.landing, event.Code)
+		}
 		t.placeExplosion(entry.Time, event)
 	case gamelog.Jurisdiction:
 		t.place.jurisdiction = event.Name
@@ -230,6 +256,12 @@ func (t *Tracker) Log(entry gamelog.Entry) {
 		t.ship, t.quantum, t.place.headingFor = ship{Vehicle: event.Ship}, event, gamelog.QuantumTarget{}
 	case gamelog.QuantumArrival:
 		t.arriveByQuantum(event.Ship)
+	case gamelog.QuantumBroken:
+		if t.mayFly(event.ShipID) {
+			t.leaveBehind()
+		}
+	case gamelog.Flying:
+		t.ship = ship{Vehicle: event.Ship}
 	case gamelog.SeatLeft:
 		t.ship = ship{Vehicle: event.Ship, left: entry.Time}
 		t.letGo(t.ship)
@@ -238,23 +270,85 @@ func (t *Tracker) Log(entry gamelog.Entry) {
 	}
 }
 
+// enterSystem notes the star system. What was known about the place in another one is wrong now.
+func (t *Tracker) enterSystem(name string) {
+	if name == "" || name == t.place.system {
+		return
+	}
+	if t.place.system != "" {
+		t.leaveBehind()
+	}
+	t.place.system = name
+}
+
+// leaveBehind forgets the station and the planet a ship has jumped away from. The star system stays: only a jump
+// point leads out of it. So does the jurisdiction: its notice is written when a border is crossed, during the jump,
+// and not again on arrival.
+func (t *Tracker) leaveBehind() {
+	t.place = place{system: t.place.system, jurisdiction: t.place.jurisdiction}
+}
+
+// mayFly tells whether a jump may be the one of the pilot at this PC. The log has the jumps of ships nearby too, and
+// does not always name the pilot's own before it jumps. Then a pilot who is at no station is taken to be on that
+// ship: a kill that names the star system alone is right, and one at the station they left may be wrong.
+func (t *Tracker) mayFly(shipID string) bool {
+	if t.ship.ID == "" || !t.ship.left.IsZero() {
+		return shipID == t.ship.ID || !t.place.atStation
+	}
+
+	return shipID == t.ship.ID
+}
+
 func (t *Tracker) arriveAtStation(code string) {
+	t.enterSystem(systemOf(code))
 	if code != t.place.station {
 		t.place.station, t.place.stationName, t.place.body = code, "", ""
+	}
+	if t.place.atStation {
+		remember(&t.stations, t.place.landing, code)
 	}
 	t.place.stationLanding, t.place.atStation = t.place.landing, true
 }
 
-func (t *Tracker) land(id string) {
-	if id == "0" {
-		t.place.atStation, t.place.headingFor = false, gamelog.QuantumTarget{}
+// remember notes the code of the landing place with this number. The numbers mean the same in every session.
+func remember(codes *map[string]string, landing, code string) {
+	if landing == "" || len(*codes) >= mostStations && (*codes)[landing] == "" {
+		return
+	}
+	if *codes == nil {
+		*codes = map[string]string{}
+	}
+	(*codes)[landing] = code
+}
+
+// land follows the pilot from one landing place to the next. A pilot who leaves one is still near it, in the space
+// around it. The next change of place without a landing means that they are far away: a jump causes it within seconds,
+// and in 5.0 often no other line tells of the jump.
+func (t *Tracker) land(event gamelog.Landing) {
+	if event.ID == "0" {
+		if t.place.around != "" && event.Location != t.place.around {
+			t.leaveBehind()
+		}
+		t.place.atStation, t.place.around, t.place.headingFor = false, event.Location, gamelog.QuantumTarget{}
+
 		return
 	}
 
-	t.place.landing, t.place.atStation, t.place.headingFor = id, true, t.quantum
-	if id != t.place.stationLanding {
-		// The station's code follows in a line of its own.
+	t.place.landing, t.place.atStation, t.place.around, t.place.headingFor = event.ID, true, "", t.quantum
+	if event.ID != t.place.stationLanding {
+		// The station's code follows in a line of its own, but only when the pilot opens the inventory there.
+		body := t.place.body
 		t.place.station, t.place.stationName, t.place.body = "", "", ""
+		if code := t.stations[event.ID]; code != "" {
+			t.arriveAtStation(code)
+		} else if code := t.bodies[event.ID]; code != "" {
+			t.enterSystem(systemOf(code))
+			t.place.body = code
+		} else if t.ship.Vehicle != (gamelog.Vehicle{}) && t.ship.left.IsZero() {
+			// Every area on a planet has a number of its own. Whoever flies from one to the next without a jump is still
+			// at the same planet. Without a ship they may have died and woken up far away.
+			t.place.body = body
+		}
 	}
 }
 
@@ -267,10 +361,15 @@ func (t *Tracker) nameStation(name string) {
 }
 
 // arriveByQuantum forgets the station the ship left. The log names the next one only when the pilot lands there,
-// maybe much later, and a kill without a place is better than one at the wrong place. The jurisdiction stays: its
-// notice is written when a border is crossed, during the jump, and not again on arrival.
+// maybe much later, and a kill that names the star system alone is better than one at the wrong place.
 func (t *Tracker) arriveByQuantum(arrived gamelog.Vehicle) {
 	if arrived != t.quantum.Ship {
+		// 5.x often does not say which destination was chosen. A pilot who is at a station then landed there on this
+		// jump: whoever leaves one is at none until the next landing.
+		if t.mayFly(arrived.ID) && !t.place.atStation {
+			t.leaveBehind()
+		}
+
 		return
 	}
 
@@ -286,7 +385,9 @@ func (t *Tracker) arriveByQuantum(arrived gamelog.Vehicle) {
 	// asks for the inventory at other moments too.
 	cameOnThisJump := t.place.headingFor == t.quantum
 	if t.quantum.Destination != t.place.station && !cameOnThisJump {
-		t.place = place{body: t.place.body, jurisdiction: t.place.jurisdiction}
+		body := t.place.body
+		t.leaveBehind()
+		t.place.body = body
 	}
 }
 
@@ -296,6 +397,9 @@ func (t *Tracker) placeExplosion(at time.Time, event gamelog.Body) {
 		if k.report.Kill.VehicleID == event.Vehicle.ID && at.Sub(k.at).Abs() <= sameExplosion {
 			if k.report.Kill.Place == nil {
 				k.report.Kill.Place = &api.Place{Source: "log", Hierarchy: []api.PlaceLevel{}}
+			}
+			if system := systemOf(event.Code); system != "" {
+				k.report.Kill.Place.System = api.Text(system)
 			}
 			k.report.Kill.Place.Body = api.Text(event.Code)
 		}
@@ -439,8 +543,13 @@ func (t *Tracker) placeAt(at time.Time, zone string) *api.Place {
 	if zone == "" {
 		zone = t.place.body
 	}
+	system := t.place.system
+	if of := systemOf(zone); of != "" {
+		system = of
+	}
 	result := api.Place{
 		Source:       "log",
+		System:       api.Text(system),
 		Body:         api.Text(zone),
 		Station:      api.Text(t.place.station),
 		StationName:  api.Text(t.place.stationName),
@@ -457,7 +566,7 @@ func (t *Tracker) placeAt(at time.Time, zone string) *api.Place {
 		if name := clean(t.telemetryPlace.Jurisdiction); name != "" {
 			result.Jurisdiction = api.Text(name)
 		}
-	} else if result.Body == "" && result.Station == "" && result.Jurisdiction == "" {
+	} else if result.System == "" && result.Body == "" && result.Station == "" && result.Jurisdiction == "" {
 		return nil
 	}
 

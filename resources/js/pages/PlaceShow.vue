@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import ConfirmedNote from '@/components/ConfirmedNote.vue';
 import EntityPage from '@/components/EntityPage.vue';
 import PageHead from '@/components/PageHead.vue';
 import RankList from '@/components/RankList.vue';
@@ -50,7 +51,7 @@ const names = computed(() => ({ place: props.place?.name ?? '', system: props.sy
                     </dd>
                 </div>
             </dl>
-            <p class="mt-3 text-ink-2">{{ t('confirmed.note') }}</p>
+            <ConfirmedNote class="mt-3" />
         </template>
         <template #side>
             <RankList :title="t('place.places')" :rows="placeRanks(places, false)" />
