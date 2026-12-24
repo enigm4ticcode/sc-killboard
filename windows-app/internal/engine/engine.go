@@ -111,8 +111,11 @@ var (
 	// A game that started this long ago would have its telemetry up. The app stops asking for it when it has not
 	// answered for this long while the game runs.
 	telemetryStartup = 2 * time.Minute
-	sessionEvery     = time.Hour
-	sessionRetry     = time.Minute
+	// A game that started this long ago is up. When its log has not named the pilot by then, the app does not know the
+	// line that does, and no longer says that the game is starting.
+	gameStartup  = 10 * time.Minute
+	sessionEvery = time.Hour
+	sessionRetry = time.Minute
 	// How often a frame of the telemetry is read.
 	frameEvery = telemetry.SampleEvery
 )
@@ -205,6 +208,9 @@ type Engine struct {
 	gameFolder  string
 	gameRunning bool
 	gameStarted time.Time // the time of the first line of the game's log since it was started; zero while it is not running
+	gameIdle    time.Time // when the game was last seen not running; zero when it has run ever since the app started
+	loggedIn    time.Time // the time of the newest line that names the pilot
+	logWaits    bool      // the log is not read yet, because the game may still be starting
 	tracker     *tracker.Tracker
 	logUnknown  bool // none of the first lines of the log looks like the game's
 	// The lines of the current log, and those with the game's time stamp, counted until one has it. Only the
@@ -397,7 +403,7 @@ func (e *Engine) followGame() {
 			e.gameRunning = running
 			if !running {
 				// The game's next start begins a new log, and that is when it starts.
-				e.gameStarted = time.Time{}
+				e.gameStarted, e.gameIdle = time.Time{}, time.Now()
 			}
 			logOnly := e.logOnly()
 			if !running || logOnly {
@@ -454,6 +460,16 @@ func (e *Engine) gameRanAt(at time.Time) {
 	if e.gameStarted.IsZero() || at.Before(e.gameStarted) {
 		e.gameStarted = at
 	}
+}
+
+// gameStarting tells whether the game runs but nobody can play yet: its log names the pilot only when they are logged in.
+// A log from before this start names one too, which does not count. e.mu is held.
+func (e *Engine) gameStarting() bool {
+	if !e.gameRunning {
+		return false
+	}
+
+	return e.logWaits || e.loggedIn.Before(e.gameIdle) && time.Since(e.gameIdle) < gameStartup
 }
 
 // restartNeeded tells whether the telemetry was switched on after the game started: then it answers only from the
@@ -545,6 +561,7 @@ func (e *Engine) newLog(path string) {
 	e.tracker.Reset()
 	e.logPath, e.logState, e.gameFolder, e.gameStarted, e.telemetryOn = path, LogNotFound, "", time.Time{}, false
 	e.logLines, e.stampedLines, e.logUnknown = 0, 0, false
+	e.loggedIn, e.logWaits = time.Time{}, false
 	if path != "" {
 		e.logState, e.gameFolder = LogWaiting, game.FolderOf(path)
 	}
@@ -573,6 +590,9 @@ func (e *Engine) readLog(tailer *gamelog.Tailer, failures int) int {
 		e.mu.Lock()
 		defer e.mu.Unlock()
 		e.gameRanAt(entry.Time)
+		if _, ok := entry.Event.(gamelog.Login); ok {
+			e.loggedIn = entry.Time
+		}
 		e.tracker.Log(entry)
 		news = true
 	}
@@ -596,7 +616,9 @@ func (e *Engine) readLog(tailer *gamelog.Tailer, failures int) int {
 	for _, report := range reports {
 		e.listKill(report)
 	}
-	news = news || len(reports) > 0 || e.logState != before
+	waits := tailer.Waits()
+	news = news || len(reports) > 0 || e.logState != before || e.logWaits != waits
+	e.logWaits = waits
 	e.mu.Unlock()
 
 	if len(reports) > 0 {

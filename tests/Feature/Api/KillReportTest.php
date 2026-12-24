@@ -809,6 +809,16 @@ it('takes a report that says nothing about the controls as before', function (ar
     'nothing' => [['at_controls' => null]],
 ]);
 
+it('names the star system of a kill far from everything', function (): void {
+    $farAway = ['source' => 'log', 'system' => 'Pyro', 'body' => null, 'station' => null, 'station_name' => null, 'at_station' => false, 'jurisdiction' => null];
+
+    reportKills(User::factory()->create(), VEX, destroyed(['place' => $farAway]))->assertOk();
+    expect(Kill::query()->sole())->system->toBe('Pyro')->place->toBeNull();
+
+    reportKills(User::factory()->create(), ORRIN, destroyed(['place' => near('pyro3')]))->assertOk();
+    expect(Kill::query()->sole())->system->toBe('Pyro')->place->toBe('Bloom');
+});
+
 it('never wipes what an earlier report knew', function (): void {
     reportKills(User::factory()->create(), ORRIN, destroyed(['place' => near('Stanton_2b_Daymar')]));
     reportKills(User::factory()->create(), MARU, destroyed(), ['game_version' => null]);

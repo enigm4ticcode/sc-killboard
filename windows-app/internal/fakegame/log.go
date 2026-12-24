@@ -79,9 +79,20 @@ func Landing(p Pilot, from, to string) string {
 	return fmt.Sprintf("[Notice] <Update Inventory Location> Player [%s] is changing location. Landing [%s] -> [%s]. Location [1] -> [2]. Pending [0] [Team_CoreGameplayFeatures][Inventory]", p.Name, from, to)
 }
 
+// Moving is the same line for a player who has left the landing place and gets to another part of space: around the
+// station, then the open space.
+func Moving(p Pilot, landing, from, to string) string {
+	return fmt.Sprintf("[Notice] <Update Inventory Location> Player [%s] is changing location. Landing [%s] -> [0]. Location [%s] -> [%s]. Pending [0] [Team_CoreGameplayFeatures][Inventory]", p.Name, landing, from, to)
+}
+
 // Grid is written when things load in the space around a body.
 func Grid(body string) string {
 	return "SURROGATE enabling grid surrogate tracking for cluster_example_069 (Example Reach) (1.000000 2.000000 3.000000) in grid of " + body
+}
+
+// Door is written when a door with a sensor loads near the player, in a building on a planet or a moon.
+func Door(body string) string {
+	return "[Notice] <ProximitySensorMakingLocalHelper> Proximity sensor [DoorProximitySensorItem_900000000801 - Class(DoorProximitySensorItem) - Context(Streamable Immovable) - Socpak(Data/objectcontainers/pu/loc/mod/outpost/example/example_int_001.socpak)] is creating a local helper for cross-zone detection. Master zone is [StreamingSOC_example_int_001 - Class(ObjectContainer) - Context(Streamable Movable) - Socpak(Data/objectcontainers/pu/loc/mod/outpost/example/example_int_comp_001.socpak)], helper is being made in zone [cluster_example_069 - Class(BaseLocationTemplate) - Context(Streamable Movable) - Socpak(Data/objectcontainers/pu/system/example/" + body + ".socpak)] [Team_CoreGameplayFeatures][Gateway]"
 }
 
 // ThrownOut is written for a person whose ship blew up around them.
@@ -103,6 +114,31 @@ func QuantumTarget(ship Ship, destination string) string {
 // QuantumArrival is written when a ship reaches its destination.
 func QuantumArrival(ship Ship) string {
 	return fmt.Sprintf("[Notice] <Quantum Drive Arrived - Arrived at Final Destination> [ItemNavigation][CL][1] | NOT AUTH | %s[%s]|CSCItemNavigation::OnQuantumDriveArrived|Quantum Drive has arrived at final destination [Team_CGP4][QuantumTravel]", ship, ship.ID)
+}
+
+// QuantumBroken is written when a ship drops out of a quantum jump before it is there.
+func QuantumBroken(ship Ship) string {
+	return fmt.Sprintf("[Notice] <QT Replica Abort In Flight> [QuantumDrive][AbortNotice] From state: Flight_In_Progress LastExitReason:  ArrivalFailureFlags: 0 SpoolStatus: Off QTStarted: 1 ElapsedSeconds: 10.500 TotalSeconds: 99.250 Powered: 1 NavTargetValid: 1 - HasAuthority: 0 Drive: 900000000999 Vehicle: %s [Team_CGP4][QuantumTravel]", ship.ID)
+}
+
+// Starmap is written when the map asks the ship the player sits in for its route, and it has none.
+func Starmap(ship Ship) string {
+	return fmt.Sprintf("[Notice] <Failed to get starmap route data!> [ItemNavigation][CL][1] | NOT AUTH | %s[%s]|CSCItemNavigation::GetStarmapRouteSegmentData|No Route loaded! [Team_CGP4][QuantumTravel]", ship, ship.ID)
+}
+
+// LoadingScreen is written when the loading screen closes. In the universe it names the star system, or "pu".
+func LoadingScreen(name string) string {
+	return "Loading screen for " + name + " : SC_Frontend closed after 12.34 seconds"
+}
+
+// SystemChange is written on the way through a jump point.
+func SystemChange(p Pilot, from, to string) string {
+	return fmt.Sprintf("[Notice] <Changing Solar System> CEntityComponentJumpTunnelHost::RmChangeSolarSystem | CL1 NOT AUTH | %s | JumpTunnelHost_900000000998 [900000000998] | Client entity %s was found in tunnel zone JumpTunnelHost_900000000998, changing system from %s to %s [Team_VehicleFeatures][JumpSystem]", from, p.Name, from, to)
+}
+
+// PlanetLoaded is written for every planet while the universe loads, and later for the one the player gets close to.
+func PlanetLoaded(body string) string {
+	return fmt.Sprintf("[Notice] <Planet CPU Maps Loaded> Planet '%s' (entity 900000000997) CPU maps: splat 512x512 CRC 0x1234567, climate 512x512 CRC 0x1234567, ID map 512x512 CRC 0x1234567 [Team_PlanetTech][Planet]", body)
 }
 
 // Jurisdiction is the message on the player's screen when crossing a border.

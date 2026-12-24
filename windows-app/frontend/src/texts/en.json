@@ -4,10 +4,12 @@
     "app.back": "Back",
 
     "tray.recording": "SC Killboard is recording your kills",
+    "tray.starting": "SC Killboard: Star Citizen is starting",
     "tray.waiting": "SC Killboard is waiting for Star Citizen",
     "tray.attention": "SC Killboard needs you. Click to see why",
     "tray.update_required": "SC Killboard needs an update. Click to install it",
     "menu.recording": "Recording your kills",
+    "menu.starting": "Star Citizen is starting",
     "menu.waiting": "Waiting for Star Citizen",
     "menu.attention": "Needs your attention",
     "menu.update_required": "Update needed",
@@ -102,6 +104,8 @@
 
     "mood.recording": "Recording your kills",
     "mood.recording_text": "Star Citizen is running. Kills appear on the website by themselves.",
+    "mood.starting": "Star Citizen is starting",
+    "mood.starting_text": "Recording starts by itself in a moment.",
     "mood.waiting": "Waiting for Star Citizen",
     "mood.waiting_text": "Recording starts by itself when you play.",
     "mood.linking": "Confirm in your browser",

@@ -17,7 +17,7 @@ read nothing there.
 
 | Part | Where | What it does |
 | --- | --- | --- |
-| Website | [`routes/web.php`](../routes/web.php), [`app/Http/Controllers/`](../app/Http/Controllers/), [`resources/js/`](../resources/js/) | The feed, pilots, organizations, ships, places, rankings, search, the account page, the page that connects an app and the feedback page. Laravel 13 with Vue 3 pages through Inertia 3. Pages are rendered on the server first, by a small Node process. Sign-in is with Discord. |
+| Website | [`routes/web.php`](../routes/web.php), [`app/Http/Controllers/`](../app/Http/Controllers/), [`resources/js/`](../resources/js/) | The feed, pilots, organizations, ships, places, rankings, search, the account page, the page that connects an app, the page that explains how kills count and the feedback page. Laravel 13 with Vue 3 pages through Inertia 3. Pages are rendered on the server first, by a small Node process. Sign-in is with Discord. |
 | Admin pages | [`routes/web.php`](../routes/web.php), [`app/Http/Controllers/Admin/`](../app/Http/Controllers/Admin/), [`resources/js/pages/admin/`](../resources/js/pages/admin/) | Under `/admin`, for the people who run the site: accounts and kills, bans, feedback, the log and the site's own channels in Discord. For everybody else who is signed in they do not exist. |
 | The app's API | [`routes/app-api.php`](../routes/app-api.php), [`app/Http/Controllers/Api/`](../app/Http/Controllers/Api/) | Eight routes under `/api/app/v1`, private to the Windows app: connect a PC, fetch its token, ask for the newest app, read or end the session, say that the terms of use are agreed to, delete the account of a child, and send kills. There is no public API. |
 | Small public answers | [`routes/stateless.php`](../routes/stateless.php) | `/live` (which version of the board's first page is the newest), ship pictures, the sitemaps and the health checks. No session and no cookies. |
@@ -63,9 +63,10 @@ are kept in Cloudflare R2.
    unless the person picked a file or folder by hand.
 2. **It reads `Game.log` as the game writes it.** Twice a second it opens the file, reads what
    is new and closes it again
-   ([`internal/gamelog/tailer.go`](../windows-app/internal/gamelog/tailer.go)). The game starts a
-   new `Game.log` for each session and moves the finished one into `logbackups`, but it names the
-   pilot and the channel only when it starts. An app that starts later therefore reads first the
+   ([`internal/gamelog/tailer.go`](../windows-app/internal/gamelog/tailer.go)). The game can
+   start a new `Game.log` for each session and move the finished one into `logbackups` (5.0 goes on in
+   the same one from the menu into the universe), but it names the pilot and the channel only when it
+   starts. An app that starts later therefore reads first the
    finished logs since the game's start, oldest first, and then `Game.log` from its beginning. It
    looks through 60 of them at most, and leaves them all alone when it cannot tell where this run
    of the game began: another run may have had another pilot. For the same reason it waits, for ten
@@ -93,7 +94,9 @@ are kept in Cloudflare R2.
    destroyed for good, was not removed by the game itself, belonged to a player, was credited to
    a player other than its owner, and blew up in the persistent universe, not in Arena Commander
    or the menu. A report waits a moment for the lines that name the place and that say whether
-   the pilot had let go of the ship's controls. When the game credits a ship to the pilot at
+   the pilot had let go of the ship's controls. The tracker always keeps the star system the pilot is
+   in, and forgets a station as soon as the log shows that they are far away from it: a kill then
+   names the system alone, and never the wrong station. When the game credits a ship to the pilot at
    this PC, and that pilot let go of its controls up to 150 seconds before it blew up, the report
    carries the mark `at_controls`, and the site keeps the ship off the board. Each report has a
    key: the SHA-256 of the server, the vehicle's number and the time.

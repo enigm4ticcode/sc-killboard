@@ -104,7 +104,7 @@ return [
         'url' => env('PICTURES_URL', 'https://img.sc-killboard.com'),
         // A picture is only ever downloaded from these hosts, which are RSI's own. One that a profile names elsewhere
         // waits, with the copy the site has, and the log names its host once a day: add it here if it is RSI's.
-        'hosts' => ['robertsspaceindustries.com', 'cdn.robertsspaceindustries.com', 'media.robertsspaceindustries.com'],
+        'hosts' => ['robertsspaceindustries.com', 'cdn.robertsspaceindustries.com', 'media.robertsspaceindustries.com', 'theverse.robertsspaceindustries.com'],
         // Pictures that wait for their copy are worked through this many a minute (pictures:catch-up), so that the
         // look-ups of new pilots keep most of the pace above.
         'catch_up_per_minute' => 3,

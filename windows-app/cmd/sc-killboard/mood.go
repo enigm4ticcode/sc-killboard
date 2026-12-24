@@ -10,6 +10,7 @@ type mood string
 
 const (
 	recording mood = "recording"
+	starting  mood = "starting" // the game loads
 	waiting   mood = "waiting"
 	attention mood = "attention"
 )
@@ -18,6 +19,8 @@ func moodOf(status engine.Status) mood {
 	switch {
 	case status.Problem != nil && !status.Problem.Optional, status.Account.State != engine.Connected:
 		return attention
+	case status.GameStarting:
+		return starting
 	case status.GameRunning && status.GameLog.State == engine.LogReading:
 		return recording
 	default:

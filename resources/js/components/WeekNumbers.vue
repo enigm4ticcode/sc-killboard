@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ConfirmedNote from '@/components/ConfirmedNote.vue';
 import { useText } from '@/composables/useText';
 import type { Activity } from '@/types/models';
 
@@ -20,6 +21,6 @@ const ROWS: (keyof Activity)[] = ['kills', 'pilots', 'organizations', 'ships', '
                 </dd>
             </div>
         </dl>
-        <p class="mt-3 border-t border-seam pt-3 text-[0.9375rem] text-ink-2">{{ t('confirmed.note') }}</p>
+        <ConfirmedNote class="mt-3 border-t border-seam pt-3 text-[0.9375rem]" />
     </section>
 </template>

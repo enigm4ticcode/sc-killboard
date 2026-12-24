@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
 
-/** A pilot's picture or an organization's emblem. Without one, the first letter of the name. */
+/** A pilot's picture (useFace) or an organization's emblem. Without one, the first letter of the name. */
 defineProps<{ name: string; image: string | null }>();
 const failed = ref(false);
 // A picture that failed before the page came to life has told nobody. One that has not begun to load is not "complete".

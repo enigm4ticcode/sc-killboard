@@ -5,6 +5,7 @@ import (
 	"runtime"
 	"runtime/debug"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -150,7 +151,7 @@ func (s *shell) paint() {
 
 // trayIcons returns the icon for a light and for a dark taskbar.
 func trayIcons(m mood) (light, dark []byte) {
-	if m == waiting {
+	if m == waiting || m == starting {
 		return icon("tray-waiting-light"), icon("tray-waiting-dark")
 	}
 
@@ -277,6 +278,8 @@ func (s *shell) startWithWindows() error {
 	return s.register(status.StartWithWindows)
 }
 
+// registerWithWindows writes the entry only when it is not there yet. Programs that guard a PC watch who writes to that
+// part of the registry, and one of them closed an app that wrote it at every start.
 func (s *shell) registerWithWindows(on bool) error {
 	if runtime.GOOS != "windows" {
 		return nil
@@ -284,6 +287,15 @@ func (s *shell) registerWithWindows(on bool) error {
 	if !on {
 		return s.app.Autostart.Disable()
 	}
+	if status, err := s.app.Autostart.Status(); err == nil && isRegistered(status) {
+		return nil
+	}
 
 	return s.app.Autostart.EnableWithOptions(application.AutostartOptions{Identifier: runValue, Arguments: []string{argHidden}})
+}
+
+// isRegistered tells whether Windows already starts this very program. An entry of another copy of the app counts as
+// none: Status looks for the path of the program that asks.
+func isRegistered(status application.AutostartStatus) bool {
+	return status.Enabled && strings.HasSuffix(status.Path, `\`+runValue)
 }

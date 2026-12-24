@@ -98,7 +98,7 @@ func TestAKillIsReportedExactlyAsTheSiteExpectsIt(t *testing.T) {
 			Reason:         "SelfDestruct",
 			PilotShipClass: "AEGS_Gladius",
 			Place: &api.Place{
-				Source: "log", Body: "nyx1", Station: "RR_JP_NyxCastra", StationName: "Stanton Gateway",
+				Source: "log", System: "Nyx", Body: "nyx1", Station: "RR_JP_NyxCastra", StationName: "Stanton Gateway",
 				Hierarchy: []api.PlaceLevel{}, Jurisdiction: "UEE",
 			},
 		},
@@ -406,7 +406,7 @@ func placeText(p *api.Place) string {
 		return "nowhere"
 	}
 
-	return fmt.Sprintf("%s|%s|%s|%s|%v|%s", p.Source, p.Body, p.Station, p.StationName, p.AtStation, p.Jurisdiction)
+	return fmt.Sprintf("%s|%s|%s|%s|%v|%s|%s", p.Source, p.Body, p.Station, p.StationName, p.AtStation, p.Jurisdiction, p.System)
 }
 
 func TestThePlaceInTheLog(t *testing.T) {
@@ -416,37 +416,37 @@ func TestThePlaceInTheLog(t *testing.T) {
 		want  string
 	}{
 		"nothing known":           {nil, "nowhere"},
-		"in a city":               {[]string{arrive("5", "Stanton3_Area18"), Jurisdiction("ArcCorp")}, "log||Stanton3_Area18||true|ArcCorp"},
-		"left the city":           {[]string{arrive("5", "Stanton3_Area18"), Landing(Vex, "5", "0")}, "log||Stanton3_Area18||false|"},
-		"came back":               {[]string{arrive("5", "Stanton3_Area18"), Landing(Vex, "5", "0"), Landing(Vex, "5", "5")}, "log||Stanton3_Area18||true|"},
-		"next station, unnamed":   {[]string{arrive("5", "Stanton3_Area18"), Landing(Vex, "5", "6")}, "nowhere"},
-		"next station":            {[]string{Grid("nyx1"), arrive("5", "Stanton3_Area18"), arrive("6", "RR_ARC_LEO")}, "log||RR_ARC_LEO||true|"},
-		"planet's name":           {[]string{arrive("6", "RR_ARC_LEO"), RouteStart(gladius, "ArcCorp")}, "log||RR_ARC_LEO||true|"},
-		"gateway's name":          {[]string{arrive("6", "RR_JP_NyxCastra"), RouteStart(gladius, "Stanton Gateway"), RouteStart(gladius, "Nyx")}, "log||RR_JP_NyxCastra|Stanton Gateway|true|"},
-		"quantum to a moon":       {[]string{arrive("6", "RR_HUR_LEO"), QuantumTarget(gladius, "OOC_Stanton_1b_Aberdeen"), Landing(Vex, "6", "0"), QuantumArrival(gladius)}, "log|OOC_Stanton_1b_Aberdeen|||false|"},
-		"quantum, not there yet":  {[]string{Grid("OOC_Stanton_1_Hurston"), QuantumTarget(gladius, "OOC_Stanton_1b_Aberdeen")}, "log|OOC_Stanton_1_Hurston|||false|"},
-		"quantum to a number":     {[]string{Grid("nyx1"), Jurisdiction("UEE"), QuantumTarget(gladius, "123456"), QuantumArrival(gladius)}, "log||||false|UEE"},
-		"somebody else's arrival": {[]string{Grid("nyx1"), QuantumTarget(gladius, "123456"), QuantumArrival(mantis)}, "log|nyx1|||false|"},
+		"in a city":               {[]string{arrive("5", "Stanton3_Area18"), Jurisdiction("ArcCorp")}, "log||Stanton3_Area18||true|ArcCorp|Stanton"},
+		"left the city":           {[]string{arrive("5", "Stanton3_Area18"), Landing(Vex, "5", "0")}, "log||Stanton3_Area18||false||Stanton"},
+		"came back":               {[]string{arrive("5", "Stanton3_Area18"), Landing(Vex, "5", "0"), Landing(Vex, "5", "5")}, "log||Stanton3_Area18||true||Stanton"},
+		"next station, unnamed":   {[]string{arrive("5", "Stanton3_Area18"), Landing(Vex, "5", "6")}, "log||||false||Stanton"},
+		"next station":            {[]string{Grid("nyx1"), arrive("5", "Stanton3_Area18"), arrive("6", "RR_ARC_LEO")}, "log||RR_ARC_LEO||true||Stanton"},
+		"planet's name":           {[]string{arrive("6", "RR_ARC_LEO"), RouteStart(gladius, "ArcCorp")}, "log||RR_ARC_LEO||true||Stanton"},
+		"gateway's name":          {[]string{arrive("6", "RR_JP_NyxCastra"), RouteStart(gladius, "Stanton Gateway"), RouteStart(gladius, "Nyx")}, "log||RR_JP_NyxCastra|Stanton Gateway|true||Nyx"},
+		"quantum to a moon":       {[]string{arrive("6", "RR_HUR_LEO"), QuantumTarget(gladius, "OOC_Stanton_1b_Aberdeen"), Landing(Vex, "6", "0"), QuantumArrival(gladius)}, "log|OOC_Stanton_1b_Aberdeen|||false||Stanton"},
+		"quantum, not there yet":  {[]string{Grid("OOC_Stanton_1_Hurston"), QuantumTarget(gladius, "OOC_Stanton_1b_Aberdeen")}, "log|OOC_Stanton_1_Hurston|||false||Stanton"},
+		"quantum to a number":     {[]string{Grid("nyx1"), Jurisdiction("UEE"), QuantumTarget(gladius, "123456"), QuantumArrival(gladius)}, "log||||false|UEE|Nyx"},
+		"somebody else's arrival": {[]string{Grid("nyx1"), QuantumTarget(gladius, "123456"), QuantumArrival(mantis)}, "log|nyx1|||false||Nyx"},
 		"back in the menu":        {[]string{Grid("nyx1"), Mode("SC_Frontend"), Mode("SC_Default")}, "nowhere"},
 
 		// A quantum jump leaves the station behind: the log names the next one only when the pilot lands there.
-		"quantum to a city":    {[]string{arrive("5", "Stanton3_Area18"), Jurisdiction("ArcCorp"), QuantumTarget(gladius, "ObjectContainer_Lorville_City"), Landing(Vex, "5", "0"), Jurisdiction("UEE"), Jurisdiction("Hurston Dynamics"), QuantumArrival(gladius)}, "log||||false|Hurston Dynamics"},
-		"quantum, left unseen": {[]string{arrive("5", "Stanton3_Area18"), QuantumTarget(gladius, "123456"), QuantumArrival(gladius)}, "nowhere"},
-		"another ship arrives": {[]string{arrive("5", "RR_HUR_L5"), Landing(Vex, "5", "0"), QuantumTarget(gladius, "123456"), QuantumArrival(mantis)}, "log||RR_HUR_L5||false|"},
-		"landed after quantum": {[]string{arrive("5", "Stanton3_Area18"), Landing(Vex, "5", "0"), QuantumTarget(gladius, "ObjectContainer_Lorville_City"), QuantumArrival(gladius), arrive("6", "Stanton1_Lorville")}, "log||Stanton1_Lorville||true|"},
-		"quantum, old landing": {[]string{arrive("5", "Stanton3_Area18"), Landing(Vex, "5", "0"), QuantumTarget(gladius, "123456"), QuantumArrival(gladius), Station(Vex, "Stanton1_Lorville"), Landing(Vex, "0", "5")}, "nowhere"},
-		"5.x, before arriving": {[]string{arrive("4", "RR_JP_NyxCastra"), QuantumTarget(gladius, "123456"), Landing(Vex, "4", "0"), Grid("nyx1")}, "log|nyx1|RR_JP_NyxCastra||false|"},
-		"5.x, after arriving":  {[]string{arrive("4", "RR_JP_NyxCastra"), QuantumTarget(gladius, "123456"), Landing(Vex, "4", "0"), Grid("nyx1"), QuantumArrival(gladius), Grid("nyx1")}, "log|nyx1|||false|"},
+		"quantum to a city":    {[]string{arrive("5", "Stanton3_Area18"), Jurisdiction("ArcCorp"), QuantumTarget(gladius, "ObjectContainer_Lorville_City"), Landing(Vex, "5", "0"), Jurisdiction("UEE"), Jurisdiction("Hurston Dynamics"), QuantumArrival(gladius)}, "log||||false|Hurston Dynamics|Stanton"},
+		"quantum, left unseen": {[]string{arrive("5", "Stanton3_Area18"), QuantumTarget(gladius, "123456"), QuantumArrival(gladius)}, "log||||false||Stanton"},
+		"another ship arrives": {[]string{arrive("5", "RR_HUR_L5"), Landing(Vex, "5", "0"), QuantumTarget(gladius, "123456"), QuantumArrival(mantis)}, "log||RR_HUR_L5||false||Stanton"},
+		"landed after quantum": {[]string{arrive("5", "Stanton3_Area18"), Landing(Vex, "5", "0"), QuantumTarget(gladius, "ObjectContainer_Lorville_City"), QuantumArrival(gladius), arrive("6", "Stanton1_Lorville")}, "log||Stanton1_Lorville||true||Stanton"},
+		"quantum, old landing": {[]string{arrive("5", "Stanton3_Area18"), Landing(Vex, "5", "0"), QuantumTarget(gladius, "123456"), QuantumArrival(gladius), Station(Vex, "Stanton1_Lorville"), Landing(Vex, "0", "5")}, "log||Stanton3_Area18||true||Stanton"},
+		"5.x, before arriving": {[]string{arrive("4", "RR_JP_NyxCastra"), QuantumTarget(gladius, "123456"), Landing(Vex, "4", "0"), Grid("nyx1")}, "log|nyx1|RR_JP_NyxCastra||false||Nyx"},
+		"5.x, after arriving":  {[]string{arrive("4", "RR_JP_NyxCastra"), QuantumTarget(gladius, "123456"), Landing(Vex, "4", "0"), Grid("nyx1"), QuantumArrival(gladius), Grid("nyx1")}, "log|nyx1|||false||Nyx"},
 
 		// Only a landing after the destination was chosen, with no leaving since, puts the arrival at the station.
-		"quantum, named again": {[]string{arrive("5", "RR_ARC_LEO"), Landing(Vex, "5", "0"), QuantumTarget(gladius, "123456"), Station(Vex, "RR_ARC_LEO"), QuantumArrival(gladius)}, "nowhere"},
-		"quantum after a stop": {[]string{arrive("5", "Stanton3_Area18"), Landing(Vex, "5", "0"), QuantumTarget(gladius, "123456"), arrive("6", "RR_ARC_LEO"), Landing(Vex, "6", "0"), QuantumArrival(gladius)}, "nowhere"},
-		"same target again":    {[]string{QuantumTarget(gladius, "123456"), QuantumArrival(gladius), arrive("5", "Stanton3_Area18"), QuantumTarget(gladius, "123456"), QuantumArrival(gladius)}, "nowhere"},
+		"quantum, named again": {[]string{arrive("5", "RR_ARC_LEO"), Landing(Vex, "5", "0"), QuantumTarget(gladius, "123456"), Station(Vex, "RR_ARC_LEO"), QuantumArrival(gladius)}, "log||||false||Stanton"},
+		"quantum after a stop": {[]string{arrive("5", "Stanton3_Area18"), Landing(Vex, "5", "0"), QuantumTarget(gladius, "123456"), arrive("6", "RR_ARC_LEO"), Landing(Vex, "6", "0"), QuantumArrival(gladius)}, "log||||false||Stanton"},
+		"same target again":    {[]string{QuantumTarget(gladius, "123456"), QuantumArrival(gladius), arrive("5", "Stanton3_Area18"), QuantumTarget(gladius, "123456"), QuantumArrival(gladius)}, "log||||false||Stanton"},
 
 		// An arrival at the station itself forgets nothing.
-		"quantum to a station": {[]string{arrive("5", "RR_ARC_LEO"), Landing(Vex, "5", "0"), QuantumTarget(gladius, "123456"), arrive("6", "RR_JP_StantonMagnus"), QuantumArrival(gladius)}, "log||RR_JP_StantonMagnus||true|"},
-		"quantum back":         {[]string{arrive("5", "RR_ARC_LEO"), Landing(Vex, "5", "0"), QuantumTarget(gladius, "123456"), Landing(Vex, "0", "5"), QuantumArrival(gladius)}, "log||RR_ARC_LEO||true|"},
-		"quantum to its code":  {[]string{arrive("5", "RR_HUR_L5"), Landing(Vex, "5", "0"), QuantumTarget(gladius, "RR_HUR_L5"), QuantumArrival(gladius)}, "log||RR_HUR_L5||false|"},
+		"quantum to a station": {[]string{arrive("5", "RR_ARC_LEO"), Landing(Vex, "5", "0"), QuantumTarget(gladius, "123456"), arrive("6", "RR_JP_StantonMagnus"), QuantumArrival(gladius)}, "log||RR_JP_StantonMagnus||true||Stanton"},
+		"quantum back":         {[]string{arrive("5", "RR_ARC_LEO"), Landing(Vex, "5", "0"), QuantumTarget(gladius, "123456"), Landing(Vex, "0", "5"), QuantumArrival(gladius)}, "log||RR_ARC_LEO||true||Stanton"},
+		"quantum to its code":  {[]string{arrive("5", "RR_HUR_L5"), Landing(Vex, "5", "0"), QuantumTarget(gladius, "RR_HUR_L5"), QuantumArrival(gladius)}, "log||RR_HUR_L5||false||Stanton"},
 	}
 
 	for name, test := range tests {
@@ -463,10 +463,10 @@ func TestThePlaceInTheLog(t *testing.T) {
 	}
 }
 
-// Since a jump leaves no station behind, more kills have no place. They wait one batch for it and no longer. Told
+// Since a jump leaves no station behind, more kills name the system alone. They wait one batch for a place and no longer. Told
 // with a ship the pilot lost: a kill of their own waits longer, for a line about the controls.
 func TestAKillWithoutAPlaceWaitsOneBatchAndIsSent(t *testing.T) {
-	for want, known := range map[string][]string{"nowhere": nil, "log||||false|UEE": {Jurisdiction("UEE")}} {
+	for want, known := range map[string][]string{"log||||false||Stanton": nil, "log||||false|UEE|Stanton": {Jurisdiction("UEE")}} {
 		s := playing()
 		s.read(known...)
 		s.read(Landing(Vex, "0", "5"), Station(Vex, "Stanton3_Area18"), Landing(Vex, "5", "0"), QuantumTarget(gladius, "123456"),
@@ -490,7 +490,7 @@ func TestThePlaceOfTheExplosion(t *testing.T) {
 		t.Fatal("reported before the next batch could name the place")
 	}
 	s.read(ThrownOut(Maru, gladius, "pyro3"), ThrownOut(Maru, mantis, "pyro5a"))
-	if got := placeText(one(t, s.flush()).Kill.Place); got != "log|pyro5a|||false|" {
+	if got := placeText(one(t, s.flush()).Kill.Place); got != "log|pyro5a|||false||Pyro" {
 		t.Fatalf("got %s", got)
 	}
 }
@@ -549,13 +549,13 @@ func TestThePlaceFromTelemetry(t *testing.T) {
 
 	s.read(Destroyed(mantis, Maru.ID, "Combat", Vex))
 	got := one(t, s.flush()).Kill.Place
-	if placeText(got) != "telemetry|nyx1|||false|Ungoverned" || len(got.Hierarchy) != 8 || got.Hierarchy[0] != (api.PlaceLevel{ID: "id0", Name: "Level 0"}) {
+	if placeText(got) != "telemetry|nyx1|||false|Ungoverned|Nyx" || len(got.Hierarchy) != 8 || got.Hierarchy[0] != (api.PlaceLevel{ID: "id0", Name: "Level 0"}) {
 		t.Fatalf("got %+v", got)
 	}
 
 	s.now = s.now.Add(time.Minute)
 	s.read(Destroyed(gladius, Maru.ID, "Combat", Vex))
-	if got := one(t, s.flush()).Kill.Place; placeText(got) != "log|nyx1|||false|UEE" || len(got.Hierarchy) != 0 {
+	if got := one(t, s.flush()).Kill.Place; placeText(got) != "log|nyx1|||false|UEE|Nyx" || len(got.Hierarchy) != 0 {
 		t.Fatalf("old telemetry was used: %+v", got)
 	}
 }

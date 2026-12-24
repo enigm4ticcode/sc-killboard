@@ -8,7 +8,7 @@ export interface State {
      * not said yet. `account`: what happens to the account of a child.
      */
     terms: { agreed: boolean; asking: boolean; changed: boolean; age: '' | 'child' | 'minor'; account: '' | 'deleting' | 'deleted' };
-    mood: 'recording' | 'waiting' | 'attention';
+    mood: 'recording' | 'starting' | 'waiting' | 'attention';
     version: string;
     account: { state: 'disconnected' | 'linking' | 'connected'; name: string; killsUrl: string; link: { code: string } | null };
     pilot: { name: string; verified: boolean } | null;

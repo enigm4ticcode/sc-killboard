@@ -31,8 +31,11 @@ func TestRealLog(t *testing.T) {
 			used++
 			station := tracker.place.station
 			tracker.Log(entry)
-			if _, arrived := entry.Event.(gamelog.QuantumArrival); arrived && station != "" && tracker.place.station == "" {
-				places.forgotten++
+			switch entry.Event.(type) {
+			case gamelog.QuantumArrival, gamelog.QuantumBroken:
+				if station != "" && tracker.place.station == "" {
+					places.forgotten++
+				}
 			}
 		}
 	})
@@ -67,11 +70,16 @@ func TestRealLog(t *testing.T) {
 }
 
 // placeTotals tells where the kills of a real log happened, and how often a quantum jump left a station behind.
-type placeTotals struct{ bodies, stations, nowhere, forgotten int }
+type placeTotals struct{ bodies, stations, systems, nowhere, forgotten int }
 
 func (p *placeTotals) kill(place *api.Place) {
 	if place == nil || place.Body == "" && place.Station == "" && len(place.Hierarchy) == 0 {
-		p.nowhere++
+		if place != nil && place.System != "" {
+			p.systems++
+		} else {
+			p.nowhere++
+		}
+
 		return
 	}
 	if place.Body != "" {
@@ -83,6 +91,6 @@ func (p *placeTotals) kill(place *api.Place) {
 }
 
 func (p placeTotals) String() string {
-	return fmt.Sprintf("kills with body %d, with station %d, without a place %d, stations forgotten after a jump %d",
-		p.bodies, p.stations, p.nowhere, p.forgotten)
+	return fmt.Sprintf("kills with body %d, with station %d, with the system alone %d, without a place %d, stations forgotten after a jump %d",
+		p.bodies, p.stations, p.systems, p.nowhere, p.forgotten)
 }

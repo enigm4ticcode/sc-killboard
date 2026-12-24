@@ -43,6 +43,7 @@ type Kill struct {
 // Place is where the reporting pilot was at that moment.
 type Place struct {
 	Source       string       `json:"source"` // "log" or "telemetry"
+	System       Text         `json:"system"` // the star system, e.g. "Pyro"
 	Body         Text         `json:"body"`
 	Station      Text         `json:"station"`
 	StationName  Text         `json:"station_name"`

@@ -430,6 +430,29 @@ it('asks only RSI\'s own hosts for a picture, and only over https', function (st
     'not an address',
 ]);
 
+it('copies pictures and emblems from each of the hosts RSI keeps them on', function (string $address): void {
+    $player = pilotWithCopy();
+    $picture = samplePicture(red: 120);
+    fakeRsiAndBucket([
+        'robertsspaceindustries.com/en/citizens/*' => Http::response(rsiProfilePage(
+            avatar: $address,
+            organization: str_replace('/media/abc123/heap_infobox/Test-Logo.png', $address, VISIBLE_ORGANIZATION),
+        )),
+        // Asked twice, for the pilot and for the organization, and an answer can be read only once.
+        $address => fn () => Http::response($picture),
+    ]);
+
+    RefreshPlayerProfile::dispatchSync($player);
+
+    expect($player->refresh())->picture_hash->toBe(copyOf($picture))->picture_source->toBe($address)
+        ->and($player->organization)->picture_hash->toBe(copyOf($picture))->picture_source->toBe($address);
+})->with([
+    'https://robertsspaceindustries.com/media/new222/heap_infobox/New.jpg',
+    'https://cdn.robertsspaceindustries.com/new222/heap_infobox.jpg',
+    'https://media.robertsspaceindustries.com/new222/heap_infobox.png',
+    'https://theverse.robertsspaceindustries.com/new222/heap_infobox.jfif',
+]);
+
 it('keeps the copy when the profile names a picture on a host that is not asked, and fetches it once the host is added', function (): void {
     Exceptions::fake();
     $player = pilotWithCopy();

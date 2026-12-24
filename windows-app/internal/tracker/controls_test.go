@@ -94,7 +94,7 @@ func TestTheShipIsRememberedWhateverThePilotDoesMeanwhile(t *testing.T) {
 // A quantum jump leaves the station behind, and not the ship the pilot let go of before it: the report is marked,
 // and names where the pilot is now.
 func TestAJumpForgetsTheStationAndNotTheShipThePilotLetGoOf(t *testing.T) {
-	for want, destination := range map[string]string{"log|OOC_Stanton_1b_Aberdeen|||false|": "OOC_Stanton_1b_Aberdeen", "nowhere": "123456"} {
+	for want, destination := range map[string]string{"log|OOC_Stanton_1b_Aberdeen|||false||Stanton": "OOC_Stanton_1b_Aberdeen", "log||||false||Stanton": "123456"} {
 		s := playing()
 		s.read(Landing(Vex, "0", "5"), Station(Vex, "Stanton3_Area18"), SeatLeft(reclaimer), Landing(Vex, "5", "0"))
 		s.read(QuantumTarget(gladius, destination), QuantumArrival(gladius))

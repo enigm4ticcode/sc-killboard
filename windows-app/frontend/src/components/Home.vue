@@ -12,6 +12,8 @@ const { state } = useApp();
 const { run } = useAction();
 const retry = useAction();
 
+const mood = computed(() => (state.mood === 'attention' ? 'waiting' : state.mood));
+
 const note = computed(() => {
     const key = `note.${state.problem?.code}`;
     return has(key) ? t(key) : '';
@@ -28,8 +30,8 @@ const note = computed(() => {
         <div v-else class="mood">
             <span class="badge" :class="{ on: state.mood === 'recording' }"><Mark /></span>
             <div>
-                <h1>{{ t(state.mood === 'recording' ? 'mood.recording' : 'mood.waiting') }}</h1>
-                <p>{{ t(state.mood === 'recording' ? 'mood.recording_text' : 'mood.waiting_text') }}</p>
+                <h1>{{ t(`mood.${mood}`) }}</h1>
+                <p>{{ t(`mood.${mood}_text`) }}</p>
             </div>
         </div>
         <div v-if="note" class="note">

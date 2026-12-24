@@ -103,6 +103,7 @@ const states: Record<string, State> = {
     'setup-update': { ...first, problem: { code: 'update_required', url: 'https://killboard.invalid/app', optional: false }, update: offered({ forced: true }) },
     recording: { ...ready, mood: 'recording', telemetry: logOnly },
     'recording-telemetry': { ...ready, mood: 'recording', telemetry: { ...telemetry, state: 'live' } },
+    starting: { ...ready, mood: 'starting' },
     waiting: ready,
     empty: { ...ready, kills: [], pilot: null },
     update: { ...ready, update: offered() },

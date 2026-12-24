@@ -10,6 +10,23 @@ numbers keep to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-24
+
+### Fixed
+
+- The app sets itself to start with Windows only when it is not set yet. Before, it wrote that setting each time it
+  opened, and a program that guards the PC could close it for that.
+- While Star Citizen is still loading, the app says "Star Citizen is starting". Before, it said "Recording your
+  kills" as soon as the game's program ran, long before anybody could play.
+- The app always keeps the star system you are in, also through a jump point, and sends it with every kill. A kill far
+  from everything now says "Pyro System", where it said that the place is unknown.
+- The app notices when you are far away from the station you left, also when a quantum jump is broken off. Star Citizen
+  5.0 no longer writes when a jump arrives, so a kill out there could be shown near that station.
+- The app knows a station again when you come back to it. Before, you had to open your inventory there each time.
+- The app learns more often which planet or moon you are at, and keeps it while you move from one area there to the next.
+- The app also learns from the starmap which ship you are flying. Star Citizen 5.0 no longer always names the ship when
+  you choose a destination.
+
 ## [0.8.0] - 2026-12-23
 
 ### Added
@@ -194,7 +211,8 @@ and are sent after the update.
 - The app gives way to the game, so that it keeps its use of the processor and of memory low
   while the game runs.
 
-[Unreleased]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.8.0...HEAD
+[Unreleased]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.8.1...HEAD
+[0.8.1]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.8.0...windows-v0.8.1
 [0.8.0]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.7.0...windows-v0.8.0
 [0.7.0]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.6.2...windows-v0.7.0
 [0.6.2]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.6.1...windows-v0.6.2

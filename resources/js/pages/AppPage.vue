@@ -13,7 +13,7 @@ const { t } = useText();
 // Known only in the browser. A phone cannot install the app, so it gets the address for the PC instead.
 const onWindows = ref(true);
 onMounted(() => (onWindows.value = /Windows/.test(navigator.userAgent)));
-const FACTS = ['reads', 'sends', 'counts', 'confirmed', 'limits'];
+const FACTS = ['reads', 'sends'];
 const page = usePage();
 // Whoever is signed in has agreed to the terms already.
 const hasAgreed = computed(() => Boolean(page.props.auth));
@@ -116,5 +116,6 @@ onMounted(() => {
         <div class="facts">
             <p v-for="fact in FACTS" :key="fact">{{ t(`app.how_${fact}`) }}</p>
         </div>
+        <p class="mt-4"><Link href="/how-kills-count" class="link">{{ t('nav.how') }}</Link></p>
     </section>
 </template>

@@ -14,6 +14,7 @@ import (
 	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/api"
 	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/engine"
 	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/game"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 func TestErrorCodesHaveTexts(t *testing.T) {
@@ -104,6 +105,22 @@ func TestAForcedUpdateWaitsForTheEndOfTheGame(t *testing.T) {
 	} {
 		if open, tell := whenForced(test.before, test.now); open != test.open || tell != test.tell {
 			t.Errorf("%s: open %v, tell %v", name, open, tell)
+		}
+	}
+}
+
+func TestTheStartWithWindowsIsWrittenOnlyOnce(t *testing.T) {
+	const run = `HKCU\Software\Microsoft\Windows\CurrentVersion\Run\`
+	for name, test := range map[string]struct {
+		status application.AutostartStatus
+		want   bool
+	}{
+		"nothing there":      {application.AutostartStatus{}, false},
+		"there":              {application.AutostartStatus{Enabled: true, Path: run + "SC-Killboard"}, true},
+		"under another name": {application.AutostartStatus{Enabled: true, Path: run + "Old-SC-Killboard"}, false},
+	} {
+		if got := isRegistered(test.status); got != test.want {
+			t.Errorf("%s: got %v", name, got)
 		}
 	}
 }
