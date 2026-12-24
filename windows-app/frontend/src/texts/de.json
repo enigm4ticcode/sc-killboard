@@ -161,6 +161,7 @@
 
     "kills.title": "Letzte Abschüsse",
     "kills.empty": "Dein nächster Abschuss erscheint hier.",
+    "kills.waiting": "Noch nicht gesendet: {count}",
     "kills.website": "Meine Abschüsse auf der Website",
     "kill.killer": "Abschuss",
     "kill.killer_text": "Von dir zerstört",
@@ -168,7 +169,6 @@
     "kill.victim_text": "Von {killer} zerstört",
     "kill.witness": "Gesehen",
     "kill.witness_text": "Von {killer} zerstört",
-    "kill.waiting": "Wird noch gesendet",
     "kill.ignored": "Zählt nicht",
     "kill.ignored_why": "Zählt nicht. {message}",
     "kill.too_old": "Das ist zu lange her.",

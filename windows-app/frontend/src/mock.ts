@@ -19,7 +19,6 @@ const kill = (change: Partial<Kill>, minutes: number): Kill => ({
 });
 
 const kills = [
-    kill({ status: 'waiting', url: '' }, 1),
     kill({ shipClass: 'ANVL_Arrow', status: 'confirmed' }, 22),
     kill({ role: 'victim', shipClass: 'AEGS_Gladius', killer: 'Test-Maru' }, 41),
     kill({ role: 'witness', shipClass: 'DRAK_Cutlass_Black', killer: 'Example_Orrin', status: 'duplicate' }, 63),
@@ -53,6 +52,7 @@ const ready: State = {
     pilot: { name: 'Sample_Vex', verified: true },
     gameLog: { state: 'reading', path: folder, automatic: true, channel: 'LIVE' },
     telemetry: logOnly,
+    waiting: 0,
     kills,
     problem: null,
     update: null,
@@ -131,7 +131,7 @@ const states: Record<string, State> = {
     'banned-forever': problem('banned'),
     pilot_banned: problem('pilot_banned', { problem: { code: 'pilot_banned', url: '', optional: false, until: new Date(Date.now() + 86_400_000).toISOString() } }),
     name_taken: problem('name_taken'),
-    offline: note('offline', { mood: 'recording' }),
+    offline: note('offline', { mood: 'recording', waiting: 2 }),
     'telemetry-restart_game': note('restart_game', { mood: 'recording', telemetry }),
     telemetry_locked: note('telemetry_locked', { mood: 'recording', telemetry: { ...telemetry, state: 'locked' } }),
     telemetry_lost: note('telemetry_lost', { mood: 'recording', telemetry: { ...telemetry, paused: true } }),

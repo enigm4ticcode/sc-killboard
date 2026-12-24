@@ -10,6 +10,15 @@ numbers keep to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-24
+
+### Changed
+
+- A kill appears in the list, and as a notification, when the website shows it. That is nearly always within seconds, and
+  can take a while.
+- Kills that could not be sent yet, for example while the website cannot be reached, are counted in one line above the
+  list. Before, each of them had its own line.
+
 ## [0.8.1] - 2026-12-24
 
 ### Fixed
@@ -211,7 +220,8 @@ and are sent after the update.
 - The app gives way to the game, so that it keeps its use of the processor and of memory low
   while the game runs.
 
-[Unreleased]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.8.1...HEAD
+[Unreleased]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.9.0...HEAD
+[0.9.0]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.8.1...windows-v0.9.0
 [0.8.1]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.8.0...windows-v0.8.1
 [0.8.0]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.7.0...windows-v0.8.0
 [0.7.0]: https://github.com/enigm4ticcode/sc-killboard/compare/windows-v0.6.2...windows-v0.7.0

@@ -18,7 +18,7 @@ type Status struct {
 	GameStarting     bool      `json:"gameStarting"` // it runs, and nobody is logged in yet
 	GameLog          GameLog   `json:"gameLog"`
 	Telemetry        Telemetry `json:"telemetry"`
-	Waiting          int       `json:"waiting"` // kills the site does not have yet
+	Waiting          int       `json:"waiting"` // kills that could not be sent so far
 	Kills            []Kill    `json:"kills"`   // newest first, at most 20
 	Problem          *Problem  `json:"problem"` // the one thing to show, or null
 	Update           *Update   `json:"update"`  // a newer version, or null
@@ -94,7 +94,7 @@ type Telemetry struct {
 	Paused bool `json:"paused"`
 }
 
-// Kill is one line of the list of last kills.
+// Kill is one line of the list of last kills. The site has answered about each of them.
 type Kill struct {
 	Key         string    `json:"key"`
 	At          time.Time `json:"at"`
@@ -102,13 +102,10 @@ type Kill struct {
 	ShipClass   string    `json:"shipClass"`
 	Killer      string    `json:"killer"`
 	Environment string    `json:"environment"`
-	Status      string    `json:"status"` // "waiting", "recorded", "confirmed", "duplicate" or "ignored"
+	Status      string    `json:"status"` // "recorded", "confirmed", "duplicate" or "ignored"
 	URL         string    `json:"url"`
 	Message     string    `json:"message"`
 }
-
-// KillWaiting is the status of a kill the site has not answered about.
-const KillWaiting = "waiting"
 
 // Problem is something the person should know or do. Optional problems do not stop kills from being reported.
 type Problem struct {
@@ -156,16 +153,20 @@ type Update struct {
 
 // Status returns the current state.
 func (e *Engine) Status() Status {
-	// What is sent only to be kept off the board is no kill, and nobody waits for it.
-	waiting := 0
-	for _, report := range e.queue.Waiting() {
-		if !report.Kill.AtControls {
-			waiting++
-		}
-	}
+	reports := e.queue.Waiting()
 
 	e.mu.Lock()
 	defer e.mu.Unlock()
+
+	// What is sent only to be kept off the board is no kill, and nobody waits for it. Nor for a kill the site has and
+	// shows later. A kill that is just on its way does not wait: the site answers in a moment.
+	waiting := 0
+	for _, report := range reports {
+		tried := e.sendingFailed || e.unsent[report.Kill.Key]
+		if tried && !report.Kill.AtControls && !e.held[report.Kill.Key] {
+			waiting++
+		}
+	}
 
 	status := Status{
 		Terms:        e.terms(),

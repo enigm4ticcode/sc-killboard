@@ -13,21 +13,21 @@ const props = defineProps<{
     yes: string;
     address: string;
     method?: 'post' | 'delete';
-    /** Something that has to be chosen first: the name of the field, what it says above it, and what there is. */
-    choice?: { name: string; text: string; options: { value: string; text: string }[] } | null;
+    /** What has to be chosen first, one below the other: the name of the field, what it says above it, and what there is. */
+    choices?: { name: string; text: string; options: { value: string; text: string }[] }[];
     /** Something to do along with it, for those who tick it: the name of the field, and what it says beside the box. */
     option?: { name: string; text: string } | null;
 }>();
 const { t } = useText();
 const asks = ref(false);
-const chosen = ref('');
+const chosen = ref<Record<string, string>>({});
 const ticked = ref(false);
 const busy = ref(false);
 const box = ref<HTMLElement | null>(null);
 
 async function turn(on: boolean): Promise<void> {
     asks.value = on;
-    chosen.value = '';
+    chosen.value = Object.fromEntries((props.choices ?? []).map(({ name }) => [name, '']));
     ticked.value = false;
     await nextTick();
     box.value?.querySelector<HTMLElement>('[data-first]')?.focus();
@@ -37,7 +37,7 @@ function go(): void {
     router.visit(props.address, {
         method: props.method ?? 'delete',
         data: {
-            ...(props.choice ? { [props.choice.name]: chosen.value } : {}),
+            ...chosen.value,
             ...(props.option && ticked.value ? { [props.option.name]: true } : {}),
         },
         // The line that says what happened stays in the page and gets new words. Only then does a screen reader say them.
@@ -61,9 +61,9 @@ function go(): void {
         <button v-if="!asks" type="button" data-first class="btn-quiet" @click="turn(true)">{{ label }}</button>
         <form v-else class="grid gap-4" @submit.prevent="go">
             <p data-first tabindex="-1" class="max-w-[40rem] outline-none">{{ question }}</p>
-            <label v-if="choice" class="grid max-w-[20rem] gap-1.5 font-semibold">
+            <label v-for="choice in choices" :key="choice.name" class="grid max-w-[20rem] gap-1.5 font-semibold">
                 {{ choice.text }}
-                <select v-model="chosen" required class="field font-normal">
+                <select v-model="chosen[choice.name]" required class="field font-normal">
                     <option value="" disabled>{{ t('admin.ban.choose') }}</option>
                     <option v-for="item in choice.options" :key="item.value" :value="item.value">{{ item.text }}</option>
                 </select>

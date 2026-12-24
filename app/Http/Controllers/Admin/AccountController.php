@@ -4,8 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\AdminRole;
 use App\Enums\AgreedIn;
+use App\Enums\AuditAction;
 use App\Enums\BanLength;
 use App\Enums\ChannelPurpose;
+use App\Enums\HoldDelay;
 use App\Enums\KillStanding;
 use App\Http\Controllers\Concerns\ReadsQueryText;
 use App\Models\AuditEntry;
@@ -44,21 +46,25 @@ class AccountController extends AdminController
     /** The lists to choose from, beside everybody. */
     private const array LISTS = ['suspicious', 'banned', 'admins'];
 
+    /** One more for full admins. */
+    private const string PROTECTED = 'protected';
+
     public function index(Request $request, SuspiciousAccounts $suspicious, Channels $channels): Response
     {
-        $list = in_array($request->query('show'), self::LISTS, true) ? $request->query('show') : 'all';
+        $isFull = $request->user()->admin_role === AdminRole::Full;
+        $list = in_array($request->query('show'), [...self::LISTS, ...($isFull ? [self::PROTECTED] : [])], true) ? $request->query('show') : 'all';
         $search = $list === 'suspicious' ? null : $this->text($request, 'q');
         $found = $list === 'suspicious' ? collect() : $this->accounts($search, $list, $request->integer('before'));
 
         return $this->page('Accounts', [
             'show' => $list,
             'search' => $search,
-            'accounts' => $found->take(self::PER_PAGE)->map(self::listed(...))->values(),
+            'accounts' => $found->take(self::PER_PAGE)->map(fn (User $user): array => self::listed($user, $isFull))->values(),
             'older' => $found->count() > self::PER_PAGE
                 ? route('admin', ['show' => $list === 'all' ? null : $list, 'q' => $search, 'before' => $found[self::PER_PAGE - 1]->id], absolute: false)
                 : null,
             'suspicious' => $list === 'suspicious' ? array_map(self::suspicious(...), $suspicious->most(self::PER_PAGE)) : [],
-            'missingChannels' => $request->user()->admin_role === AdminRole::Full ? self::missing($channels) : [],
+            'missingChannels' => $isFull ? self::missing($channels) : [],
         ]);
     }
 
@@ -83,6 +89,7 @@ class AccountController extends AdminController
     {
         [$known, $user] = $this->find($account);
         $kills = $suspicious->killsOf($known);
+        $isFull = $request->user()->admin_role === AdminRole::Full;
 
         return $this->page('Account', [
             'account' => [
@@ -114,12 +121,20 @@ class AccountController extends AdminController
             // Kills that nobody else has told the site about: they go with this account's reports.
             'alone' => $known->reports()->whereHas('kill', fn (Builder $kill) => $kill->where('reports_count', 1))->count(),
             'lengths' => array_column(BanLength::cases(), 'value'),
+            'protection' => $user === null || ! $isFull ? null : self::presentProtection($user),
+            'delays' => array_column(HoldDelay::cases(), 'value'),
+            'protectionLengths' => array_values(array_diff(array_column(BanLength::cases(), 'value'), [BanLength::Forever->value])),
+            // The game names whose ship was destroyed by this number only, so these pilots' losses are not known as theirs.
+            'withoutNumber' => $user === null ? [] : $user->players()->orderBy('name_key')
+                ->whereDoesntHave('gameIds', fn (Builder $numbers) => $numbers->where('environment', Kill::LIVE))->pluck('name'),
             'suspiciousCount' => (clone $kills)->count(),
             'suspicious' => self::kills($kills),
             'newest' => self::kills(Kill::query()
                 ->whereIn('id', $known->reports()->select('kill_id'))
                 ->orderByDesc('destroyed_at')->orderByDesc('id')),
-            'log' => $user === null ? [] : AuditText::lines(AuditEntry::query()->where('account_id', $user->id)->latest('id')->limit(self::LISTED)->get()),
+            'log' => $user === null ? [] : AuditText::lines(AuditEntry::query()->where('account_id', $user->id)
+                ->when(! $isFull, fn (Builder $entries) => $entries->whereNotIn('action', [AuditAction::AccountProtected, AuditAction::AccountUnprotected]))
+                ->latest('id')->limit(self::LISTED)->get()),
         ]);
     }
 
@@ -222,7 +237,8 @@ class AccountController extends AdminController
      */
     private function accounts(?string $search, string $list, int $before): Collection
     {
-        return User::query()->with('players')
+        return User::query()->with(['players', 'protection'])
+            ->when($list === self::PROTECTED, fn (Builder $users) => $users->whereHas('protection', fn (Builder $protections) => $protections->current()))
             ->when($list === 'banned', fn (Builder $users) => $users->banned())
             ->when($list === 'admins', fn (Builder $users) => $users->whereNotNull('admin_role'))
             ->when($before > 0, fn (Builder $users) => $users->where('id', '<', $before))
@@ -240,7 +256,7 @@ class AccountController extends AdminController
     /**
      * @return array<string, mixed>
      */
-    private static function listed(User $user): array
+    private static function listed(User $user, bool $isFull): array
     {
         return [
             'key' => (string) $user->id,
@@ -248,6 +264,7 @@ class AccountController extends AdminController
             'name' => self::name($user),
             'avatar' => $user->avatar,
             'ban' => self::presentBan($user),
+            'protection' => $isFull ? self::presentProtection($user) : null,
             'role' => $user->admin_role?->value,
             'pilots' => $user->players->sortBy('name_key')->map(self::pilot(...))->values(),
             'since' => $user->created_at->toJSON(),
@@ -336,6 +353,14 @@ class AccountController extends AdminController
     private static function presentBan(User $user): ?array
     {
         return $user->isBanned() ? ['since' => $user->banned_at->toJSON(), 'until' => $user->banned_until?->toJSON()] : null;
+    }
+
+    /**
+     * @return array{until: string, delay: string}|null
+     */
+    private static function presentProtection(User $user): ?array
+    {
+        return $user->protection?->isCurrent() ? ['until' => $user->protection->ends_at->toJSON(), 'delay' => $user->protection->delay->value] : null;
     }
 
     /**

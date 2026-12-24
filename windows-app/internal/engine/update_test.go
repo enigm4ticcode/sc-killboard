@@ -166,7 +166,7 @@ func TestAForcedUpdateStopsTheOldVersionAndTheNewOneSendsTheKills(t *testing.T) 
 	write(t, log, fakegame.Line(time.Now(), fakegame.Destroyed(victim("02"), fakegame.Maru.ID, "Combat", fakegame.Vex)))
 	p.Retry()
 	time.Sleep(10 * pollEvery)
-	if got := p.Status(); got.Waiting != 1 || len(got.Kills) != 1 || got.Update == nil || !got.Update.Forced {
+	if got := p.Status(); got.Waiting != 1 || len(got.Kills) != 0 || got.Update == nil || !got.Update.Forced {
 		t.Fatalf("%d waiting, %d listed, update %+v", got.Waiting, len(got.Kills), got.Update)
 	}
 	if got := b.count("POST /api/app/v1/kills"); got != 1 {
@@ -189,8 +189,8 @@ func TestAForcedUpdateStopsTheOldVersionAndTheNewOneSendsTheKills(t *testing.T) 
 		}
 	}
 	time.Sleep(5 * pollEvery)
-	if got := p.Status(); len(got.Kills) != 1 {
-		t.Fatalf("a stopped version found %+v", got.Kills)
+	if got := p.Status(); got.Waiting != 1 || len(got.Kills) != 0 {
+		t.Fatalf("a stopped version found something: %d waiting, listed %+v", got.Waiting, got.Kills)
 	}
 
 	// The new version sends the kill that waited, and finds the others in the logs since the game's start.

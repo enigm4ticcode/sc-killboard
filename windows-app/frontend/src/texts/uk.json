@@ -161,6 +161,7 @@
 
     "kills.title": "Останні фраги",
     "kills.empty": "Тут з’явиться ваш наступний фраг.",
+    "kills.waiting": "Чекають на надсилання: {count}",
     "kills.website": "Мої фраги на сайті",
     "kill.killer": "Фраг",
     "kill.killer_text": "Знищено вами",
@@ -168,7 +169,6 @@
     "kill.victim_text": "Знищено пілотом {killer}",
     "kill.witness": "На ваших очах",
     "kill.witness_text": "Знищено пілотом {killer}",
-    "kill.waiting": "Чекає на надсилання",
     "kill.ignored": "Не зараховано",
     "kill.ignored_why": "Не зараховано. {message}",
     "kill.too_old": "Це було надто давно.",

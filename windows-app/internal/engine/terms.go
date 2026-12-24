@@ -113,6 +113,8 @@ func (e *Engine) deleteChildsAccount(token string) {
 	}
 	e.mu.Lock()
 	e.token, e.kills, e.childsAccount = "", nil, outcome
+	clear(e.held)
+	clear(e.unsent)
 	e.mu.Unlock()
 	e.change()
 }

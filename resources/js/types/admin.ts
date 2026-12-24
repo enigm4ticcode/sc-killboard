@@ -13,12 +13,20 @@ export interface AdminBan {
     until: string | null;
 }
 
+/** Their kills and losses appear later by "delay" (App\Enums\HoldDelay). */
+export interface AdminProtection {
+    until: string;
+    delay: string;
+}
+
 export interface ListedAccount {
     key: string;
     number: number;
     name: string;
     avatar: string | null;
     ban: AdminBan | null;
+    /** For full admins only. */
+    protection: AdminProtection | null;
     role: 'full' | 'sub' | null;
     pilots: AdminPilot[];
     since: string;

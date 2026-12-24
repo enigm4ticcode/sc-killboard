@@ -22,6 +22,8 @@ export interface State {
         /** It did not answer, so the app stopped asking until RetryTelemetry. */
         paused: boolean;
     };
+    /** Kills that could not be sent so far. */
+    waiting: number;
     kills: Kill[];
     problem: Problem | null;
     update: Update | null;
@@ -40,7 +42,7 @@ export interface Kill {
     shipClass: string;
     killer: string;
     environment: string;
-    status: 'waiting' | 'recorded' | 'confirmed' | 'duplicate' | 'ignored';
+    status: 'recorded' | 'confirmed' | 'duplicate' | 'ignored';
     url: string;
     message: string;
 }

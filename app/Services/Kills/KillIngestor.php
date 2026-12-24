@@ -73,6 +73,7 @@ class KillIngestor
         private readonly DailyLimit $limit,
         private readonly Board $board,
         private readonly KillAnnouncer $announcer,
+        private readonly Protections $protections,
         private readonly Bans $bans,
         private readonly AuditLog $log,
     ) {}
@@ -148,6 +149,7 @@ class KillIngestor
         $stored = 0;
         $playerIds = [$pilot->id];
         $kills = [];
+        $new = [];
         $news = [];
 
         try {
@@ -177,6 +179,10 @@ class KillIngestor
                 $results[] = $this->answer($item, $status, $kill);
                 array_push($kills, ...$shownDifferently);
 
+                if ($status !== 'duplicate') {
+                    $new[] = $kill->id;
+                }
+
                 if ($status !== 'duplicate' && $this->isTheirNewKill($reporter, $item, $kill)) {
                     $news[] = $kill->id;
                 }
@@ -194,28 +200,32 @@ class KillIngestor
                 $this->limit->count($user, $stored);
                 $this->refreshProfiles($user, array_unique(array_filter($playerIds)));
             });
-            rescue(fn () => $this->announcer->announce($user, $news));
+            rescue(fn () => $this->announcer->announce($user, $this->protections->keepBack($user, $new, $news)));
         }
 
-        return self::withAddresses($results);
+        return $this->withAddresses($results);
     }
 
     /**
      * The answers with the addresses of the kills. One that is on no page now gets none: its pilot is banned, and it
      * is there again when the ban is over. Whoever reported it did nothing wrong, and it counts for them as reported.
      *
+     * One that appears later (Protections) is "held", without a reason: the app shows nothing of it and asks again.
+     *
      * @param  list<array{key: string, status: string, kill: int|null, message: string|null}>  $results
      * @return list<array{key: string, status: string, kill_url: string|null, message: string|null}>
      */
-    private static function withAddresses(array $results): array
+    private function withAddresses(array $results): array
     {
-        $ids = array_unique(array_filter(array_column($results, 'kill')));
+        $ids = array_values(array_unique(array_filter(array_column($results, 'kill'))));
+        // In this order: a kill whose time comes in between is on the board by then.
+        $held = $this->protections->heldOf($ids);
         $shown = $ids === [] ? [] : Kill::query()->onTheBoard()->whereKey($ids)->pluck('id')->all();
 
         return array_map(fn (array $result): array => [
             'key' => $result['key'],
-            'status' => $result['status'],
-            'kill_url' => in_array($result['kill'], $shown, true) ? route('kills.show', $result['kill']) : null,
+            'status' => in_array($result['kill'], $held, true) ? 'held' : $result['status'],
+            'kill_url' => in_array($result['kill'], array_diff($shown, $held), true) ? route('kills.show', $result['kill']) : null,
             'message' => $result['message'],
         ], $results);
     }

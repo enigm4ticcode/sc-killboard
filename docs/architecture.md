@@ -136,7 +136,8 @@ are kept in Cloudflare R2.
    against automatic limits that catch made-up kills, and marks what is over them as suspicious.
    How they work is not described in these documents, on purpose.
 10. **The pages show it.** The app hears for each kill whether it was recorded, confirmed, a
-    duplicate or ignored, and gets the kill's address. [`Board`](../app/Services/Board.php)
+    duplicate or ignored, and gets the kill's address, or that it is held ("Kills that appear
+    later", below). [`Board`](../app/Services/Board.php)
     refreshes the cached data of the pages that changed. Open pages ask `/live` every 30 seconds
     for the version of the board's first page and reload their list only when it changed
     ([`useLive.ts`](../resources/js/composables/useLive.ts)). The feeds list every kill on the
@@ -298,6 +299,36 @@ delete the account and sign in anew. It stays as it is whoever gets the pilot or
   rest within a day after the ban is over
   ([`AccountRemoval`](../app/Services/AccountRemoval.php)). A ban for good keeps it for good.
   Whoever signs in again before that, and agrees to the terms of use, has the old account back, with the ban.
+
+## Kills that appear later
+
+Somebody who streams the game can be found through the board while they play. A full admin can
+protect such a player on the page of the account: for a time
+([`BanLength`](../app/Enums/BanLength.php) without "for good"), and with a delay
+([`HoldDelay`](../app/Enums/HoldDelay.php)). The table `protections` has one row for each protected
+account.
+
+- **What is held.** Every kill whose killer or victim is a pilot of the account, whoever reports it,
+  while it is younger than the delay. The time of the kill counts, so a kill from just before the
+  protection began is held too. It appears when its delay or the protection is over, whichever comes
+  first, with the time it happened. When both pilots are protected, the later of the two counts.
+- **How.** As with bans, nothing is written into a kill, and every question the pages ask leaves the
+  held ones out ([`Kill::notHeld()`](../app/Models/Kill.php)). Who is protected is read once in a
+  request ([`ProtectedPilots`](../app/Services/Kills/ProtectedPilots.php)). A held kill is on no page and in no
+  number, and its address answers "not found". It is stored, merged, confirmed and judged like all
+  others. While its pilot is banned, a kill stays hidden also when nothing holds it any more.
+- **What has to happen besides.** `held_kills` lists the kills that are held. Each minute, while
+  there is something to do, a job ([`Protections`](../app/Services/Kills/Protections.php)) notes the
+  new ones and takes them off the pages that are kept. When a hold is over, it refreshes these pages
+  and posts the kill to the channels in Discord that would have had it at once.
+- **What the app hears.** The status `held`, without an address and without a reason, whichever
+  pilot's app asks. The app shows nothing of the kill and asks again, until the answer is `duplicate`
+  with the address. Versions before 0.9.0 show such a kill as waiting to be sent.
+- **Who knows.** The full admins, and the player on their own account page. The words for it come from
+  the server (`lang/*/admin.php`) and not with the texts that every visitor's browser loads.
+- **What it cannot do.** The site knows a pilot, and the number the game uses for them, only once
+  their app has reported a first kill or loss. Until then their losses are not held, and the page of
+  the account says so. The log of the game itself names the pilots to everybody who was near.
 
 ## What goes to Discord
 

@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Http\Middleware\StartSessionWhenNeeded;
+use App\Services\Kills\ProtectedPilots;
 use App\Services\RememberedRendering;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Contracts\Cache\Repository;
@@ -50,6 +51,9 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->bind(Gateway::class, RememberedRendering::class);
+
+        // One for each request and each job: Octane and the queue worker let go of it afterwards.
+        $this->app->scoped(ProtectedPilots::class);
 
         // Built the way the framework builds the session middleware it replaces (SessionServiceProvider).
         $this->app->singleton(StartSessionWhenNeeded::class, fn (Application $app): StartSessionWhenNeeded => new StartSessionWhenNeeded(

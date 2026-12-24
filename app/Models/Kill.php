@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\KillStanding;
 use App\Enums\ReporterRole;
+use App\Services\Kills\ProtectedPilots;
 use Database\Factories\KillFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -18,9 +19,9 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
  * Ships the game credits to their own owner are not recorded (KillIngestor).
  *
  * "standing" says whether both sides sent the kill, and with that which leaderboard it is on. Every kill is listed and
- * is in the totals, with two exceptions: one that the credited pilot caused from the ship's own controls
- * (KillStanding::AtControls), and the kills of a pilot who is banned, for as long as the ban lasts. Whatever shows or
- * counts kills asks for those onTheBoard().
+ * is in the totals, with three exceptions: one that the credited pilot caused from the ship's own controls
+ * (KillStanding::AtControls), the kills of a pilot who is banned, for as long as the ban lasts, and the newest kills
+ * with a protected player, for as long as they are held(). Whatever shows or counts kills asks for those onTheBoard().
  *
  * A kill that is one too many (App\Services\Kills\Standings) is suspicious: it is on neither leaderboard, and pages
  * say so. Of a confirmed kill the standing itself says that. "suspicion" says it of an unconfirmed one, in the same
@@ -78,8 +79,8 @@ class Kill extends Model
     }
 
     /**
-     * Without the kills of pilots who are banned now. Nothing is written in a kill for that: the bans are looked up
-     * with every question, so the kills are back the moment a ban ends, however it ends.
+     * Without the kills of pilots who are banned now, and without those that are held. Nothing is written in a kill for that: the bans are looked up
+     * with every question, so the kills are back the moment a ban ends, however it ends. The same goes for protections.
      *
      * When another account has shown since that the pilot is its own, the pilot's kills are no longer those of the
      * banned person, except the ones the banned account itself has reported as this pilot.
@@ -88,13 +89,51 @@ class Kill extends Model
      */
     public function scopeNotHidden(Builder $query): void
     {
-        $query->whereNotExists(fn (QueryBuilder $bans) => $bans->from('bans')
+        $query->notHeld()->whereNotExists(fn (QueryBuilder $bans) => $bans->from('bans')
             ->whereColumn('bans.player_id', 'kills.killer_id')
             ->where(fn (QueryBuilder $bans) => $bans->whereNull('bans.ends_at')->orWhere('bans.ends_at', '>', now()))
             ->where(fn (QueryBuilder $bans) => $bans->where('bans.is_taken_over', false)
                 ->orWhereExists(fn (QueryBuilder $reports) => $reports->from('kill_reports')
                     ->whereColumn('kill_reports.kill_id', 'kills.id')->whereColumn('kill_reports.user_id', 'bans.user_id')
                     ->whereColumn('kill_reports.killer_id', 'kills.killer_id')->where('kill_reports.role', ReporterRole::Killer->value))));
+    }
+
+    /**
+     * The kills that appear later, because the killer or the victim is a pilot of an account that is protected now
+     * (App\Models\Protection) and the kill is younger than the delay chosen for it.
+     *
+     * @param  Builder<Kill>  $query
+     */
+    public function scopeHeld(Builder $query): void
+    {
+        $query->where(function (Builder $query): void {
+            // With nobody protected, no kill is held.
+            $query->whereIn('kills.id', []);
+
+            foreach (app(ProtectedPilots::class)->held() as [$since, $pilots]) {
+                $query->orWhere(fn (Builder $query) => $query
+                    ->where('kills.destroyed_at', '>', $this->fromDateTime($since))
+                    ->where(fn (Builder $query) => $query->whereIn('kills.killer_id', $pilots)->orWhereIn('kills.victim_id', $pilots)));
+            }
+        });
+    }
+
+    /**
+     * All others. Who is protected is asked first, and the answer is a part of the question: as a subquery it would make
+     * the rankings slow, also while nobody is protected. The times keep their milliseconds with fromDateTime() only.
+     *
+     * @param  Builder<Kill>  $query
+     */
+    public function scopeNotHeld(Builder $query): void
+    {
+        foreach (app(ProtectedPilots::class)->held() as [$since, $pilots]) {
+            $query->where(fn (Builder $query) => $query
+                ->where('kills.destroyed_at', '<=', $this->fromDateTime($since))
+                // A pilot nobody knows is not a protected one.
+                ->orWhere(fn (Builder $query) => $query
+                    ->where(fn (Builder $query) => $query->whereNull('kills.killer_id')->orWhereNotIn('kills.killer_id', $pilots))
+                    ->where(fn (Builder $query) => $query->whereNull('kills.victim_id')->orWhereNotIn('kills.victim_id', $pilots))));
+        }
     }
 
     /**

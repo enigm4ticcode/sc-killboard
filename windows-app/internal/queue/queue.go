@@ -115,16 +115,17 @@ func (q *Queue) remove(keys []string, sent []api.Report) error {
 	return q.save()
 }
 
-// removeOlder forgets kills from before a time and returns their keys.
-func (q *Queue) removeOlder(than time.Time) []string {
-	var old []string
+// removeOlder forgets kills from before a time and returns them.
+func (q *Queue) removeOlder(than time.Time) []api.Report {
+	var old []api.Report
+	var keys []string
 	for _, report := range q.Waiting() {
 		if at, err := time.Parse(time.RFC3339, report.Kill.DestroyedAt); err == nil && at.Before(than) {
-			old = append(old, report.Kill.Key)
+			old, keys = append(old, report), append(keys, report.Kill.Key)
 		}
 	}
 	// Also without any: a change the disk refused before is tried again. If it still refuses, the next one is.
-	_ = q.Remove(old...)
+	_ = q.Remove(keys...)
 
 	return old
 }

@@ -3,6 +3,7 @@
 use App\Jobs\RefreshAppReleases;
 use App\Jobs\RefreshServerStatus;
 use App\Jobs\RelayToOwner;
+use App\Jobs\ReleaseHeldKills;
 use App\Jobs\RenameKillPlaces;
 use App\Models\AppLink;
 use App\Models\AuditEntry;
@@ -14,6 +15,7 @@ use App\Services\Audit\AuditLog;
 use App\Services\Backups\BackupStore;
 use App\Services\Discord\OwnerRelay;
 use App\Services\Kills\Bans;
+use App\Services\Kills\Protections;
 use App\Services\Pictures\Pictures;
 use App\Services\Places\PlaceRenamer;
 use App\Services\Terms;
@@ -59,6 +61,10 @@ Schedule::command('pictures:catch-up')->everyMinute()->withoutOverlapping(10)->o
 // Feedback and the log, for the owner's channels in Discord. Nothing is queued while nothing waits.
 Schedule::job(new RelayToOwner)->everyMinute()->onOneServer()
     ->when(fn (): bool => app(OwnerRelay::class)->hasWork());
+
+// Kills that appear later: when their time comes, their pages are made anew and Discord gets them.
+Schedule::job(new ReleaseHeldKills)->everyMinute()->onOneServer()
+    ->when(fn (): bool => app(Protections::class)->hasWork());
 
 Schedule::call(fn () => AuditEntry::query()->where('created_at', '<', now()->subDays(AuditLog::KEEP_DAYS))->delete())
     ->name('delete old log entries')->dailyAt('04:05')->onOneServer();

@@ -538,6 +538,7 @@ return [
     'how.counts' => 'Ce qui compte comme un kill',
     'how.counts_1' => 'Un kill est enregistré quand le jeu t’attribue la destruction du vaisseau d’un autre joueur, même s’il s’autodétruit pour t’échapper. Les vaisseaux contrôlés par l’ordinateur et Arena Commander ne sont pas enregistrés. Un vaisseau que son propre pilote écrase ou fait exploser sans que personne ne lui ait tiré dessus ne l’est pas non plus.',
     'how.counts_2' => 'Seules les destructions de vaisseaux sont enregistrées. Star Citizen ne dit plus à personne qui a gagné un combat à pied.',
+    'how.counts_3' => 'Un kill peut mettre un certain temps à apparaître ici.',
 
     'legal.title' => 'Mentions légales et confidentialité',
     'legal.updated' => 'Dernière mise à jour : 24 décembre 2026',

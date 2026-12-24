@@ -32,11 +32,12 @@ type Sender struct {
 	// Send delivers one request.
 	Send func(ctx context.Context, reports []api.Report) ([]api.Result, error)
 
-	// OnAnswer hears about every attempt: the final results, or why it failed.
+	// OnAnswer hears about every attempt: what the site said about the kills, or why it failed. A kill whose result is
+	// not final stays in the queue.
 	OnAnswer func(sent []api.Report, results []api.Result, err error)
 
-	// OnGivenUp hears the keys of kills that were too old to be sent any more. It may be nil.
-	OnGivenUp func(keys []string)
+	// OnGivenUp hears of kills that were too old to be sent any more. It may be nil.
+	OnGivenUp func(old []api.Report)
 
 	wake     chan struct{}
 	restart  chan struct{}
@@ -187,11 +188,9 @@ func (s *Sender) deliver(ctx context.Context, failures *int) (wait time.Duration
 // settle removes the kills the site is done with. Kills it did not mention, or gave an unknown answer for,
 // stay and are tried again later.
 func (s *Sender) settle(batch []api.Report, results []api.Result) {
-	var final []api.Result
 	var keys []string
 	for _, result := range results {
 		if result.Final() {
-			final = append(final, result)
 			keys = append(keys, result.Key)
 		}
 	}
@@ -199,7 +198,7 @@ func (s *Sender) settle(batch []api.Report, results []api.Result) {
 	s.Queue.postpone(batch, time.Now().Add(lastRetry))
 	// If the disk refuses, the kills are sent again after a restart and the site calls them duplicates.
 	_ = s.Queue.settled(batch, keys)
-	s.OnAnswer(batch, final, nil)
+	s.OnAnswer(batch, results, nil)
 }
 
 func retryDelay(failures int) time.Duration {

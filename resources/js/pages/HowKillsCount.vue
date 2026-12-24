@@ -9,7 +9,7 @@ const CHAPTERS: [string, number][] = [
     ['confirmed', 2],
     ['yours', 2],
     ['names', 2],
-    ['counts', 2],
+    ['counts', 3],
 ];
 </script>
 

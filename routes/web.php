@@ -121,6 +121,8 @@ Route::middleware(['auth', 'admin:full', 'throttle:admin'])->prefix('admin')->gr
     Route::prefix('accounts/{account}')->group(function (): void {
         Route::post('/sub-admin', [Admin\RoleController::class, 'store'])->name('admin.accounts.sub-admin.store');
         Route::delete('/sub-admin', [Admin\RoleController::class, 'destroy'])->name('admin.accounts.sub-admin.destroy');
+        Route::post('/protection', [Admin\ProtectionController::class, 'store'])->name('admin.accounts.protection.store');
+        Route::delete('/protection', [Admin\ProtectionController::class, 'destroy'])->name('admin.accounts.protection.destroy');
         Route::delete('/reports', [Admin\AccountController::class, 'removeReports'])->name('admin.accounts.reports.destroy');
         Route::delete('/suspicious-kills', [Admin\AccountController::class, 'removeSuspicious'])->name('admin.accounts.suspicious.destroy');
     });

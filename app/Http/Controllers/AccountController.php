@@ -11,6 +11,7 @@ use App\Services\AccountRemoval;
 use App\Services\Audit\AuditLog;
 use App\Services\Discord\ChannelPicker;
 use App\Services\Discord\Channels;
+use App\Support\AdminText;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -35,6 +36,11 @@ class AccountController extends Controller
                     'verified' => $player->verified_at !== null,
                     'kills' => ['total' => $player->kills_count, 'confirmed' => $player->confirmed_count],
                 ]),
+            // In words from the server: the texts of the pages, which every visitor's browser loads, say nothing of this.
+            'protection' => $user->protection?->isCurrent() ? [
+                'until' => $user->protection->ends_at->toJSON(),
+                'text' => AdminText::say('protection.yours', ['delay' => AdminText::say('delay.'.$user->protection->delay->value)]),
+            ] : null,
             'apps' => $user->tokens()
                 ->latest('id')
                 ->get()

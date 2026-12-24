@@ -11,6 +11,8 @@ enum AuditAction: string
     case AccountDeleted = 'account.deleted';
     case AccountBanned = 'account.banned';
     case AccountUnbanned = 'account.unbanned';
+    case AccountProtected = 'account.protected';
+    case AccountUnprotected = 'account.unprotected';
     case AdminAdded = 'admin.added';
     case AdminRemoved = 'admin.removed';
     case AdminSignedIn = 'admin.signed_in';

@@ -6,6 +6,7 @@ use App\Enums\AdminRole;
 use App\Enums\AuditAction;
 use App\Enums\BanLength;
 use App\Enums\ChannelPurpose;
+use App\Enums\HoldDelay;
 use App\Models\AuditEntry;
 use App\Models\User;
 use App\Support\AdminText;
@@ -19,7 +20,7 @@ final class AuditText
 {
     /** What only somebody who runs the site can do. With nobody signed in, it was done with a command. */
     private const array DONE_BY_ADMINS = [
-        AuditAction::AccountBanned, AuditAction::AccountUnbanned, AuditAction::AdminAdded, AuditAction::AdminRemoved,
+        AuditAction::AccountBanned, AuditAction::AccountUnbanned, AuditAction::AccountProtected, AuditAction::AccountUnprotected, AuditAction::AdminAdded, AuditAction::AdminRemoved,
         AuditAction::PilotReleased, AuditAction::PilotRemoved, AuditAction::ReportsRemoved, AuditAction::KillsRemoved,
     ];
 
@@ -60,6 +61,10 @@ final class AuditText
                 BanLength::Forever => AdminText::say("{$key}_forever", locale: $locale),
                 default => AdminText::say($key, ['length' => AdminText::say("length.{$length->value}", locale: $locale)], $locale),
             },
+            AuditAction::AccountProtected => AdminText::say($key, [
+                'delay' => AdminText::say('delay.'.(HoldDelay::tryFrom((string) ($entry->details['delay'] ?? '')) ?? HoldDelay::OneDay)->value, locale: $locale),
+                'length' => AdminText::say('length.'.(BanLength::tryFrom((string) ($entry->details['length'] ?? '')) ?? BanLength::Forever)->value, locale: $locale),
+            ], $locale),
             AuditAction::AdminAdded, AuditAction::AdminRemoved, AuditAction::AdminSignedIn => AdminText::say(
                 $key.'_'.(AdminRole::tryFrom((string) ($entry->details['role'] ?? '')) ?? AdminRole::Full)->value, locale: $locale,
             ),

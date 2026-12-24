@@ -59,7 +59,7 @@ it('lists everybody, the newest first, with what an admin looks for', function (
         ->has('accounts', 3)
         ->where('accounts.0', [
             'key' => (string) $vex->id, 'number' => $vex->id, 'name' => 'Vex', 'avatar' => 'https://cdn.discordapp.com/avatars/1/a.webp',
-            'ban' => ['since' => now()->toJSON(), 'until' => now()->addDay()->toJSON()], 'role' => null,
+            'ban' => ['since' => now()->toJSON(), 'until' => now()->addDay()->toJSON()], 'protection' => null, 'role' => null,
             'pilots' => [
                 ['name' => 'Sample_Vex', 'url' => '/players/Sample_Vex', 'verified' => true],
                 ['name' => 'Test-Maru', 'url' => '/players/Test-Maru', 'verified' => false],

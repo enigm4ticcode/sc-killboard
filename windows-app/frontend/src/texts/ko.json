@@ -161,6 +161,7 @@
 
     "kills.title": "최근 격추",
     "kills.empty": "다음 격추가 여기에 표시돼요.",
+    "kills.waiting": "전송 대기 중: {count}건",
     "kills.website": "웹사이트에서 내 격추 보기",
     "kill.killer": "격추",
     "kill.killer_text": "내가 격추했어요",
@@ -168,7 +169,6 @@
     "kill.victim_text": "{killer} 님이 격추했어요",
     "kill.witness": "목격",
     "kill.witness_text": "{killer} 님이 격추했어요",
-    "kill.waiting": "전송 대기 중",
     "kill.ignored": "집계 제외",
     "kill.ignored_why": "집계 제외. {message}",
     "kill.too_old": "너무 오래전 일이에요.",

@@ -7,13 +7,15 @@ import Portrait from '@/components/Portrait.vue';
 import RichText from '@/components/RichText.vue';
 import TimeAgo from '@/components/TimeAgo.vue';
 import { useText } from '@/composables/useText';
+import { useTime } from '@/composables/useTime';
 import type { ListedAccount, SuspiciousAccount } from '@/types/admin';
 
-type List = 'all' | 'suspicious' | 'banned' | 'admins';
+type List = 'all' | 'suspicious' | 'banned' | 'protected' | 'admins';
 
-const props = defineProps<{ show: List; search: string | null; accounts: ListedAccount[]; older: string | null; suspicious: SuspiciousAccount[]; missingChannels: string[] }>();
+const props = defineProps<{ isFull: boolean; show: List; search: string | null; accounts: ListedAccount[]; older: string | null; suspicious: SuspiciousAccount[]; missingChannels: string[] }>();
 const { t, n } = useText();
-const lists: List[] = ['all', 'suspicious', 'banned', 'admins'];
+const { moment } = useTime();
+const lists = computed((): List[] => ['all', 'suspicious', 'banned', ...(props.isFull ? (['protected'] as const) : []), 'admins']);
 const looked = ref(props.search ?? '');
 let pause: ReturnType<typeof setTimeout> | undefined;
 
@@ -83,6 +85,7 @@ const nobody = computed(() => t(props.search ? (props.show === 'all' ? 'admin.us
                             <span class="ml-2 whitespace-nowrap text-ink-2">{{ t('admin.users.number', { number: account.number }) }}</span>
                             <strong v-if="account.role" class="ml-3">{{ t(`admin.role.${account.role}`) }}</strong>
                             <BanLabel v-if="account.ban" :ban="account.ban" class="block" />
+                            <strong v-if="account.protection" class="block" data-allow-mismatch>{{ t('admin.protection.short_until', { time: moment(account.protection.until) }) }}</strong>
                             <span class="block text-ink-2">{{
                                 account.pilots.length ? t('admin.users.pilots', { pilots: account.pilots.map((pilot) => pilot.name).join(', ') }) : t('admin.users.no_pilot')
                             }}</span>
