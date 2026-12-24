@@ -10,12 +10,12 @@
     "dependencies": {
         "@fontsource-variable/saira": "^5.3.1",
         "@wailsio/runtime": "3.1.0",
-        "vue": "^3.5.47"
+        "vue": "^3.5.48"
     },
     "devDependencies": {
-        "@vitejs/plugin-vue": "^6.1.1",
+        "@vitejs/plugin-vue": "^6.1.2",
         "typescript": "^6.0.3",
-        "vite": "^8.4.4",
-        "vue-tsc": "^3.3.14"
+        "vite": "^8.4.6",
+        "vue-tsc": "^3.4.4"
     }
 }
