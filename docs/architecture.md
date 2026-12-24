@@ -313,7 +313,8 @@ account.
   protection began is held too. It appears when its delay or the protection is over, whichever comes
   first, with the time it happened. When both pilots are protected, the later of the two counts.
 - **How.** As with bans, nothing is written into a kill, and every question the pages ask leaves the
-  held ones out ([`Kill::notHeld()`](../app/Models/Kill.php)). A held kill is on no page and in no
+  held ones out ([`Kill::notHeld()`](../app/Models/Kill.php)). Who is protected is read once in a
+  request ([`ProtectedPilots`](../app/Services/Kills/ProtectedPilots.php)). A held kill is on no page and in no
   number, and its address answers "not found". It is stored, merged, confirmed and judged like all
   others. While its pilot is banned, a kill stays hidden also when nothing holds it any more.
 - **What has to happen besides.** `held_kills` lists the kills that are held. Each minute, while

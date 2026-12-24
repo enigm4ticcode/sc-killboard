@@ -51,11 +51,13 @@ class Protections
      */
     public function end(User $user): void
     {
-        if ($user->protection()->current()->exists()) {
+        $protection = $user->protection()->first();
+
+        if ($protection?->isCurrent()) {
             $this->log->record(AuditAction::AccountUnprotected, $user->id);
         }
 
-        $user->protection()->delete();
+        $protection?->delete();
         $this->follow();
     }
 
@@ -127,16 +129,7 @@ class Protections
      */
     private function noteNew(): void
     {
-        $pilots = Player::query()->whereIn('user_id', Protection::query()->current()->select('user_id'))->pluck('id');
-
-        if ($pilots->isEmpty()) {
-            return;
-        }
-
-        $kills = Kill::query()->isKill()->held()
-            ->where(fn (Builder $kills) => $kills->whereIn('killer_id', $pilots)->orWhereIn('victim_id', $pilots))
-            ->whereNotIn('id', HeldKill::query()->select('kill_id'))
-            ->get();
+        $kills = Kill::query()->isKill()->held()->whereNotIn('id', HeldKill::query()->select('kill_id'))->get();
 
         if ($kills->isNotEmpty()) {
             HeldKill::query()->insertOrIgnore($kills->map(fn (Kill $kill): array => ['kill_id' => $kill->id])->all());

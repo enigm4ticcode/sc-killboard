@@ -19,6 +19,7 @@ use App\Services\Kills\Pilots;
 use App\Services\Kills\Protections;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
@@ -80,7 +81,7 @@ it('shows every page as if the held kills had never been, and as before when nob
     $before = everyPage();
     $protections = array_map(protect(...), $who());
     $during = everyPage();
-    Protection::query()->whereKey(array_column($protections, 'id'))->delete();
+    array_map(fn (Protection $protection) => $protection->delete(), $protections);
     $after = everyPage();
     Kill::query()->whereKey(array_column($kills, 'id'))->delete();
     $without = everyPage();
@@ -128,9 +129,35 @@ it('holds a kill for as long as was chosen, from the time of the kill', function
     '24 hours' => [HoldDelay::OneDay, 1440],
 ]);
 
-it('has every delay there is in the test above, and none is longer than the longest', function (): void {
-    expect(HoldDelay::cases())->toHaveCount(8)
-        ->and(max(array_map(fn (HoldDelay $delay): int => $delay->minutes(), HoldDelay::cases())))->toBe(HoldDelay::longest()->minutes());
+it('has every delay there is in the test above', function (): void {
+    expect(HoldDelay::cases())->toHaveCount(8);
+});
+
+it('goes by the delay of each player when several are protected', function (): void {
+    protect($this->vex, HoldDelay::QuarterHour);
+    protect($this->maru, HoldDelay::OneHour);
+    $of = fn (Player $pilot): Kill => killAgo(20, $pilot, null);
+
+    expect(shownOf([$of($this->vexPilot), $of($this->maruPilot), $of($this->nyxPilot)]))->toBe([0, 2]);
+});
+
+it('asks once in a request who is protected, and nothing more while nobody is', function (): void {
+    $asked = 0;
+    DB::listen(function (QueryExecuted $query) use (&$asked): void {
+        $asked += (int) str_contains($query->sql, 'from "protections"');
+    });
+
+    expect(Kill::query()->notHeld()->toSql())->toBe(Kill::query()->toSql())->and(Kill::query()->held()->exists())->toBeFalse()->and($asked)->toBe(1);
+
+    // On another machine, or by another process of this one.
+    DB::table('protections')->insert(['user_id' => $this->vex->id, 'delay' => '1h', 'ends_at' => now()->addDay()]);
+    app()->forgetScopedInstances();
+    expect(Kill::query()->held()->pluck('id')->all())->toBe([$this->others[2]->id])->and($asked)->toBe(2);
+
+    // One that ends in the middle of a request ends there too.
+    $this->travel(1)->days();
+    killAgo(1, $this->vexPilot, null);
+    expect(Kill::query()->held()->exists())->toBeFalse()->and($asked)->toBe(2);
 });
 
 it('shows a kill when the protection ends before its delay is over', function (): void {

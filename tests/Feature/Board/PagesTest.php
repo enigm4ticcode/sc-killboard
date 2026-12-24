@@ -155,6 +155,8 @@ it('labels test servers but not the live and hotfix servers', function (string $
 it('runs the same number of queries however many kills there are', function (string $url) {
     $count = function () use ($url): int {
         Cache::store('array')->flush();
+        // As the server does between two requests.
+        app()->forgetScopedInstances();
         DB::flushQueryLog();
         DB::enableQueryLog();
         $this->get($url)->assertOk();

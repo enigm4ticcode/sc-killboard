@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\HoldDelay;
+use App\Services\Kills\ProtectedPilots;
 use Database\Factories\ProtectionFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -24,6 +25,12 @@ class Protection extends Model
     use HasFactory;
 
     public $timestamps = false;
+
+    protected static function booted(): void
+    {
+        static::saved(fn () => app(ProtectedPilots::class)->forget());
+        static::deleted(fn () => app(ProtectedPilots::class)->forget());
+    }
 
     protected function casts(): array
     {

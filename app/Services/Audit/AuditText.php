@@ -62,7 +62,7 @@ final class AuditText
                 default => AdminText::say($key, ['length' => AdminText::say("length.{$length->value}", locale: $locale)], $locale),
             },
             AuditAction::AccountProtected => AdminText::say($key, [
-                'delay' => AdminText::say('delay.'.(HoldDelay::tryFrom((string) ($entry->details['delay'] ?? '')) ?? HoldDelay::longest())->value, locale: $locale),
+                'delay' => AdminText::say('delay.'.(HoldDelay::tryFrom((string) ($entry->details['delay'] ?? '')) ?? HoldDelay::OneDay)->value, locale: $locale),
                 'length' => AdminText::say('length.'.(BanLength::tryFrom((string) ($entry->details['length'] ?? '')) ?? BanLength::Forever)->value, locale: $locale),
             ], $locale),
             AuditAction::AdminAdded, AuditAction::AdminRemoved, AuditAction::AdminSignedIn => AdminText::say(

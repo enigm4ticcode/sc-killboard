@@ -31,9 +31,4 @@ enum HoldDelay: string
     {
         return CarbonImmutable::now()->subMinutes($this->minutes());
     }
-
-    public static function longest(): self
-    {
-        return self::OneDay;
-    }
 }

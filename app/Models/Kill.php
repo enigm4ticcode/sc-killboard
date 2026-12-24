@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
-use App\Enums\HoldDelay;
 use App\Enums\KillStanding;
 use App\Enums\ReporterRole;
+use App\Services\Kills\ProtectedPilots;
 use Database\Factories\KillFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -106,40 +106,34 @@ class Kill extends Model
      */
     public function scopeHeld(Builder $query): void
     {
-        $query->where('kills.destroyed_at', '>', $this->heldSince(HoldDelay::longest()))->whereExists($this->protections(...));
+        $query->where(function (Builder $query): void {
+            // With nobody protected, no kill is held.
+            $query->whereIn('kills.id', []);
+
+            foreach (app(ProtectedPilots::class)->held() as [$since, $pilots]) {
+                $query->orWhere(fn (Builder $query) => $query
+                    ->where('kills.destroyed_at', '>', $this->fromDateTime($since))
+                    ->where(fn (Builder $query) => $query->whereIn('kills.killer_id', $pilots)->orWhereIn('kills.victim_id', $pilots)));
+            }
+        });
     }
 
     /**
-     * All others. The time comes first: nearly every kill is older than any delay, and nothing is looked up for those.
+     * All others. Who is protected is asked first, and the answer is a part of the question: as a subquery it would make
+     * the rankings slow, also while nobody is protected. The times keep their milliseconds with fromDateTime() only.
      *
      * @param  Builder<Kill>  $query
      */
     public function scopeNotHeld(Builder $query): void
     {
-        $query->where(fn (Builder $query) => $query
-            ->where('kills.destroyed_at', '<=', $this->heldSince(HoldDelay::longest()))->orWhereNotExists($this->protections(...)));
-    }
-
-    private function protections(QueryBuilder $protections): void
-    {
-        $protections->from('protections')->join('players', 'players.user_id', '=', 'protections.user_id')
-            ->where(fn (QueryBuilder $pilots) => $pilots
-                ->whereColumn('players.id', 'kills.killer_id')->orWhereColumn('players.id', 'kills.victim_id'))
-            ->where('protections.ends_at', '>', now())
-            ->where(function (QueryBuilder $delays): void {
-                foreach (HoldDelay::cases() as $delay) {
-                    $delays->orWhere(fn (QueryBuilder $held) => $held
-                        ->where('protections.delay', $delay->value)->where('kills.destroyed_at', '>', $this->heldSince($delay)));
-                }
-            });
-    }
-
-    /**
-     * As the database has it. Passing the time itself would drop its milliseconds.
-     */
-    private function heldSince(HoldDelay $delay): string
-    {
-        return (string) $this->fromDateTime($delay->since());
+        foreach (app(ProtectedPilots::class)->held() as [$since, $pilots]) {
+            $query->where(fn (Builder $query) => $query
+                ->where('kills.destroyed_at', '<=', $this->fromDateTime($since))
+                // A pilot nobody knows is not a protected one.
+                ->orWhere(fn (Builder $query) => $query
+                    ->where(fn (Builder $query) => $query->whereNull('kills.killer_id')->orWhereNotIn('kills.killer_id', $pilots))
+                    ->where(fn (Builder $query) => $query->whereNull('kills.victim_id')->orWhereNotIn('kills.victim_id', $pilots))));
+        }
     }
 
     /**
