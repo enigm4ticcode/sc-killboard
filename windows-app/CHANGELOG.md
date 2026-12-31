@@ -10,6 +10,11 @@ numbers keep to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Connecting the app right after its first start works at once. Before, it could answer that the terms of use have to be
+  agreed to first, although you had just agreed to them in the installer. A second click then worked.
+
 ## [0.9.0] - 2026-12-24
 
 ### Changed

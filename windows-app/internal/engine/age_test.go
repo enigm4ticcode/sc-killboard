@@ -184,6 +184,38 @@ func TestAMinorWhoHasAgreedBeforeIsAskedForAParent(t *testing.T) {
 	}
 }
 
+// Whoever waits for the age finds the answer from before it in place: nobody is told to agree to what they have agreed to.
+func TestAnAnswerFromBeforeTheAgeIsKnownCountsAtOnce(t *testing.T) {
+	for range 40 {
+		b := newBoard(t)
+		p := &pc{root: t.TempDir(), data: t.TempDir(), undecided: true}
+		answer := make(chan struct{})
+		p.start(t, b, func(o *Options) {
+			o.AgeGroup = func(context.Context) (age.Group, error) { <-answer; return age.Unknown, age.ErrUnsupported }
+		})
+		if err := p.AgreeToTerms(); err != nil {
+			t.Fatal(err)
+		}
+		linked := make(chan error, 1)
+		go func() {
+			_, err := p.StartLink(context.Background())
+			linked <- err
+		}()
+		close(answer)
+		terms := p.Status().Terms
+		for terms.Asking { // without a pause, to see the very first moment
+			terms = p.Status().Terms
+		}
+		if terms != (Terms{Agreed: true}) {
+			t.Fatalf("as soon as the age is settled the terms are %+v", terms)
+		}
+		if err := <-linked; err != nil {
+			t.Fatalf("connecting answers %v", err)
+		}
+		p.Stop()
+	}
+}
+
 // Closing the app while Windows is asked says nothing about the age, and turns no "no" into a "yes".
 func TestClosingTheAppIsNoAnswer(t *testing.T) {
 	b := newBoard(t)
