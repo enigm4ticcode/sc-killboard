@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/age"
 	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/api"
 	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/fakegame"
 	"github.com/enigm4ticcode/sc-killboard/windows-app/internal/game"
@@ -28,6 +29,8 @@ func init() {
 	pollEvery, lookEvery, sessionRetry, frameEvery = 20*time.Millisecond, 60*time.Millisecond, 50*time.Millisecond, 10*time.Millisecond
 	telemetryStartup = time.Second
 	firstUpdateCheck, updateRetry = 10*time.Millisecond, 50*time.Millisecond
+	// A test that is about the age says what Windows answers. The others never ask the real one, whatever day it is.
+	age.Since = time.Date(9999, time.January, 1, 0, 0, 0, 0, time.UTC)
 }
 
 // board plays the killboard.
