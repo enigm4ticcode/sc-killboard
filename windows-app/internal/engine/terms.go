@@ -53,8 +53,13 @@ func (e *Engine) askAge() {
 
 	e.mu.Lock()
 	e.age = group
+	if e.agreedEarly && group != age.Minor && group != age.Child {
+		// Before anybody hears that the age is settled: they would find the terms not agreed to.
+		if err := e.save(func(s *settings.Settings) { s.AgreedTerms = max(s.AgreedTerms, e.termsWanted()) }); err != nil {
+			e.log.Error("the agreement to the terms cannot be saved", "error", err)
+		}
+	}
 	close(e.ageAsked)
-	agreed := e.agreedEarly && group != age.Minor && group != age.Child
 	token := e.token
 	if group == age.Child && token != "" {
 		e.childsAccount = AccountDeleting
@@ -64,11 +69,6 @@ func (e *Engine) askAge() {
 		e.change()
 		e.deleteChildsAccount(token)
 		return
-	}
-	if agreed {
-		if err := e.AgreeToTerms(); err != nil {
-			e.log.Error("the agreement to the terms cannot be saved", "error", err)
-		}
 	}
 	e.begin()
 	e.change()

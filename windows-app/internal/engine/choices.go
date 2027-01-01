@@ -80,12 +80,7 @@ func (e *Engine) TellAboutTray() bool {
 // choose changes the settings and saves them. A choice that cannot be saved is not made.
 func (e *Engine) choose(change func(*settings.Settings)) error {
 	e.mu.Lock()
-	chosen := e.settings
-	change(&chosen)
-	err := settings.Save(e.settingsPath(), chosen)
-	if err == nil {
-		e.settings = chosen
-	}
+	err := e.save(change)
 	e.mu.Unlock()
 	if err != nil {
 		return err
@@ -93,6 +88,18 @@ func (e *Engine) choose(change func(*settings.Settings)) error {
 
 	signal(e.look)
 	e.change()
+
+	return nil
+}
+
+// save is choose without telling anybody. e.mu is held.
+func (e *Engine) save(change func(*settings.Settings)) error {
+	chosen := e.settings
+	change(&chosen)
+	if err := settings.Save(e.settingsPath(), chosen); err != nil {
+		return err
+	}
+	e.settings = chosen
 
 	return nil
 }
